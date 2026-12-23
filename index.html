@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Digigirl</title>
+  <link rel="stylesheet" href="css/game.css" />
+</head>
+<body>
+  <div id="game">
+    <canvas id="arena"></canvas>
+    <div id="title" class="screen">
+      <h1>DIGIGIRL</h1>
+      <p>ออโต้แบตเทิลเลอร์ แนวหน้าเดินออกไปเสี่ยงชีวิต และตีแรงกว่าแนวหลัง ร้านค้าไม่จับเวลา</p>
+      <p>ซื้อยูนิต ลากหรือคลิกลงช่องแนวหน้าหรือในฐาน แล้วเริ่มรบ รวมตัวซ้ำเพื่อเพิ่มเลเวล</p>
+      <div class="row" id="levels"></div>
+      <p id="levelNote"></p>
+      <div class="row">
+        <button class="primary" id="btnArena">เล่น Arena</button>
+        <button id="btnRoom">ตั้งห้องเล่น</button>
+      </div>
+      <p>Arena สู้กับบอร์ดที่บันทึกไว้ ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้</p>
+    </div>
+
+    <div id="play" class="screen hidden">
+      <div id="hud">
+        <div class="pill" id="hudLeft"></div>
+        <div class="pill" id="hudMid"></div>
+        <div class="pill" id="hudRight"></div>
+      </div>
+      <div id="info"><h2>ข้อมูลยูนิต</h2><div id="infoBody">เลือกหรือลากยูนิต</div></div>
+      <div id="shopPanel"><h2>ร้านค้า</h2><div id="shopCards"></div></div>
+      <div id="bench"><h2>ม้านั่ง</h2><div id="benchCards"></div></div>
+      <div id="actions">
+        <button id="btnReroll">รีโรล</button>
+        <button id="btnSell">ขายตัวที่เลือก</button>
+        <button class="primary" id="btnFight">เริ่มรบ</button>
+        <button id="btnMenu">เมนู</button>
+        <div id="hint"></div>
+      </div>
+    </div>
+
+    <div id="modal">
+      <div class="dialog">
+        <h2 id="modalTitle"></h2>
+        <p id="modalBody"></p>
+        <button class="primary" id="modalOk">ต่อไป</button>
+      </div>
+    </div>
+    <img id="dragGhost" alt="" />
+  </div>
+  <script src="js/combat.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
