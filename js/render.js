@@ -1,5 +1,8 @@
+/* Digigirl render v5. Systems first: readable 2.5D board, back row behind the base, no overlapping text. */
 (function (global) {
   const images = {};
+  const C = global.DigiCombat;
+  let cam = null;
 
   function loadUnits(units) {
     return Promise.all(units.map((u) => new Promise((resolve) => {
@@ -10,290 +13,409 @@
     })));
   }
 
-  function project(x, z, w, h) {
-    const t = x / 24;
-    const y = h * 0.40 + t * h * 0.08 + (1 - Math.abs(z) / 6) * 0;
-    const depth = 0.72 + t * 0.08 + (z + 3) * 0.035;
-    const lane = h * 0.46;
-    const spread = 0.55 + t * 0.55;
+  // Camera: shop shows the player's half between the side panels, battle shows the whole arena.
+  function camera(w, h, mode) {
+    const shop = mode === "shop";
+    const x0 = -0.8;
+    const x1 = shop ? 10.2 : C.W + 0.8;
+    const L = shop ? 292 : 24;
+    const R = shop ? w - 292 : w - 24;
+    const ppm = (R - L) / (x1 - x0);
+    const laneGap = shop ? Math.max(60, Math.min(130, h * 0.15)) : Math.max(56, Math.min(125, h * 0.14));
+    const cy = h * (shop ? 0.47 : 0.5);
+    const unitH = Math.max(70, Math.min(h * 0.155, ppm * 1.55));
+    return { mode, w, h, x0, x1, L, R, ppm, laneGap, cy, unitH };
+  }
+  function project(x, z) {
+    const t = (x - cam.x0) / (cam.x1 - cam.x0);
     return {
-      x: w * (0.10 + t * 0.80),
-      y: lane + z * 72 * spread,
-      s: depth,
+      x: cam.L + t * (cam.R - cam.L) + z * 7,
+      y: cam.cy + (z / 2.2) * cam.laneGap,
+      s: 0.92 + (z / 2.2) * 0.08,
     };
   }
 
-  function drawArena(ctx, w, h, battle, shopUnits, mode) {
+  function drawArena(ctx, w, h, battle, shopUnits, mode, extra) {
+    cam = camera(w, h, mode);
     drawSky(ctx, w, h);
-    drawBoard(ctx, w, h);
-    drawBase(ctx, w, h, 0, battle);
-    drawBase(ctx, w, h, 1, battle);
+    drawFloor(ctx, battle);
+    drawBase(ctx, 0, battle, extra);
+    if (mode !== "shop") drawBase(ctx, 1, battle, extra);
+    if (mode === "shop") drawCells(ctx, extra);
     const figures = [];
     if (battle) {
-      battle.units.forEach((u) => figures.push({ kind: "unit", u }));
+      battle.units.forEach((u) => { if (u.alive || !u.clone) figures.push({ kind: "unit", u }); });
       battle.mines.forEach((m) => figures.push({ kind: "mine", m }));
     } else if (shopUnits) {
       shopUnits.forEach((u) => figures.push({ kind: "shop", u }));
     }
     figures.sort((a, b) => figZ(a) - figZ(b));
     figures.forEach((f) => {
-      if (f.kind === "unit") drawUnit(ctx, w, h, f.u);
-      else if (f.kind === "shop") drawShopUnit(ctx, w, h, f.u);
-      else drawMine(ctx, w, h, f.m);
+      if (f.kind === "unit") drawUnit(ctx, f.u);
+      else if (f.kind === "shop") drawShopUnit(ctx, f.u, extra);
+      else drawMine(ctx, f.m);
     });
+    figures.forEach((f) => { if (f.kind === "shop") drawLevelTag(ctx, f.u); });
     if (battle) {
-      battle.shots.forEach((s) => drawShot(ctx, w, h, s));
-      battle.fx.forEach((f) => drawFx(ctx, w, h, f));
-      drawBars(ctx, w, h, battle);
-      battle.floats.forEach((f) => drawFloat(ctx, w, h, f));
+      battle.shots.forEach((s) => drawShot(ctx, s));
+      battle.fx.forEach((f) => drawFx(ctx, f));
+      drawBars(ctx, battle);
+      drawFloats(ctx, battle);
     }
-    if (mode === "shop") drawSlotHints(ctx, w, h);
+    if (mode === "shop") drawShopLabels(ctx, extra);
   }
 
   function figZ(f) {
-    if (f.kind === "unit") return f.u.z + f.u.x * 0.01;
-    if (f.kind === "shop") return f.u.z;
-    return f.m.z;
+    if (f.kind === "unit") return f.u.z * 10 + f.u.x * 0.01;
+    if (f.kind === "shop") return f.u.z * 10;
+    return f.m.z * 10 - 1;
   }
 
   function drawSky(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#1a2744");
-    g.addColorStop(0.45, "#243656");
-    g.addColorStop(1, "#121826");
+    g.addColorStop(0, "#162238");
+    g.addColorStop(0.5, "#1d2c46");
+    g.addColorStop(1, "#0e141f");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(255, 214, 140, 0.18)";
-    ctx.beginPath();
-    ctx.arc(w * 0.78, h * 0.16, 46, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1b283c";
-    for (let i = 0; i < 9; i++) {
-      const x = 40 + i * (w / 8);
-      const bh = 40 + (i % 3) * 28;
-      ctx.fillRect(x, h * 0.34 - bh, 36 + (i % 2) * 16, bh);
-    }
   }
 
-  function drawBoard(ctx, w, h) {
+  function floorPoly(ctx, xa, xb, za, zb) {
+    const a = project(xa, za), b = project(xb, za), c = project(xb, zb), d = project(xa, zb);
     ctx.beginPath();
-    ctx.moveTo(w * 0.04, h * 0.68);
-    ctx.lineTo(w * 0.96, h * 0.68);
-    ctx.lineTo(w * 0.88, h * 0.30);
-    ctx.lineTo(w * 0.12, h * 0.30);
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
     ctx.closePath();
-    const floor = ctx.createLinearGradient(0, h * 0.30, 0, h * 0.68);
-    floor.addColorStop(0, "#24344c");
-    floor.addColorStop(1, "#172333");
-    ctx.fillStyle = floor;
+  }
+
+  function drawFloor(ctx, battle) {
+    const zt = -3.4, zb = 3.4;
+    floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, zt, zb);
+    ctx.fillStyle = "#1c2a3f";
     ctx.fill();
     ctx.strokeStyle = "rgba(120, 190, 220, 0.35)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    for (let i = 1; i < 8; i++) {
-      const t = i / 8;
-      const y1 = h * 0.30 + t * h * 0.38;
-      ctx.strokeStyle = "rgba(90, 150, 190, 0.22)";
-      ctx.beginPath();
-      ctx.moveTo(w * (0.12 - t * 0.08), y1);
-      ctx.lineTo(w * (0.88 + t * 0.08), y1);
-      ctx.stroke();
+    // lane strips
+    C.LANE_Z.forEach((z) => {
+      floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, z - 0.85, z + 0.85);
+      ctx.fillStyle = "rgba(90, 150, 200, 0.07)";
+      ctx.fill();
+    });
+    // back zones behind each base
+    [0, 1].forEach((side) => {
+      if (cam.mode === "shop" && side === 1) return;
+      const xa = C.sideX(side, -0.4), xb = C.sideX(side, C.BASE_X - 0.45);
+      floorPoly(ctx, Math.min(xa, xb), Math.max(xa, xb), zt + 0.1, zb - 0.1);
+      ctx.fillStyle = side === 0 ? "rgba(62, 198, 255, 0.10)" : "rgba(255, 93, 143, 0.10)";
+      ctx.fill();
+    });
+    // field midline
+    if (cam.mode !== "shop") {
+      const a = project(C.W / 2, zt), b = project(C.W / 2, zb);
+      ctx.strokeStyle = "rgba(160, 210, 240, 0.25)";
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.setLineDash([]);
     }
-    ctx.fillStyle = "rgba(80, 200, 230, 0.08)";
-    ctx.fillRect(w * 0.18, h * 0.34, w * 0.64, h * 0.22);
   }
 
-  function drawBase(ctx, w, h, side, battle) {
-    const x = side === 0 ? w * 0.07 : w * 0.93;
-    const baseY = h * 0.46;
+  function garrisonPct(n) { return Math.round(100 * Math.min(C.GARRISON_CAP, C.GARRISON * n)); }
+
+  function drawBase(ctx, side, battle, extra) {
+    const bx = C.sideX(side, C.BASE_X);
     const color = side === 0 ? "#3ec6ff" : "#ff5d8f";
-    const dark = side === 0 ? "#16344a" : "#4a1c30";
-    ctx.fillStyle = dark;
+    const b = battle ? battle.bases[side] : null;
+    const broken = b && b.hp <= 0;
+    const top = project(bx, -3.2), bot = project(bx, 3.2);
+    const half = 0.28 * cam.ppm;
+    const wallH = cam.unitH * 0.55;
+    // wall slab across all lanes
     ctx.beginPath();
-    ctx.moveTo(x - 54, baseY + 36);
-    ctx.lineTo(x + 54, baseY + 36);
-    ctx.lineTo(x + 40, baseY - 78);
-    ctx.lineTo(x - 40, baseY - 78);
+    ctx.moveTo(top.x - half, top.y); ctx.lineTo(top.x + half, top.y);
+    ctx.lineTo(bot.x + half, bot.y); ctx.lineTo(bot.x - half, bot.y);
     ctx.closePath();
+    ctx.fillStyle = broken ? "#2a2a2e" : side === 0 ? "#173a52" : "#4a1c30";
     ctx.fill();
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 28, baseY - 118, 56, 42);
-    ctx.fillStyle = "#0d1520";
-    ctx.fillRect(x - 22, baseY - 28, 44, 52);
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(x - 16, baseY - 20, 32, 8);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#d7f4ff";
+    ctx.strokeStyle = broken ? "#555" : color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // towers per lane
+    C.LANE_Z.forEach((z, i) => {
+      const p = project(bx, z);
+      const th = broken ? wallH * 0.3 : wallH;
+      ctx.fillStyle = broken ? "#3a3a40" : side === 0 ? "#1f5574" : "#6a2643";
+      ctx.fillRect(p.x - half * 0.8, p.y - th, half * 1.6, th);
+      ctx.fillStyle = broken ? "#666" : color;
+      ctx.fillRect(p.x - half * 0.8, p.y - th, half * 1.6, 5);
+      if (broken) {
+        ctx.strokeStyle = "#999";
+        ctx.beginPath();
+        ctx.moveTo(p.x - half * 0.6, p.y - th); ctx.lineTo(p.x + half * 0.2, p.y - th * 0.4); ctx.lineTo(p.x - half * 0.1, p.y);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255, 120, 60, 0.5)";
+        ctx.beginPath(); ctx.arc(p.x + (i - 1) * 4, p.y - th - 6, 7, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    // label block above the top lane
+    const lab = project(bx, -2.2);
+    const y = Math.max(78, lab.y - cam.unitH - 64);
+    const name = side === 0 ? "ฐานคุณ" : "ฐาน" + ((extra && extra.enemyName) || "ศัตรู");
+    ctx.font = "700 15px Kanit, sans-serif";
+    const need = ctx.measureText(name + " แตกแล้ว").width + 24;
+    const bw = Math.max(170, need);
+    const x = clampX(lab.x, bw);
+    ctx.fillStyle = "rgba(8, 12, 20, 0.92)";
+    ctx.fillRect(x - bw / 2, y, bw, 46);
+    ctx.strokeStyle = broken ? "#ff6b7d" : color;
+    ctx.strokeRect(x - bw / 2, y, bw, 46);
     ctx.font = "600 13px Kanit, sans-serif";
     ctx.textAlign = "center";
-    const hp = battle ? Math.round(battle.bases[side].hp) : "";
-    ctx.fillText(side === 0 ? "ฐานคุณ" : "ฐานศัตรู", x, baseY - 128);
-    if (battle) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(String(hp), x, baseY - 96);
-      if (battle.bases[side].burn > 0) {
-        ctx.fillStyle = "#ff9a3c";
-        ctx.fillText("ไหม้ " + battle.bases[side].burn, x, baseY + 54);
-      }
+    ctx.fillStyle = "#e8f2fb";
+    let gar = 0;
+    if (battle) gar = battle.units.filter((o) => o.alive && !o.clone && o.side === side && o.row === "back").length;
+    else if (extra && extra.backCount !== undefined) gar = extra.backCount;
+    if (broken) {
+      ctx.fillStyle = "#ff6b7d";
+      ctx.font = "700 15px Kanit, sans-serif";
+      ctx.fillText(name + " แตกแล้ว", x, y + 20);
+      ctx.font = "600 12px Kanit, sans-serif";
+      ctx.fillStyle = "#ffb0b8";
+      ctx.fillText("HP 0", x, y + 38);
+      return;
     }
+    const hp = b ? b.hp : extra && extra.baseHp;
+    const max = b ? b.max : extra && extra.baseMax;
+    ctx.fillText(name + " " + Math.round(hp || 0) + "/" + Math.round(max || 0), x, y + 16);
+    const pct = max ? Math.max(0, hp / max) : 1;
+    ctx.fillStyle = "#1a2433";
+    ctx.fillRect(x - bw / 2 + 8, y + 22, bw - 16, 7);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - bw / 2 + 8, y + 22, (bw - 16) * pct, 7);
+    ctx.font = "600 11px Kanit, sans-serif";
+    const parts = [];
+    parts.push("กันดาเมจ -" + garrisonPct(gar) + "%");
+    if (b && b.burn > 0) parts.push("ไหม้ " + b.burn);
+    if (b && b.healed > 0) parts.push("ซ่อม +" + Math.round(b.healed));
+    ctx.fillStyle = b && b.burn > 0 ? "#ffb15a" : "#b9d3e6";
+    ctx.fillText(parts.join(" · "), x, y + 41);
   }
+  function clampX(x, bw) { return Math.max(bw / 2 + 6, Math.min(cam.w - bw / 2 - 6, x)); }
 
-  function drawUnit(ctx, w, h, u) {
-    const p = project(u.x, u.z, w, h);
+  function drawUnit(ctx, u) {
+    const home = !u.alive && !u.clone;
+    const px = home ? u.homeX : u.x;
+    const pz = home ? u.homeZ : u.z;
+    const p = project(px, pz);
     const img = images[u.id];
-    const tall = (u.row === "back" ? 118 : 156) * p.s;
+    const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.clone ? 0.75 : 1);
     const wide = img ? tall * (img.width / img.height) : tall * 0.45;
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.fillStyle = u.side === 0 ? "rgba(62, 198, 255, 0.35)" : "rgba(255, 93, 143, 0.35)";
+    ctx.fillStyle = u.side === 0 ? "rgba(62, 198, 255, 0.4)" : "rgba(255, 93, 143, 0.4)";
     ctx.beginPath();
-    ctx.ellipse(0, 6, wide * 0.38, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 4, Math.max(14, wide * 0.36), 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (!u.alive) ctx.globalAlpha = 0.35;
+    if (!u.alive) ctx.globalAlpha = 0.28;
+    else if (u.clone) ctx.globalAlpha = 0.7;
     if (u.hitFlash > 0) ctx.filter = "brightness(1.8)";
+    if (u.shield > 0) {
+      ctx.strokeStyle = "rgba(150, 220, 255, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, -tall * 0.5, wide * 0.55, tall * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    }
     if (img) {
-      ctx.scale(u.side === 1 ? -1 : 1, 1);
+      if (u.side === 1) ctx.scale(-1, 1);
       ctx.drawImage(img, -wide / 2, -tall, wide, tall);
     }
     ctx.restore();
-    if (u.burn > 0) drawAura(ctx, p.x, p.y - tall * 0.45, "#ff8a3c");
-    if (u.poison > 0) drawAura(ctx, p.x + 10, p.y - tall * 0.3, "#7dff62");
   }
 
-  function drawShopUnit(ctx, w, h, u) {
-    drawUnit(ctx, w, h, {
-      id: u.id, x: u.x, z: u.z, row: u.row, side: 0, alive: true,
-      hitFlash: 0, burn: 0, poison: 0,
-    });
+  function drawShopUnit(ctx, u, extra) {
+    drawUnit(ctx, { id: u.id, x: u.x, z: u.z, homeX: u.x, homeZ: u.z, row: u.row, side: 0, alive: true, hitFlash: 0, burn: 0, poison: 0, shield: 0 });
+  }
+  // level tag under the feet, drawn after every unit so no sprite covers it
+  function drawLevelTag(ctx, u) {
+    const p = project(u.x, u.z);
+    const label = "LV" + u.level;
+    ctx.font = "700 12px Kanit, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = u.selected ? "#ffd98a" : "rgba(8, 12, 20, 0.85)";
+    ctx.fillRect(p.x - 18, p.y + 8, 36, 16);
+    ctx.fillStyle = u.selected ? "#1a1206" : "#e8f2fb";
+    ctx.fillText(label, p.x, p.y + 21);
   }
 
-  function drawAura(ctx, x, y, color) {
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.35;
-    ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+  function drawMine(ctx, m) {
+    const p = project(m.x, m.z);
+    if (m.trail) {
+      ctx.fillStyle = "rgba(255, 140, 60, 0.45)";
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    if (m.popup) {
+      const k = Math.max(0, m.t / m.delay);
+      ctx.strokeStyle = "rgba(255, 224, 138, 0.9)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, m.r * cam.ppm * 0.5, m.r * cam.ppm * 0.18, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(255, 224, 138, " + (0.15 + 0.35 * (1 - k)) + ")";
+      ctx.fill();
+      return;
+    }
+    ctx.fillStyle = "#f0c14a";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#6a4a00"; ctx.stroke();
   }
 
-  function drawMine(ctx, w, h, m) {
-    const p = project(m.x, m.z, w, h);
-    ctx.fillStyle = m.trail ? "rgba(255, 140, 60, 0.55)" : "#f0c14a";
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, m.trail ? 16 : 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawShot(ctx, w, h, s) {
-    const a = project(s.x, s.z, w, h);
-    const b = project(s.tx, s.tz, w, h);
+  function drawShot(ctx, s) {
+    const a = project(s.x, s.z), b = project(s.tx, s.tz);
     const t = Math.min(1, s.t / s.life);
+    const lift = cam.unitH * 0.45;
     const x = a.x + (b.x - a.x) * t;
-    const y = a.y - 50 + (b.y - a.y) * t;
+    const y = a.y - lift + (b.y - a.y) * t;
     ctx.strokeStyle = s.dtype === "fire" ? "#ff9a3c" : s.dtype === "poison" ? "#8dff62" : s.dtype === "explosion" ? "#ffe08a" : "#e8f6ff";
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y - 48);
-    ctx.lineTo(x, y);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.x, a.y - lift); ctx.lineTo(x, y); ctx.stroke();
     ctx.fillStyle = ctx.strokeStyle;
-    ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
   }
 
-  function drawFx(ctx, w, h, f) {
-    const p = project(f.x, f.z, w, h);
+  function drawFx(ctx, f) {
+    const p = project(f.x, f.z);
     const k = f.t / f.life;
-    ctx.strokeStyle = f.kind === "fire" ? "#ff9a3c" : f.kind === "poison" ? "#8dff62" : "#ffe08a";
+    ctx.strokeStyle = f.kind === "fire" ? "#ff9a3c" : f.kind === "poison" ? "#8dff62" : f.kind === "heal" ? "#7dffc2" : f.kind === "death" ? "#ff6b7d" : "#ffe08a";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(p.x, p.y - 30, 10 + k * 28, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y - 10, 12 + k * 40, 5 + k * 14, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  function drawBars(ctx, w, h, battle) {
+  // HP bars sit under each unit's feet. Text is drawn only where it cannot overlap other text.
+  function drawBars(ctx, battle) {
+    const texts = [];
     const bars = [];
     battle.units.forEach((u) => {
       if (u.clone && !u.alive) return;
-      const p = project(u.x, u.z, w, h);
-      const tall = (u.row === "back" ? 118 : 156) * p.s;
-      bars.push({ u, x: p.x, y: p.y - tall - 16 });
+      const home = !u.alive;
+      const p = project(home ? u.homeX : u.x, home ? u.homeZ : u.z);
+      bars.push({ u, x: p.x, y: p.y + 9 });
     });
     bars.sort((a, b) => a.y - b.y || a.x - b.x);
-    const placed = [];
-    bars.forEach((bar) => {
-      let x = bar.x;
-      let y = Math.max(100, bar.y);
-      let guard = 0;
-      const hits = () => placed.some((p) => Math.abs(p.x - x) < 150 && Math.abs(p.y - y) < 28);
-      while (guard < 24 && hits()) {
-        y += 28;
-        if (y > h - 70) { y = 100; x += 120; }
-        guard += 1;
-      }
-      bar.x = x;
-      bar.y = y;
-      placed.push(bar);
-    });
+    ctx.font = "600 11px Kanit, sans-serif";
+    ctx.textAlign = "center";
     bars.forEach((bar) => {
       const u = bar.u;
+      const bw = Math.max(40, Math.min(64, cam.ppm * 0.8));
       const pct = u.alive ? Math.max(0, u.hp / u.maxHp) : 0;
-      const status = [];
-      if (u.alive && u.burn > 0) status.push("ไหม้" + u.burn);
-      if (u.alive && u.poison > 0) status.push("พิษ" + u.poison);
-      const hpText = u.alive ? Math.round(u.hp) + "/" + Math.round(u.maxHp) : "เกิดใหม่ " + Math.max(0, u.respawn).toFixed(0);
-      const label = status.length ? hpText + " " + status.join(" ") : hpText;
-      ctx.font = "600 12px Kanit, sans-serif";
-      const width = Math.max(78, ctx.measureText(label).width + 12);
       ctx.fillStyle = "rgba(8, 12, 20, 0.9)";
-      ctx.fillRect(bar.x - width / 2, bar.y, width, 22);
+      ctx.fillRect(bar.x - bw / 2, bar.y, bw, 7);
       ctx.fillStyle = u.side === 0 ? "#3ec6ff" : "#ff5d8f";
-      ctx.fillRect(bar.x - width / 2, bar.y + 16, width * pct, 6);
-      ctx.strokeStyle = u.side === 0 ? "#9be7ff" : "#ffb0c8";
-      ctx.strokeRect(bar.x - width / 2, bar.y, width, 22);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#f4f7fb";
-      ctx.fillText(label, bar.x, bar.y + 13);
+      ctx.fillRect(bar.x - bw / 2, bar.y, bw * pct, 7);
+      if (u.alive && u.shield > 0) {
+        ctx.fillStyle = "#cfefff";
+        ctx.fillRect(bar.x - bw / 2, bar.y, bw * Math.min(1, u.shield / u.maxHp), 3);
+      }
+      let sx = bar.x - bw / 2;
+      if (u.alive && u.burn > 0) { ctx.fillStyle = "#ff8a3c"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, 4 + u.burn), 3); sx += bw / 2; }
+      if (u.alive && u.poison > 0) { ctx.fillStyle = "#7dff62"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, u.poison * 4), 3); }
+      const label = u.alive ? String(Math.round(u.hp)) : "เกิด " + Math.max(1, Math.ceil(u.respawn)) + "วิ";
+      const tw = ctx.measureText(label).width + 6;
+      const rect = { x: bar.x - tw / 2, y: bar.y + 12, w: tw, h: 13 };
+      if (!texts.some((r) => overlap(r, rect))) {
+        texts.push(rect);
+        ctx.fillStyle = "rgba(8, 12, 20, 0.8)";
+        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+        ctx.fillStyle = u.alive ? "#f4f7fb" : "#9ad8ff";
+        ctx.fillText(label, bar.x, bar.y + 22);
+      }
     });
   }
+  function overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
-  function drawFloat(ctx, w, h, f) {
-    const p = project(f.x, f.z, w, h);
-    ctx.globalAlpha = Math.max(0, 1 - f.t / 0.8);
-    ctx.font = "700 18px Kanit, sans-serif";
+  // Floating numbers: newest first, skip any that would overlap another float.
+  function drawFloats(ctx, battle) {
+    const placed = [];
+    ctx.font = "700 16px Kanit, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, p.x, p.y - 78 + f.y);
-    ctx.globalAlpha = 1;
+    for (let i = battle.floats.length - 1; i >= 0; i--) {
+      const f = battle.floats[i];
+      const p = project(f.x, f.z);
+      const y = p.y - cam.unitH * 0.75 + f.y;
+      const w = ctx.measureText(f.text).width + 4;
+      const rect = { x: p.x - w / 2, y: y - 15, w, h: 18 };
+      if (placed.some((r) => overlap(r, rect))) continue;
+      placed.push(rect);
+      ctx.globalAlpha = Math.max(0, 1 - f.t / 0.8);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillText(f.text, p.x + 1, y + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, p.x, y);
+      ctx.globalAlpha = 1;
+    }
   }
 
-  function drawSlotHints(ctx, w, h) {
-    slotRects(w, h).forEach((slot) => {
-      ctx.strokeStyle = slot.row === "front" ? "rgba(120, 220, 255, 0.7)" : "rgba(255, 210, 120, 0.7)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
-      ctx.fillStyle = "#f4f7fb";
-      ctx.font = "600 12px Kanit, sans-serif";
-      ctx.textAlign = slot.row === "front" ? "left" : "right";
-      const labelX = slot.row === "front" ? slot.x + slot.w + 6 : slot.x - 6;
-      ctx.fillText(slot.row === "front" ? "แนวหน้า" : "ในฐาน", labelX, slot.y + 14);
+  // Shop cells: 6 front cells (2 columns x 3 lanes) and 6 back cells behind the base. Max 6 units in total.
+  function cellPos(i) {
+    const row = i < 6 ? "front" : "back";
+    const col = Math.floor((i % 6) / 3);
+    const lane = i % 3;
+    const pos = C.slotPos(0, row, col, lane);
+    return { row, col, lane, x: pos.x, z: pos.z };
+  }
+  function cellRects(w, h) {
+    cam = camera(w, h, "shop");
+    const out = [];
+    for (let i = 0; i < 12; i++) {
+      const c = cellPos(i);
+      const p = project(c.x, c.z);
+      const cw = Math.min(cam.ppm * 1.0, 110);
+      const ch = cam.laneGap * 0.92;
+      out.push({ index: i, row: c.row, x: p.x - cw / 2, y: p.y - ch * 0.62, w: cw, h: ch });
+    }
+    return out;
+  }
+  function drawCells(ctx, extra) {
+    const full = extra && extra.count >= C.MAX_UNITS;
+    cellRects(cam.w, cam.h).forEach((r) => {
+      const occupied = extra && extra.occupied && extra.occupied[r.index];
+      const hot = extra && extra.hover === r.index;
+      ctx.fillStyle = r.row === "front" ? "rgba(120, 220, 255, 0.07)" : "rgba(255, 210, 120, 0.07)";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = hot ? "#ffffff" : r.row === "front" ? "rgba(120, 220, 255, 0.6)" : "rgba(255, 210, 120, 0.6)";
+      if (!occupied && full) ctx.strokeStyle = "rgba(140, 150, 160, 0.3)";
+      ctx.lineWidth = hot ? 3 : 1.5;
+      ctx.setLineDash(occupied ? [] : [5, 4]);
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.setLineDash([]);
     });
   }
-
-  function slotRects(w, h) {
-    const slots = [];
-    for (let i = 0; i < 6; i++) {
-      const row = i < 3 ? "front" : "back";
-      const slot = i % 3;
-      const x = row === "front" ? 4.2 : 1.55;
-      const z = [-2.2, 0, 2.2][slot];
-      const p = project(x, z, w, h);
-      slots.push({ index: i, row, x: p.x - 32, y: p.y - 96, w: 64, h: 100 });
-    }
-    return slots;
+  function drawShopLabels(ctx, extra) {
+    const rects = cellRects(cam.w, cam.h);
+    const block = (row) => {
+      const rs = rects.filter((r) => r.row === row);
+      const x0 = Math.min(...rs.map((r) => r.x)), x1 = Math.max(...rs.map((r) => r.x + r.w));
+      const y1 = Math.max(...rs.map((r) => r.y + r.h));
+      return { x: (x0 + x1) / 2, y: y1 };
+    };
+    ctx.textAlign = "center";
+    const f = block("front"), b = block("back");
+    const counts = extra || { front: 0, back: 0 };
+    const label = (x, y, title, sub, color) => {
+      ctx.font = "700 14px Kanit, sans-serif";
+      const w = Math.max(ctx.measureText(title).width, 10) + 20;
+      ctx.font = "600 11px Kanit, sans-serif";
+      const w2 = ctx.measureText(sub).width + 20;
+      const bw = Math.max(w, w2);
+      ctx.fillStyle = "rgba(8, 12, 20, 0.9)";
+      ctx.fillRect(x - bw / 2, y + 12, bw, 38);
+      ctx.strokeStyle = color; ctx.strokeRect(x - bw / 2, y + 12, bw, 38);
+      ctx.fillStyle = color; ctx.font = "700 14px Kanit, sans-serif";
+      ctx.fillText(title, x, y + 28);
+      ctx.fillStyle = "#c9d8e6"; ctx.font = "600 11px Kanit, sans-serif";
+      ctx.fillText(sub, x, y + 44);
+    };
+    label(f.x, f.y, "แนวหน้า " + counts.front, "วิ่งออกไปสู้ · POW x" + C.FRONT_MULT, "#78dcff");
+    label(b.x, b.y, "หลังฐาน " + counts.back, "ไม่โดนตีปกติ · ฐาน -" + garrisonPct(counts.back) + "%", "#ffd278");
   }
 
-  global.DigiRender = { loadUnits, drawArena, slotRects, project };
+  global.DigiRender = { loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
 })(window);

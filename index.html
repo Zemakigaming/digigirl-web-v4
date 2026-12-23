@@ -3,23 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Digigirl</title>
+  <title>Digigirl v5</title>
   <link rel="stylesheet" href="css/game.css" />
 </head>
 <body>
   <div id="game">
     <canvas id="arena"></canvas>
     <div id="title" class="screen">
-      <h1>DIGIGIRL</h1>
-      <p>ออโต้แบตเทิลเลอร์ แนวหน้าเดินออกไปเสี่ยงชีวิต และตีแรงกว่าแนวหลัง ร้านค้าไม่จับเวลา</p>
-      <p>ซื้อยูนิต ลากหรือคลิกลงช่องแนวหน้าหรือในฐาน แล้วเริ่มรบ รวมตัวซ้ำเพื่อเพิ่มเลเวล</p>
-      <div class="row" id="levels"></div>
-      <p id="levelNote"></p>
-      <div class="row">
-        <button class="primary" id="btnArena">เล่น Arena</button>
-        <button id="btnRoom">ตั้งห้องเล่น</button>
+      <div class="titleBox">
+        <h1>DIGIGIRL <span class="ver">v5</span></h1>
+        <p>ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ</p>
+        <p>วางได้รวม 6 ตัว แบ่งแนวหน้ากับหลังฐานได้อิสระ เช่น หน้า 4 หลัง 2, หน้า 6 หรือหน้า 1 หลัง 5</p>
+        <p>แนวหน้าวิ่งออกไปสู้และตีแรงกว่า แนวหลังยืนหลังฐาน ไม่โดนตีปกติ ช่วยฐานกันดาเมจ และยิงฐานศัตรูได้เมื่อแนวหน้าศัตรูตายหมด</p>
+        <p>ทำลายฐานศัตรูเพื่อชนะ ถ้าหมดเวลา ฐานทั้งสองฝั่งจะค่อยๆ ลด</p>
+        <div class="row" id="levels"></div>
+        <p id="levelNote"></p>
+        <div class="row">
+          <button class="primary" id="btnArena">เล่น Arena</button>
+          <button id="btnRoom">ตั้งห้องเล่น</button>
+        </div>
+        <p class="dim">Arena สู้กับบอร์ดที่บันทึกไว้หรือบอร์ดที่สร้างขึ้น ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้</p>
       </div>
-      <p>Arena สู้กับบอร์ดที่บันทึกไว้ ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้</p>
     </div>
 
     <div id="play" class="screen hidden">
@@ -28,13 +32,18 @@
         <div class="pill" id="hudMid"></div>
         <div class="pill" id="hudRight"></div>
       </div>
-      <div id="info"><h2>ข้อมูลยูนิต</h2><div id="infoBody">เลือกหรือลากยูนิต</div></div>
-      <div id="shopPanel"><h2>ร้านค้า</h2><div id="shopCards"></div></div>
-      <div id="bench"><h2>ม้านั่ง</h2><div id="benchCards"></div></div>
+      <div id="roomStatus" class="hidden"></div>
+      <div id="leftCol">
+        <div id="info"><h2>ข้อมูลยูนิต</h2><div id="infoBody">เลือกหรือลากยูนิต</div></div>
+        <div id="bench"><h2>ม้านั่ง (4)</h2><div id="benchCards"></div></div>
+      </div>
+      <div id="shopPanel"><h2>ร้านค้า · ลากตัวมาที่นี่เพื่อขาย</h2><div id="odds"></div><div id="shopCards"></div></div>
       <div id="actions">
         <button id="btnReroll">รีโรล</button>
         <button id="btnSell">ขายตัวที่เลือก</button>
         <button class="primary" id="btnFight">เริ่มรบ</button>
+        <button id="btnPause" class="hidden">หยุดชั่วคราว</button>
+        <button id="btnSpeed" class="hidden">ความเร็ว x1</button>
         <button id="btnMenu">เมนู</button>
         <div id="hint"></div>
       </div>
@@ -44,6 +53,7 @@
       <div class="dialog">
         <h2 id="modalTitle"></h2>
         <p id="modalBody"></p>
+        <div id="modalExtra"></div>
         <button class="primary" id="modalOk">ต่อไป</button>
       </div>
     </div>
