@@ -1,11 +1,11 @@
-/* Digigirl game v6: shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
+/* Digigirl game v7: shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
 (function () {
   const canvas = document.getElementById("arena");
   const ctx = canvas.getContext("2d");
   const C = DigiCombat;
   const E = DigiEco;
-  // v6: new key, so ghost boards saved by v5 never inject free boards.
-  const GHOST = "digigirl_arena_ghost_v6";
+  // v7: new key, so ghost boards saved by v5/v6 never inject old boards.
+  const GHOST = "digigirl_arena_ghost_v7";
   const CELLS = 12;
   const MAX_ON_BOARD = C.MAX_UNITS;
   // PROPOSAL (Batomon-style run): 10 lives, a loss costs 1 life in rounds 1-2, 2 in rounds 3-4, 3 from round 5. 10 wins ends the run.
@@ -517,7 +517,7 @@
     if (mode === "arena") {
       const ghost = loadGhost();
       const use = ghost && ghost.round === round && ghost.board && ghost.board.length === CELLS;
-      // Default opponent: the equal-gold AI (it shopped at the start of this round). A saved v6 ghost board replaces it when it exists for this round.
+      // Default opponent: the equal-gold AI (it shopped at the start of this round). A saved v7 ghost board replaces it when it exists for this round.
       enemyBoard = use ? ghost.board : aiBoard;
       enemyName = use ? "บอร์ดที่บันทึก" : "คู่แข่ง";
       localStorage.setItem(GHOST, JSON.stringify({ round, board }));

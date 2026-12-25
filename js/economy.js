@@ -1,4 +1,4 @@
-/* Digigirl economy v6: pure logic (no DOM). TFT-style interest, relic gold, relic offers, merging, the 6-tier shop and the equal-gold Arena AI.
+/* Digigirl economy v7 (v6 rules + standard-curve Arena AI): pure logic (no DOM). TFT-style interest, relic gold, relic offers, merging, the 6-tier shop and the equal-gold Arena AI.
    Loaded before game.js in the browser and loaded by Node in the simulation script. */
 (function (global) {
   const C = global.DigiCombat;
@@ -153,12 +153,15 @@
   }
 
   // ------------------------------------------------------------ Arena AI (same economy as the player)
+  // v7: one standard difficulty curve (no random thrift). Same income, TFT interest, relic gold, shop odds, costs, 1g rerolls
+  // and sell refunds as the player. The AI only decides better: saves on interest breakpoints, values units by real combat
+  // stats x level (so LV2/LV3 low tiers are not blindly kept over T4-T6), sells dead weight when full, rolls down late,
+  // builds one damage type and keeps a 3-4 front / 2-3 back split.
   function newAi(commander, rng) {
-    const r = rng || Math.random;
     return { commander: commander || 1, gold: 0, earned: 0, spent: 0, refunds: 0, board: new Array(CELLS).fill(null), bench: [], round: 0, history: [],
-      lastWon: false, thrift: [0, 0.5, 1][Math.floor(r() * 3)], relicPicks: 0 };
+      lastWon: false, relicPicks: 0 };
   }
-  const RELIC_SCORE = { "RL-1-01": 1.5, "RL-1-02": 1.2, "RL-1-03": 3, "RL-1-04": 3, "RL-1-05": 2, "RL-1-06": 4, "RL-1-07": 4, "RL-1-08": 4, "RL-1-09": 4, "RL-1-10": 2.5,
+  const RELIC_SCORE = { "RL-1-01": 1.5, "RL-1-02": 1.6, "RL-1-03": 3, "RL-1-04": 3, "RL-1-05": 2, "RL-1-06": 4, "RL-1-07": 4, "RL-1-08": 4, "RL-1-09": 4, "RL-1-10": 2.5,
     "RL-2-01": 1.5, "RL-2-02": 1, "RL-2-03": 3.5, "RL-2-04": 2.5, "RL-2-05": 2, "RL-2-06": 4.5, "RL-2-07": 4.5, "RL-2-08": 4.5, "RL-2-09": 3, "RL-2-10": 3.5 };
   function aiPickRelic(offer, def, rng) {
     let best = offer[0], bs = -99;
@@ -173,8 +176,37 @@
     const d = DATA.byId[u.id];
     return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : 6) + (u.relic ? 0.6 : 0);
   }
+  // Combat value: real HP and POW scaled by the level multiplier (LV2 x1.6, LV3 x2.4), front units get the front-slot POW bonus.
+  function aiPower(id, level, relic) {
+    const d = DATA.byId[id];
+    const lm = level >= 3 ? 2.4 : level === 2 ? 1.6 : 1;
+    return (d.hp / 250 + d.pow / 12) * lm * (d.row_key === "front" ? 1.15 : 1) + (relic ? 0.4 : 0);
+  }
   function aiSellValue(ai, u) {
     return sellValue(DATA.byId[u.id].cost, u.level, !!teamOwned(ai)["RL-2-02"]);
+  }
+  // Standard curve per round: floor = gold the AI tries to keep (interest breakpoint), minUnits = bodies it wants before saving,
+  // maxRerolls / rollFloor = how hard it searches, upTier = tier it starts preferring, replaceGap = power gain needed to swap a unit.
+  const AI_PLAN = {
+    1: { floor: 0, minUnits: 3, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 2 },
+    2: { floor: 0, minUnits: 5, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 2 },
+    3: { floor: 10, minUnits: 4, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 1.5 },
+    4: { floor: 20, minUnits: 5, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 1.5 },
+    5: { floor: 26, minUnits: 5, maxRerolls: 1, rollFloor: 30, upTier: 2, replaceGap: 1.2 },
+    6: { floor: 36, minUnits: 6, maxRerolls: 1, rollFloor: 40, upTier: 2, replaceGap: 1.2 },
+    7: { floor: 40, minUnits: 6, maxRerolls: 1, rollFloor: 44, upTier: 2, replaceGap: 1 },
+    8: { floor: 30, minUnits: 6, maxRerolls: 3, rollFloor: 34, upTier: 3, replaceGap: 1 },
+    9: { floor: 20, minUnits: 6, maxRerolls: 5, rollFloor: 22, upTier: 3, replaceGap: 0.8 },
+    10: { floor: 10, minUnits: 6, maxRerolls: 7, rollFloor: 10, upTier: 4, replaceGap: 0.8 },
+    11: { floor: 0, minUnits: 6, maxRerolls: 9, rollFloor: 0, upTier: 4, replaceGap: 0.6 },
+  };
+  function aiPlan(round) { return AI_PLAN[Math.min(round, 11)] || AI_PLAN[1]; }
+  function aiMainType(ai) {
+    const c = {};
+    ownedList(ai).forEach((it) => { const t = DATA.byId[it.u.id].type_key; c[t] = (c[t] || 0) + (it.u.level >= 2 ? 2 : 1); });
+    let best = null, n = 0;
+    Object.keys(c).forEach((t) => { if (c[t] > n) { n = c[t]; best = t; } });
+    return n >= 3 ? best : null;
   }
   // One AI round: income, shopping (real costs, rerolls 1g, sells, merges, relic picks), then placement on its 12 cells.
   function aiTurn(ai, round, rng) {
@@ -184,8 +216,7 @@
     ai.gold += rg.total;
     ai.earned += rg.total;
     rec.interest = rg.interest; rec.income = rg.income; rec.relic = rg.relic; rec.earned = rg.total;
-    const reserve = round < 3 || round >= 11 ? 0 : Math.min(30, 10 * Math.floor(ai.thrift * (round + 1) / 3));
-    const maxRerolls = Math.floor(rng() * 2 + 2 - ai.thrift) + (round >= 5 ? 1 : 0);
+    const plan = aiPlan(round);
     let shop = [];
     for (let i = 0; i < 5; i++) shop.push(rollId(round, rng));
     let rerolls = 0;
@@ -195,35 +226,44 @@
       merged.relic = aiPickRelic(offer, def, rng);
       ai.relicPicks += 1;
     };
-    for (let guard = 0; guard < 30; guard++) {
-      // best buy
-      let bestI = -1, bestS = 0;
+    for (let guard = 0; guard < 40; guard++) {
+      const list = ownedList(ai);
+      const full = list.length >= MAX_ON_BOARD + BENCH_MAX;
+      const mt = round >= 3 ? aiMainType(ai) : null;
+      let bestI = -1, bestS = 0, bestSell = null;
       shop.forEach((id, i) => {
         if (!id) return;
         const def = DATA.byId[id];
         if (ai.gold < def.cost) return;
-        const own = ownedList(ai).filter((it) => it.u.id === id);
+        const own = list.filter((it) => it.u.id === id);
         const l1 = own.filter((it) => it.u.level === 1).length;
         const l2 = own.filter((it) => it.u.level === 2).length;
         const merges = l1 >= 2;
-        const full = ownedList(ai).length >= MAX_ON_BOARD + BENCH_MAX;
-        let s = def.cost * 2 + (l1 >= 1 ? 6 * l1 : 0) + (l2 >= 1 ? 5 : 0) + (merges ? 40 : 0) + (l1 === 2 && l2 >= 1 ? 30 : 0);
+        const towardLv3 = !merges && l2 >= 1 && l1 === 1;
+        let s = aiPower(id, 1, "") * 1.5 + (l1 ? 4 * l1 : 0) + (l2 ? 4 : 0) + (merges ? 30 : 0) + (towardLv3 ? 10 : 0) + (l1 === 2 && l2 >= 1 ? 20 : 0);
+        if (mt && def.type_key === mt) s += 2.5;
+        if (list.length < plan.minUnits) s += 6;
+        let sell = null;
         if (full && !merges) {
-          // make room only for something clearly better than the weakest unit
-          const weakest = ownedList(ai).reduce((m, it) => Math.min(m, unitScore(it.u)), 99);
-          if (s < weakest * 2 + 8) return;
+          // sell the weakest owned unit (by combat value) when the new unit is clearly better or completes a pair toward LV3
+          const cand = list.filter((it) => it.u.id !== id).sort((a, b) => aiPower(a.u.id, a.u.level, a.u.relic) - aiPower(b.u.id, b.u.level, b.u.relic))[0];
+          if (!cand) return;
+          const wp = aiPower(cand.u.id, cand.u.level, cand.u.relic);
+          const np = aiPower(id, 1, "");
+          if (!(np >= wp + plan.replaceGap || towardLv3)) return;
+          sell = cand;
         }
-        if (!merges && ai.gold - def.cost < reserve) return;
-        if (s > bestS) { bestS = s; bestI = i; }
+        const after = ai.gold - def.cost + (sell ? aiSellValue(ai, sell.u) : 0);
+        const mustHave = merges || list.length < plan.minUnits;
+        if (!mustHave && after < plan.floor) return;
+        if (!mustHave && def.tier < plan.upTier && list.length >= 6 && !l1 && !l2 && !sell) return;
+        if (s > bestS) { bestS = s; bestI = i; bestSell = sell; }
       });
       if (bestI >= 0) {
         const id = shop[bestI];
         const def = DATA.byId[id];
-        const merges = wouldMerge(ai, id);
-        if (ownedList(ai).length >= MAX_ON_BOARD + BENCH_MAX && !merges) {
-          // sell the weakest unit for the normal refund to make room
-          const items = ownedList(ai).sort((a, b) => unitScore(a.u) - unitScore(b.u));
-          const w = items[0];
+        if (bestSell) {
+          const w = ownedList(ai).find((it) => it.u === bestSell.u);
           const v = aiSellValue(ai, w.u);
           if (w.where === "board") ai.board[w.i] = null; else ai.bench.splice(w.i, 1);
           ai.gold += v; ai.refunds += v; rec.refund += v; rec.sells.push(w.u.id);
@@ -236,8 +276,8 @@
         mergeAll(ai, onMerge);
         continue;
       }
-      // reroll a little (1 gold each), never below the interest reserve
-      if (rerolls < maxRerolls && ai.gold - 1 >= reserve && ai.gold >= 1 + 3) {
+      // reroll (1 gold) while the plan allows and gold stays above the roll floor
+      if (rerolls < plan.maxRerolls && ai.gold >= 1 && ai.gold - 1 >= plan.rollFloor) {
         ai.gold -= 1; ai.spent += 1; rec.spent += 1; rec.rerolls += 1; rerolls += 1;
         shop = [];
         for (let i = 0; i < 5; i++) shop.push(rollId(round, rng));
@@ -254,36 +294,51 @@
 
   const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209"];
   const SOLO = ["DG-210", "DG-510"];
-  // Picks the best 6 of board + bench and places them on the 12 cells: front-preferring units in front, back units behind,
-  // positional units where their bonus works (solo units in an empty lane when the board is small, DG-501 with an ally behind, etc.).
+  // Picks the best 6 of board + bench by combat value, keeps 3-4 front-role / 2-3 back-role when available, and places them:
+  // front-preferring units in front, back units behind, positional units where their bonus works.
   function aiArrange(ai) {
     const all = ownedList(ai).map((it) => it.u);
-    const sorted = all.slice().sort((a, b) => unitScore(b) - unitScore(a));
-    const chosen = [];
-    // keep at least 2 fronts when available: fronts walk out and fight
-    sorted.forEach((u) => {
-      if (chosen.length >= MAX_ON_BOARD) return;
-      chosen.push(u);
-    });
-    const fronts = chosen.filter((u) => DATA.byId[u.id].row_key === "front").length;
-    if (fronts < 2) {
-      const extra = sorted.filter((u) => !chosen.includes(u) && DATA.byId[u.id].row_key === "front").slice(0, 2 - fronts);
-      extra.forEach((u) => {
-        const drop = chosen.slice().reverse().find((c) => DATA.byId[c.id].row_key !== "front");
-        if (drop) chosen[chosen.indexOf(drop)] = u;
+    const pw = (u) => aiPower(u.id, u.level, u.relic);
+    const sorted = all.slice().sort((a, b) => pw(b) - pw(a));
+    const chosen = sorted.slice(0, MAX_ON_BOARD);
+    const isFront = (u) => DATA.byId[u.id].row_key === "front";
+    let fronts = chosen.filter(isFront).length;
+    if (fronts < 3) {
+      sorted.filter((u) => !chosen.includes(u) && isFront(u)).forEach((u) => {
+        if (fronts >= 3) return;
+        const drop = chosen.slice().reverse().find((c) => !isFront(c));
+        if (drop) { chosen[chosen.indexOf(drop)] = u; fronts += 1; }
+      });
+    }
+    fronts = chosen.filter(isFront).length;
+    if (fronts > 4) {
+      sorted.filter((u) => !chosen.includes(u) && !isFront(u)).forEach((u) => {
+        if (fronts <= 4) return;
+        const drop = chosen.slice().reverse().find((c) => isFront(c));
+        if (drop) { chosen[chosen.indexOf(drop)] = u; fronts -= 1; }
       });
     }
     const board = new Array(CELLS).fill(null);
     const order = chosen.slice().sort((a, b) => prio(b) - prio(a));
-    function prio(u) { return (SOLO.includes(u.id) ? 100 : 0) + (u.id === "DG-501" ? 50 : 0) + (u.id === "DG-505" ? 40 : 0) + unitScore(u); }
+    function prio(u) { return (SOLO.includes(u.id) ? 100 : 0) + (u.id === "DG-501" ? 50 : 0) + (u.id === "DG-505" ? 40 : 0) + pw(u); }
     const small = chosen.length <= 4;
     const reservedLane = {};
     order.forEach((u) => {
       const def = DATA.byId[u.id];
       let bestCell = -1, bestS = -1e9;
+      const placedFront = board.filter((b, k) => b && k < 6).length;
+      const placedBack = board.filter((b, k) => b && k >= 6).length;
+      const left = chosen.length - placedFront - placedBack;
       for (let c = 0; c < CELLS; c++) {
         if (board[c]) continue;
         const row = c < 6 ? "front" : "back";
+        // keep a 3-4 front / 2-3 back split once the board has 5+ units (front slot POW x1.45 rewards front, but back units guard the base)
+        if (chosen.length >= 5) {
+          if (row === "front" && placedFront >= 4) continue;
+          if (row === "front" && 2 - placedBack >= left) continue;
+          if (row === "back" && placedBack >= 3) continue;
+          if (row === "back" && 3 - placedFront >= left) continue;
+        }
         const col = Math.floor((c % 6) / 3);
         const lane = c % 3;
         const laneMates = board.filter((b, k) => b && k % 3 === lane).length;
@@ -300,7 +355,6 @@
         else s -= laneMates * 1.2;
         if (SOLO.indexOf(u.id) >= 0 && small) s += laneMates === 0 ? 6 : -6;
         else if (small && reservedLane[lane]) s -= 9;
-        // somebody behind a DG-501 in the same lane gets its guard
         if (row === "front" && col === 1 && board[lane] && board[lane].id === "DG-501") s += 5;
         if (row === "back" && col === 0 && board[3 + lane] && board[3 + lane].id === "DG-501") s += 5;
         if (s > bestS) { bestS = s; bestCell = c; }
