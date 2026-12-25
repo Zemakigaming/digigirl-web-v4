@@ -39,8 +39,8 @@ button.on { outline: 2px solid #9be7ff; }
 #hudRight { text-align: right; }
 
 #roomStatus {
-  position: absolute; top: 66px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; max-width: min(760px, calc(100vw - 600px));
+  position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: center; max-width: min(640px, calc(100vw - 620px));
   background: rgba(8, 14, 24, 0.86); border-radius: 10px; padding: 4px 10px; font-size: 12px; z-index: 3;
 }
 #roomStatus .dead { color: #ff8a9a; text-decoration: line-through; }
@@ -86,7 +86,7 @@ button.on { outline: 2px solid #9be7ff; }
   display: flex; gap: 8px; align-items: center;
 }
 #hint {
-  margin-left: auto; font-size: 14px; color: #d5e4f2; max-width: min(620px, 45vw);
+  margin-left: auto; font-size: 14px; color: #d5e4f2; flex: 1 1 0; min-width: 0; text-align: right;
   background: rgba(8, 14, 24, 0.86); border-radius: 10px; padding: 6px 10px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -103,20 +103,15 @@ button.on { outline: 2px solid #9be7ff; }
 .hidden { display: none !important; }
 #dragGhost { position: fixed; width: 72px; height: 96px; pointer-events: none; z-index: 5; object-fit: contain; display: none; }
 
-/* v5 QoL: shop lock, merge badge, odds, recap */
+/* v5 QoL: merge badge, odds, recap */
 #shopCards .card { position: relative; }
 .card.locked { border-color: #7ad7f2; box-shadow: inset 0 0 0 1px #7ad7f2; background: #13283a; }
-.card .lock {
-  position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 1px 7px; border-radius: 7px;
-  background: #0f1a28; border: 1px solid #3d5d7a; color: #b9d3e6;
-}
-.card .lock.on { background: #1d6f8c; border-color: #9be7ff; color: #ffffff; }
-.card .name { padding-right: 54px; }
+.card .name { padding-right: 0; }
 .badge { display: inline-block; margin-top: 2px; font-size: 11px; padding: 0 6px; border-radius: 6px; background: #22344a; color: #cfe3f3; }
 .badge.hot { background: #ffd98a; color: #1a1206; font-weight: 700; }
 #odds { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; font-size: 12px; margin: -2px 0 6px; }
 #odds span { background: #121e2d; border-radius: 6px; padding: 1px 6px; text-align: center; }
-#odds .t1 { color: #d5e7ff; } #odds .t2 { color: #9be7ff; } #odds .t3 { color: #d7a6ff; } #odds .t4 { color: #ffd98a; }
+#odds .t1 { color: #d5e7ff; } #odds .t2 { color: #9be7ff; } #odds .t3 { color: #d7a6ff; } #odds .t4 { color: #ffd98a; } #odds .t5 { color: #ff9ac2; } #odds .t6 { color: #ff8a5a; }
 #odds .zero { opacity: 0.45; }
 .dialog { width: min(640px, 94vw); max-height: 92vh; overflow: auto; }
 table.recap { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 12px; }
@@ -125,3 +120,50 @@ table.recap td { text-align: right; padding: 3px 4px; border-bottom: 1px solid #
 table.recap th:first-child, table.recap td.nm { text-align: left; }
 table.recap td.barc { width: 22%; }
 table.recap .bar { height: 8px; background: #3ec6ff; border-radius: 4px; }
+
+/* v6: gold bar, arena panel, shop lock, relics */
+.news { color: #ffd98a; }
+.pill.mid { min-width: 230px; }
+.pips { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; }
+.pips i { display: inline-block; width: 26px; height: 7px; border-radius: 3px; background: #1b2a3d; border: 1px solid #3d5d7a; position: relative; overflow: hidden; }
+.pips i b { position: absolute; left: 0; top: 0; bottom: 0; background: #ffd98a; }
+.pips i.full { border-color: #ffd98a; }
+.pill .gold { color: #ffd98a; font-weight: 700; }
+.pill .int { color: #9bffcc; font-weight: 600; }
+#arenaInfo {
+  position: absolute; top: 66px; left: calc(50% + 10px); width: 300px; z-index: 2;
+  background: rgba(8, 14, 24, 0.88); border: 1px solid rgba(140, 190, 220, 0.35); border-radius: 10px;
+  padding: 4px 10px; font-size: 12px; line-height: 1.35; pointer-events: none;
+}
+#arenaInfo b { color: #9be7ff; font-size: 13px; }
+#arenaInfo.battle { left: 50%; transform: translateX(-50%); width: 380px; text-align: center; top: 58px; }
+#btnLock.on { background: #1d6f8c; border-color: #9be7ff; color: #fff; }
+.card .lockbadge {
+  display: inline-block; margin-top: 2px; font-size: 11px; padding: 0 6px; border-radius: 6px;
+  background: #7ad7f2; color: #06202c; font-weight: 700;
+}
+.card .sp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .rel { color: #ffd98a; font-size: 11px; margin-top: 1px; }
+.card .rel::before { content: ""; display: inline-block; width: 7px; height: 7px; background: #ffd98a; transform: rotate(45deg); margin-right: 5px; }
+#benchCards .card .rel { display: block; }
+#benchCards .card .meta > div:nth-child(2) { display: none; }
+#info .relicBox { margin-top: 6px; padding: 4px 6px; border: 1px solid #7a5f1c; border-radius: 8px; background: rgba(60, 44, 10, 0.5); }
+#info .relicBox b { color: #ffd98a; }
+#info .skill b { color: #ffd98a; }
+#info .pass { margin-top: 4px; color: #bfe6ff; }
+#info .upg { margin-top: 4px; color: #b9d3e6; }
+.dialog.relicDialog { width: min(760px, 96vw); }
+#relicModal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4, 8, 14, 0.7); z-index: 8; }
+#relicModal.show { display: flex; }
+#relicCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 4px; }
+.rcard {
+  text-align: left; white-space: normal; background: #172a40; border: 2px solid #3d5d7a; border-radius: 12px;
+  padding: 10px; font-size: 14px; line-height: 1.4; cursor: pointer; min-height: 190px; display: flex; flex-direction: column; gap: 4px;
+}
+.rcard:hover, .rcard:focus-visible { border-color: #ffd98a; background: #1d3550; outline: none; }
+.rcard .rn { font-size: 18px; font-weight: 700; color: #ffd98a; }
+.rcard .rm { font-size: 12px; color: #9fb3c6; }
+.rcard .re { color: #eaf3fb; }
+.rcard .rw { margin-top: auto; font-size: 12px; color: #ff9a9a; }
+.rcard .rok { margin-top: auto; font-size: 12px; color: #9bffcc; }
+#relicSub { margin: 2px 0 0; color: #cfe3f3; }
