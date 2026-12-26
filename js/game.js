@@ -5,7 +5,7 @@
   const C = DigiCombat;
   const E = DigiEco;
   // v7: new key, so ghost boards saved by v5/v6 never inject old boards.
-  const GHOST = "digigirl_arena_ghost_v11";
+  const GHOST = "digigirl_arena_ghost_v12";
   const CELLS = 12;
   const MAX_ON_BOARD = C.MAX_UNITS;
   // PROPOSAL (Batomon-style run): 10 lives, a loss costs 1 life in rounds 1-2, 2 in rounds 3-4, 3 from round 5. 10 wins ends the run.
@@ -206,7 +206,7 @@
       const extra = id === "RL-1-02" && perm ? " · ตอนนี้ POW ถาวร +" + Math.round(perm * 100) + "%" : "";
       return "<button type='button' class='rbChip s" + r.stage + (r.unique ? " uniq" : "") + "' data-relic='" + id + "'><span class='rbName'>" + r.name + "</span>" +
         (cnt[id] > 1 ? "<span class='rbN'>x" + cnt[id] + "</span>" : "") +
-        "<span class='rbTip'><b>" + r.name + "</b> · ขั้น " + r.stage + " · " + stackLabel(r) + "<br>" + r.effect + extra + "</span></button>";
+        "<span class='rbTip'><b>" + r.name + "</b> · " + tierBadge(r.stage) + " · " + stackLabel(r) + "<br>" + r.effect + extra + "</span></button>";
     }).join("");
   }
   document.addEventListener("click", (ev) => {
@@ -286,6 +286,13 @@
     else drawInfo();
   }
 
+  // v12: shop and bench cards show effective HP and POW (level + bag relics). Bench/shop are not in a front slot, so no front-row POW bonus.
+  function cardStats(def, level) {
+    const lm = C.levelMult(level || 1);
+    const hp = def.hp * lm * (1 + 0.06 * cnt("RL-1-05"));
+    let pow = def.pow * lm * (1 + 0.05 * cnt("RL-1-06") + (bag.permPow || 0));
+    return { hp: Math.round(hp), pow: Math.round(pow) };
+  }
   function cardEl(def, where, index, owned) {
     const el = document.createElement("div");
     el.className = "card" + (selected && selected.where === where && selected.index === index ? " sel" : "");
@@ -295,9 +302,11 @@
     const meta = document.createElement("div");
     meta.className = "meta";
     const lv = owned ? " LV" + owned.level : "";
+    const cst = cardStats(def, owned ? owned.level : 1);
     meta.innerHTML = "<div class='name'>" + def.th + lv + "</div>" +
       "<div><span class='type-" + def.type_key + "'>" + def.type + "</span> · ระดับ " + def.tier + " · แนะนำ" + (def.row_key === "front" ? "หน้า" : "หลัง") + "</div>" +
       "<div class='sp'>" + (def.special_th || "") + "</div>" +
+      "<div class='cstats'><span class='cHp'>HP " + cst.hp + "</span> <span class='cPow'>⚔ " + cst.pow + "</span> <span class='cCd'>CD ท่า " + def.cd + "</span></div>" +
       "<div>" + (where === "shop" ? "<b>" + def.cost + " ทอง</b>" : "ลากลงช่อง") + "</div>" +
       (where === "shop" && def.tier === 1 && teamHas("RL-1-01") && !bag.bargainUsed ? "<div class='rel'>ถังของถูก: ฟรี</div>" : "");
     el.appendChild(img);
@@ -319,7 +328,7 @@
       statLine = "<div class='stats'>POW (" + (placedRow === "front" ? "แนวหน้า" : "หลังฐาน") + ") <b>" + Math.round(onBoard.pow.eff) + "</b>" + fmtDelta(onBoard.pow.eff, onBoard.pow.base) +
         " · HP <b>" + Math.round(onBoard.hp.eff) + "</b>" + fmtDelta(onBoard.hp.eff, onBoard.hp.base) +
         "<br>FR <b>" + onBoard.fr.eff.toFixed(2) + "</b>" + fmtDelta(onBoard.fr.eff, onBoard.fr.base, 2) +
-        " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "</div>";
+        " · ระยะ " + def.range + " · ความไว " + def.spd + "<br><span class='cdSkill'>CD ท่า " + def.cd + " วิ</span> · <span class='cdResp'>CD เกิด " + def.respawn_cd + " วิ (+" + def.respawn_step + " ต่อการตายซ้ำ)</span></div>";
       const parts = [];
       onBoard.pow.parts.forEach((p) => parts.push(p[0] + ": POW " + (p[2] ? "= " + Math.round(p[2]) : "+" + Math.round(p[1] * 100) + "%")));
       onBoard.hp.parts.forEach((p) => parts.push(p[0] + ": HP +" + Math.round(p[1] * 100) + "%"));
@@ -328,7 +337,7 @@
       fxHtml = "<div class='fxList'><b>เอฟเฟกต์ที่มีผลตอนนี้</b>" + (items.length ? "<ul>" + items.join("") + "</ul>" : "<div class='dim'>ยังไม่มีบัฟจากสนาม เพื่อน หรือ Relic</div>") + "</div>";
     } else {
       statLine = "POW แนวหน้า " + Math.round(pow * C.FRONT_MULT) + " · หลังฐาน " + Math.round(pow) + "<br>" +
-        "HP " + Math.round(def.hp * mult) + " · FR " + def.fr + " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "<br>";
+        "HP " + Math.round(def.hp * mult) + " · FR " + def.fr + " · ระยะ " + def.range + " · ความไว " + def.spd + "<br><span class='cdSkill'>CD ท่า " + def.cd + " วิ</span> · <span class='cdResp'>CD เกิด " + def.respawn_cd + " วิ (+" + def.respawn_step + " ต่อการตายซ้ำ)</span><br>";
     }
     body.innerHTML = "<b>" + def.th + " (" + def.en + ") LV" + (level || 1) + "</b><br>" +
       "<span class='type-" + def.type_key + "'>" + def.type + "</span> · " + def.tierLabel + " · แนะนำ" + def.row + "<br>" +
@@ -494,9 +503,10 @@
   // Merge rule (v5): 3 x LV1 -> LV2, 2 x LV2 -> LV3. LV2 opens a stage-1 relic pick, LV3 a stage-2 pick (queued when merges chain).
   function tryMerge() {
     E.mergeAll(st(), (merged, lvl) => {
-      relicQueue.push({ unit: merged, stage: lvl === 2 ? 1 : 2 });
+      const stage = E.relicStageFor(byId[merged.id].tier, lvl);
+      relicQueue.push({ unit: merged, stage });
       selected = null;
-      hint = "รวม " + byId[merged.id].th + " เป็น LV" + lvl + " · เลือก Relic ขั้น " + (lvl === 2 ? 1 : 2);
+      hint = "รวม " + byId[merged.id].th + " เป็น LV" + lvl + " · เลือก Relic ขั้น " + stage + " (" + E.RELIC_TIER_TH[stage] + ")";
     });
     pumpRelics();
   }
@@ -516,10 +526,12 @@
     document.getElementById("relicModal").classList.remove("show");
   }
   function stackLabel(r) { return r.unique ? "Unique · ไม่ซ้อน" : "ซ้อนได้"; }
+  function tierBadge(stage) { return "ขั้น " + stage + " · " + (E.RELIC_TIER_TH[stage] || ""); }
   function renderRelicModal() {
     const o = relicOffer;
     const def = byId[o.unit.id];
-    document.getElementById("relicTitle").textContent = "เลือก Relic ขั้น " + o.stage + " · จากการรวม " + def.th + " LV" + o.unit.level;
+    document.getElementById("relicTitle").textContent = "เลือก Relic " + tierBadge(o.stage) + " · จากการรวม " + def.th + " (T" + def.tier + ") LV" + o.unit.level;
+    document.getElementById("relicTitle").className = "rt" + o.stage;
     document.getElementById("relicSub").textContent = "เลือก 1 จาก 3 · Relic จะเข้ากระเป๋า Relic ของคุณ (อยู่ทั้งรัน ไม่หายเมื่อขายตัว)";
     document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Relic แบบ Unique มีได้ชิ้นเดียวและจะไม่ถูกเสนอซ้ำ · แบบซ้อนได้ สะสมได้หลายชิ้น · ในกระเป๋าตอนนี้ " + bag.relics.length + " ชิ้น";
     const box = document.getElementById("relicCards");
@@ -528,9 +540,9 @@
       const r = relicById[id];
       const have = E.bagCount(bag.relics, id);
       const b = document.createElement("button");
-      b.className = "rcard";
+      b.className = "rcard t" + r.stage;
       b.setAttribute("data-relic", id);
-      b.innerHTML = "<div class='rn'>" + r.name + "</div><div class='rm'>ขั้น " + r.stage + " · " + r.cat + "</div><div class='re'>" + r.effect + "</div>" +
+      b.innerHTML = "<div class='rn'>" + r.name + "</div><div class='rm'><span class='rtier t" + r.stage + "'>" + tierBadge(r.stage) + "</span> · " + r.cat + "</div><div class='re'>" + r.effect + "</div>" +
         "<div class='" + (r.unique ? "rw" : "rok") + "'>" + stackLabel(r) + (have ? " · มีแล้ว x" + have : "") + "</div>";
       b.onclick = () => pickRelic(i);
       box.appendChild(b);
@@ -926,7 +938,8 @@
       const c = DigiRender.cellPos(i);
       const pe = prepEffects(i);
       figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: "", selected: selected && selected.where === "board" && selected.index === i,
-        pills: pe ? pe.pills : [], glow: pe ? pe.glow : false, hoverFx: hoverBoard === i });
+        pills: pe ? pe.pills : [], glow: pe ? pe.glow : false, hoverFx: hoverBoard === i,
+        statHp: pe ? Math.round(pe.hp.eff) : Math.round(byId[u.id].hp * C.levelMult(u.level)), statPow: pe ? Math.round(pe.pow.eff) : Math.round(byId[u.id].pow * C.levelMult(u.level) * (c.row === "front" ? C.FRONT_MULT : 1)) });
     });
     return figs;
   }

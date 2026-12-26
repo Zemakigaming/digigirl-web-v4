@@ -41,6 +41,7 @@
     drawFloor(ctx, battle);
     const arena = battle ? battle.arena : extra && extra.arena;
     const spots = battle ? battle.spots : arena ? arena.spots : null;
+    lastSpots = spots;
     drawSpots(ctx, spots);
     if (battle) drawGroundZones(ctx, battle);
     drawBase(ctx, 0, battle, extra);
@@ -67,6 +68,7 @@
       drawBars(ctx, battle);
       drawStatusBadges(ctx, battle);
       drawFloats(ctx, battle);
+      drawSpotLabels(ctx, battle.spots || lastSpots);
       if (extra && extra.inspectUid) drawInspector(ctx, battle, extra.inspectUid);
     }
     if (mode === "shop") {
@@ -279,19 +281,34 @@
     ctx.fillRect(p.x - 18, p.y + 8, 36, 16);
     ctx.fillStyle = u.selected ? "#1a1206" : "#e8f2fb";
     ctx.fillText(label, p.x, p.y + 21);
+    // v12: prep board shows each unit's effective HP and POW under the LV tag.
+    if (u.statHp !== undefined) {
+      ctx.font = "700 11px Kanit, sans-serif";
+      const a = "HP " + u.statHp, b = " ⚔" + u.statPow;
+      const wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
+      const w = wa + wb + 10;
+      ctx.fillStyle = "rgba(8, 12, 20, 0.88)";
+      ctx.fillRect(p.x - w / 2, p.y + 25, w, 15);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#6ee7a0"; ctx.fillText(a, p.x - w / 2 + 5, p.y + 37);
+      ctx.fillStyle = "#ffb347"; ctx.fillText(b, p.x - w / 2 + 5 + wa, p.y + 37);
+      ctx.textAlign = "center";
+    }
     if (u.relicName) {
       ctx.font = "600 10px Kanit, sans-serif";
       let name = u.relicName;
       while (name.length > 3 && ctx.measureText(name).width > 84) name = name.slice(0, -1);
       const tw = ctx.measureText(name).width + 20;
+      // relic name sits under the HP / POW line (which occupies p.y+25..40) so the two never overlap
+      const ry = u.statHp !== undefined ? 42 : 26;
       ctx.fillStyle = "rgba(44, 30, 6, 0.94)";
-      ctx.fillRect(p.x - tw / 2, p.y + 26, tw, 14);
+      ctx.fillRect(p.x - tw / 2, p.y + ry, tw, 14);
       ctx.strokeStyle = "#ffd98a";
       ctx.lineWidth = 1;
-      ctx.strokeRect(p.x - tw / 2 + 0.5, p.y + 26.5, tw - 1, 13);
-      diamond(ctx, p.x - tw / 2 + 8, p.y + 33, 4, "#ffd98a");
+      ctx.strokeRect(p.x - tw / 2 + 0.5, p.y + ry + 0.5, tw - 1, 13);
+      diamond(ctx, p.x - tw / 2 + 8, p.y + ry + 7, 4, "#ffd98a");
       ctx.fillStyle = "#ffe9b8";
-      ctx.fillText(name, p.x + 6, p.y + 37);
+      ctx.fillText(name, p.x + 6, p.y + ry + 11);
     }
   }
   function diamond(ctx, x, y, r, color) {
@@ -398,8 +415,11 @@
   }
 
   // HP bars sit under each unit's feet. Text is drawn only where it cannot overlap other text.
+  // v12: screen rects of HP bars, CD bars and HP/POW labels, so floating numbers never cover them.
+  const barLabelRects = [];
   function drawBars(ctx, battle) {
     const texts = [];
+    barLabelRects.length = 0;
     const bars = [];
     battle.units.forEach((u) => {
       if (u.clone && !u.alive) return;
@@ -416,32 +436,74 @@
       const pct = u.alive ? Math.max(0, u.hp / u.maxHp) : 0;
       ctx.fillStyle = "rgba(8, 12, 20, 0.9)";
       ctx.fillRect(bar.x - bw / 2, bar.y, bw, 7);
+      barLabelRects.push({ x: bar.x - bw / 2 - 1, y: bar.y - 5, w: bw + 2, h: 18 });
       ctx.fillStyle = u.side === 0 ? "#3ec6ff" : "#ff5d8f";
       ctx.fillRect(bar.x - bw / 2, bar.y, bw * pct, 7);
       if (u.alive && u.shield > 0) {
         ctx.fillStyle = "#cfefff";
         ctx.fillRect(bar.x - bw / 2, bar.y, bw * Math.min(1, u.shield / u.maxHp), 3);
       }
+      // v12 skill CD bar (CD ท่า) directly under the HP bar: fills 0 -> 100% as skillCd counts down to 0.
+      const cy = bar.y + 8;
+      if (u.alive && !u.drone && !u.pilot && u.cd > 0 && u.skillCd < 900) {
+        const charge = Math.max(0, Math.min(1, 1 - u.skillCd / u.cd));
+        const ready = charge >= 0.95;
+        const pulse = ready ? 0.65 + 0.35 * Math.sin(performance.now() / 90) : 1;
+        ctx.fillStyle = "rgba(8, 12, 20, 0.9)";
+        ctx.fillRect(bar.x - bw / 2, cy, bw, 4);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = ready ? "#fbbf24" : "#38bdf8";
+        ctx.fillRect(bar.x - bw / 2, cy, bw * charge, 4);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "rgba(200, 230, 255, 0.55)"; ctx.lineWidth = 1;
+        ctx.strokeRect(bar.x - bw / 2 - 0.5, cy - 0.5, bw + 1, 5);
+      }
+      if (u.alive && u.castFlash > 0) {
+        const k = 1 - u.castFlash / 0.35;
+        ctx.strokeStyle = "rgba(251, 191, 36, " + (1 - k).toFixed(2) + ")"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(bar.x, bar.y - 26, 14 + k * 26, 0, Math.PI * 2); ctx.stroke();
+      }
       let sx = bar.x - bw / 2;
-      if (u.alive && u.burn > 0) { ctx.fillStyle = "#ff8a3c"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, 4 + u.burn), 3); sx += bw / 2; }
-      if (u.alive && u.poison > 0) { ctx.fillStyle = "#7dff62"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, u.poison * 4), 3); }
-      const label = u.alive ? String(Math.round(u.hp)) : "เกิด " + Math.max(1, Math.ceil(u.respawn)) + "วิ";
-      const tw = ctx.measureText(label).width + 6;
-      const rect = { x: bar.x - tw / 2, y: bar.y + 12, w: tw, h: 13 };
-      if (!texts.some((r) => overlap(r, rect))) {
+      // status pips sit above the HP bar so they never cover the HP / POW line under the CD bar
+      if (u.alive && u.burn > 0) { ctx.fillStyle = "#ff8a3c"; ctx.fillRect(sx, bar.y - 4, Math.min(bw / 2, 4 + u.burn), 3); sx += bw / 2; }
+      if (u.alive && u.poison > 0) { ctx.fillStyle = "#7dff62"; ctx.fillRect(sx, bar.y - 4, Math.min(bw / 2, u.poison * 4), 3); }
+      // v12: every living unit shows live HP and live effective POW (buffs, front-row bonus, relics) under the HP + CD bars.
+      const label = u.alive ? "HP " + Math.round(u.hp) : "CD เกิด " + Math.max(1, Math.ceil(u.respawn)) + "วิ";
+      const powTxt = u.alive && C.powOf ? "⚔" + Math.round(C.powOf(u)) : "";
+      ctx.font = "700 11px Kanit, sans-serif";
+      const hpW = ctx.measureText(label).width, pwW = powTxt ? ctx.measureText(powTxt).width + 5 : 0;
+      const tw = hpW + pwW + 8;
+      // every living unit keeps its HP and POW visible: if the line would overlap a neighbor, step it down instead of hiding it
+      let rect = { x: bar.x - tw / 2, y: bar.y + 14, w: tw, h: 13 };
+      for (let k = 0; k < 6 && texts.some((r) => overlap(r, rect)); k++) rect = { x: rect.x, y: rect.y + 13, w: rect.w, h: rect.h };
+      {
         texts.push(rect);
+        barLabelRects.push({ x: rect.x - 1, y: rect.y - 1, w: rect.w + 2, h: rect.h + 2 });
+        const ty = rect.y + 10;
         ctx.fillStyle = "rgba(8, 12, 20, 0.8)";
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-        ctx.fillStyle = u.alive ? "#f4f7fb" : "#9ad8ff";
-        ctx.fillText(label, bar.x, bar.y + 22);
+        if (powTxt) {
+          const x0 = bar.x - (hpW + pwW) / 2;
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#6ee7a0";
+          ctx.fillText(label, x0, ty);
+          ctx.fillStyle = "#ffb347";
+          ctx.fillText(powTxt, x0 + hpW + 5, ty);
+          ctx.textAlign = "center";
+        } else {
+          ctx.fillStyle = "#9ad8ff";
+          ctx.fillText(label, bar.x, ty);
+        }
       }
     });
   }
   function overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
   // Floating numbers: newest first, skip any that would overlap another float.
+  const floatRects = [];
   function drawFloats(ctx, battle) {
     const placed = [];
+    floatRects.length = 0;
     ctx.font = "700 16px Kanit, sans-serif";
     ctx.textAlign = "center";
     for (let i = battle.floats.length - 1; i >= 0; i--) {
@@ -449,14 +511,19 @@
       const p = project(f.x, f.z);
       const y = p.y - cam.unitH * 0.75 + f.y;
       const w = ctx.measureText(f.text).width + 4;
-      const rect = { x: p.x - w / 2, y: y - 15, w, h: 18 };
-      if (placed.some((r) => overlap(r, rect))) continue;
+      let rect = { x: p.x - w / 2, y: y - 15, w, h: 18 };
+      let fy = y;
+      // v12: lift a floating number off HP bars, CD bars, HP/POW labels and status pills instead of drawing over them.
+      const blocked = (r) => placed.some((q) => overlap(q, r)) || barLabelRects.some((q) => overlap(q, r)) || badgeRects.some((q) => overlap(q, r));
+      for (let k = 0; k < 8 && blocked(rect); k++) { fy -= 9; rect = { x: rect.x, y: rect.y - 9, w, h: 18 }; }
+      if (blocked(rect)) continue;
       placed.push(rect);
+      floatRects.push(rect);
       ctx.globalAlpha = Math.max(0, 1 - f.t / 0.8);
       ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillText(f.text, p.x + 1, y + 1);
+      ctx.fillText(f.text, p.x + 1, fy + 1);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, p.x, y);
+      ctx.fillText(f.text, p.x, fy);
       ctx.globalAlpha = 1;
     }
   }
@@ -594,23 +661,58 @@
         }
       }
     });
-    // names under the markers (no label is drawn where it would overlap another)
+    // shop: names under the markers now. battle: names are drawn later (drawSpotLabels) so they can dodge HP bars, CD bars, HP/POW text and status pills.
+    if (cam.mode === "shop") paintSpotLabels(ctx, spots, labels, false);
+    ctx.restore();
+  }
+  let lastSpots = null;
+  function paintSpotLabels(ctx, spots, labels, avoidUi) {
+    ctx.save();
+    if (cam.mode === "shop") { ctx.beginPath(); ctx.rect(cam.L - 4, 0, cam.R - cam.L + 8, cam.h); ctx.clip(); }
     ctx.font = "600 11px Kanit, sans-serif";
     ctx.textAlign = "center";
     spots.forEach((s) => {
       if (s.type === "cover" && s.melted) return;
       const p = project(s.x, s.z);
       const text = SPOT_LABEL[s.type];
+      if (!text) return;
       const tw = ctx.measureText(text).width + 10;
-      const rect = { x: p.x - tw / 2, y: p.y + 6, w: tw, h: 14 };
-      if (labels.some((r) => overlap(r, rect))) return;
+      const e = spotEllipse(s);
+      const cands = [{ x: p.x - tw / 2, y: p.y + 6 }];
+      if (avoidUi) {
+        cands.push({ x: p.x - tw / 2, y: p.y + e.ry - 4 });
+        cands.push({ x: p.x - tw / 2, y: p.y - e.ry - 12 });
+        cands.push({ x: p.x - tw / 2, y: p.y + e.ry + 12 });
+        cands.push({ x: p.x + e.rx - tw + 4, y: p.y + 6 });
+        cands.push({ x: p.x - e.rx - 4, y: p.y + 6 });
+        cands.push({ x: p.x - tw / 2, y: p.y + e.ry + 28 });
+        cands.push({ x: p.x - tw / 2, y: p.y - e.ry - 28 });
+      }
+      const uiHit = (r) => avoidUi && (barLabelRects.some((q) => overlap(q, r)) || badgeRects.some((q) => overlap(q, r)) || floatRects.some((q) => overlap(q, r)));
+      let rect = null;
+      for (const c of cands) {
+        const r = { x: c.x, y: c.y, w: tw, h: 14 };
+        if (labels.some((q) => overlap(q, r))) continue;
+        if (uiHit(r)) continue;
+        rect = r; break;
+      }
+      if (!rect) {
+        // nowhere clear: keep the default spot only if it does not cover unit text; otherwise hide this label for the frame
+        const r = { x: p.x - tw / 2, y: p.y + 6, w: tw, h: 14 };
+        if (labels.some((q) => overlap(q, r)) || uiHit(r)) return;
+        rect = r;
+      }
       labels.push(rect);
       ctx.fillStyle = "rgba(8, 12, 20, 0.82)";
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       ctx.fillStyle = s.type === "cover" ? "#cfe0f2" : s.type === "frpad" ? "#ffe08a" : s.type === "speedpad" ? "#8be9ff" : s.type === "beacon" ? "#9bffcc" : "#ffb98a";
-      ctx.fillText(text, p.x, p.y + 17);
+      ctx.fillText(text, rect.x + tw / 2, rect.y + 11);
     });
     ctx.restore();
+  }
+  function drawSpotLabels(ctx, spots) {
+    if (!spots || !spots.length) return;
+    paintSpotLabels(ctx, spots, [], true);
   }
 
   function drawGroundZones(ctx, battle) {
@@ -861,6 +963,7 @@
       const p = project(u.x, u.z);
       const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s;
       placed.push({ x: p.x - 19, y: p.y + 7, w: 38, h: 18 });
+      if (u.statHp !== undefined) placed.push({ x: p.x - 40, y: p.y + 25, w: 80, h: 15 });
       placed.push({ x: p.x - tall * 0.28, y: p.y - tall, w: tall * 0.56, h: tall * 0.95 });
     });
     const order = figs.slice().sort((a, b) => b.z - a.z || a.x - b.x);
@@ -926,7 +1029,9 @@
     const lines = [];
     const name = u.drone ? "โดรนไวรัส" : u.def.th;
     lines.push({ t: name + " LV" + u.level + (u.side === 0 ? " · ฝั่งเรา" : " · ฝั่งศัตรู") + (u.row === "front" ? " · แนวหน้า" : " · หลังฐาน"), c: "#ffd98a", b: true });
-    if (!u.alive) lines.push({ t: "ตาย · เกิดใหม่ใน " + Math.max(0, Math.ceil(u.respawn)) + " วิ", c: "#9ad8ff" });
+    if (!u.alive) lines.push({ t: "ตาย · CD เกิด เหลือ " + Math.max(0, Math.ceil(u.respawn)) + " วิ", c: "#9ad8ff" });
+    else if (!u.drone && !u.pilot && u.skillCd < 900) lines.push({ t: "CD ท่า " + u.cd + " วิ · ชาร์จแล้ว " + Math.round(100 * Math.max(0, Math.min(1, 1 - u.skillCd / u.cd))) + "%", c: "#38bdf8" });
+    if (u.row !== u.def.row_key && !u.clone) lines.push({ t: u.row === "back" ? "อยู่นอกแถวแนะนำ: ยิงและใช้ท่าข้ามสนามจากหลังฐานได้" : "อยู่นอกแถวแนะนำ: ได้โบนัส POW แนวหน้า และใช้ท่าได้ตามปกติ", c: "#c9a6ff" });
     const pow = C.powOf(u);
     lines.push({ t: "HP " + Math.round(Math.max(0, u.hp)) + "/" + Math.round(u.maxHp) + "   POW " + Math.round(pow) + "   FR " + u.fr.toFixed(2), c: "#f4f7fb" });
     if (st.length) st.forEach((s) => lines.push({ t: "• " + s.t, c: (BADGE_STYLE[s.k] || BADGE_STYLE.buff).fg, k: s.k }));

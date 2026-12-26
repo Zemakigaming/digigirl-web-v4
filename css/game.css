@@ -235,3 +235,32 @@ table.recap .bar { height: 8px; background: #3ec6ff; border-radius: 4px; }
 .lg.fuel { background: rgba(64, 40, 4, 0.94); border-color: #ffb347; color: #ffe2b8; }
 .lg.viral { background: rgba(30, 56, 8, 0.94); border-color: #b8ff7a; color: #e6ffd0; }
 .lg.debuff { background: rgba(64, 12, 20, 0.94); border-color: #ff7a8a; color: #ffd6dc; }
+
+/* v12: 4 relic tiers - 1 common slate, 2 rare cyan, 3 epic purple, 4 legendary gold */
+.rbChip.s1 { border-color: #b8c4d0; }
+.rbChip.s2 { border-color: #38bdf8; background: #0f2a3d; }
+.rbChip.s3 { border-color: #c084fc; background: #2a1740; }
+.rbChip.s4 { border-color: #fbbf24; background: #3a2a08; box-shadow: 0 0 8px rgba(251, 191, 36, 0.55); }
+.rbChip.uniq { border-style: dashed; }
+.rcard.t1 { border-color: #b8c4d0; }
+.rcard.t2 { border-color: #38bdf8; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35); }
+.rcard.t3 { border-color: #c084fc; box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.4); }
+.rcard.t4 { border-color: #fbbf24; box-shadow: 0 0 14px rgba(251, 191, 36, 0.45), inset 0 0 0 1px rgba(251, 191, 36, 0.5); }
+.rtier { display: inline-block; padding: 0 7px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+.rtier.t1 { background: #33404d; color: #e2e8f0; }
+.rtier.t2 { background: #0c4a6e; color: #bae6fd; }
+.rtier.t3 { background: #581c87; color: #f3e8ff; }
+.rtier.t4 { background: #78350f; color: #fde68a; }
+#relicTitle.rt1 { color: #e2e8f0; }
+#relicTitle.rt2 { color: #7dd3fc; }
+#relicTitle.rt3 { color: #d8b4fe; }
+#relicTitle.rt4 { color: #fcd34d; text-shadow: 0 0 10px rgba(251, 191, 36, 0.6); }
+.cdSkill { color: #38bdf8; font-weight: 700; }
+.cdResp { color: #9ad8ff; font-weight: 700; }
+.lg.cdbar { background: #0c2d44; border: 1px solid #38bdf8; color: #d4f4ff; }
+.cstats { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.cstats .cHp { color: #6ee7a0; }
+.cstats .cPow { color: #ffb347; }
+.cstats .cCd { color: #38bdf8; font-weight: 600; }
+.lg.hp { background: #0b3322; border-color: #6ee7a0; color: #d1fae5; }
+.lg.pow { background: #3b2308; border-color: #ffb347; color: #ffe2b8; }
