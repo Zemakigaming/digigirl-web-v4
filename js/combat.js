@@ -1,4 +1,4 @@
-/* Digigirl combat v10 (back-row poison DG-305/DG-404, buffs DG-201/203/304/407). Was v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
+/* Digigirl combat v11 (Batomon-style tier power curve, flat T3-T6 shields scaled with HP). Was v10 (back-row poison DG-305/DG-404, buffs DG-201/203/304/407). Was v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
    The slot decides the row: a front slot walks out and hits harder. Pure logic, no DOM, runs in Node too.
    Layout, left to right: player back row | player base | player front | field | enemy front | enemy base | enemy back row.
    Board cell of a unit: lane = slot (0..2), row = front/back, col 0/1. Grid column g = front col0 -> 0, front col1 -> 1, back col0 -> 2, back col1 -> 3.
@@ -645,7 +645,7 @@
     }
     if (u.id === "DG-307") dmg *= packetMult(u, target);
     // v10 DG-201: Backdoor shots into the enemy back row deal 150% POW (LV2 175%, LV3 200%).
-    if (u.id === "DG-201" && u.pierce > 0 && target && !target.isBase && target.row === "back") dmg *= L(u.level, 1.5, 1.75, 2.0);
+    if (u.id === "DG-201" && u.pierce > 0 && target && !target.isBase && target.row === "back") dmg *= L(u.level, 1.5, 1.75, 2.25); // v11 LV3 225%
     if (u.relay) { dmg *= 1 + u.relay.v; u.relay = null; }
     shoot(battle, u, target, dmg, u.dtype);
     const killed = strike(battle, u, target, dmg, u.dtype, u.dtype === "explosion" ? 2 : 0);
@@ -1060,7 +1060,7 @@
       if (lowestBack(battle, 1 - u.side)) {
         u.x = sideX(1 - u.side, (BACK_X[0] + BACK_X[1]) / 2);
         u.pierce = L(lv, 3, 4, 5);
-        u.pierceStacks = L(lv, 3, 4, 5); // v10 DG-201
+        u.pierceStacks = L(lv, 3, 4, 6); // v11 DG-201 LV3 poison 6
       } else {
         // v6: no enemy back row -> Backdoor stabs the enemy front with the highest HP for 180/210/250% POW + poison 3.
         const t = highestHpFront(battle, u);
@@ -1194,10 +1194,11 @@
       if (back) t = ebacks.slice().sort((a, b) => a.hp - b.hp)[0];
       else if (foes.length) { const bx = baseX(battle.bases[1 - u.side]); t = foes.slice().sort((a, b) => Math.abs(a.x - bx) - Math.abs(b.x - bx))[0]; }
       if (t) {
-        const mult = L(lv, 2.5, 3.0, 3.6); // v10 tuned
+        const mult = L(lv, 2.5, 3.0, 4.1); // v11 LV3 410%
+        const splashMul = L(lv, 0.5, 0.5, 0.65); // v11 LV3 splash 65%
         hurtUnit(battle, t, p * mult, "explosion", u, true);
         battle.units.forEach((o) => {
-          if (o.alive && !o.clone && o.side !== u.side && o.uid !== t.uid && o.row === t.row && dist(o, t) <= 2.5) hurtUnit(battle, o, p * mult * 0.5, "explosion", u, true);
+          if (o.alive && !o.clone && o.side !== u.side && o.uid !== t.uid && o.row === t.row && dist(o, t) <= 2.5) hurtUnit(battle, o, p * mult * splashMul, "explosion", u, true);
         });
         battle.fx.push({ x: u.x, z: u.z, tx: t.x, tz: t.z, kind: "snipe", t: 0, life: 0.4 });
         burst(battle, t.x, t.z, "explosion");
@@ -1337,8 +1338,8 @@
       pool.slice(0, lv >= 3 ? 2 : 1).forEach((f) => {
         shoot(battle, u, f, 0, "poison");
         const locked = setControl(f, "lock", "immLock", L(lv, 2.5, 3, 3.5));
-        hurtUnit(battle, f, p * L(lv, 2.2, 2.7, 3.3), "poison", u, true); // v10 tuned
-        if (f.alive) applyPoison(f, L(lv, 5, 6, 8), u);
+        hurtUnit(battle, f, p * L(lv, 2.5, 2.7, 3.3), "poison", u, true); // v11 LV1 250%
+        if (f.alive) applyPoison(f, L(lv, 6, 6, 8), u); // v11 LV1 poison 6
         floatText(battle, f.x, f.z - 0.6, (f.row === "back" ? "พิษแนวหลัง! " : "") + (locked ? "ล็อก" : ""), "#b6ff7a");
         note(battle, (f.row === "back" ? "ransoma-back:" : "ransoma-front:") + f.uid);
       });
@@ -1443,9 +1444,9 @@
         const base = battle.bases[u.side];
         const v = L(lv, 0.12, 0.15, 0.18);
         if (base.domeT <= 0 || v >= base.dome) { base.dome = v; base.domeT = 5; }
-        battle.units.forEach((o) => { if (o.alive && !o.clone && o.side === u.side && o.row === "back" && o.uid !== u.uid) addShield(o, L(lv, 150, 240, 360), 5); });
+        battle.units.forEach((o) => { if (o.alive && !o.clone && o.side === u.side && o.row === "back" && o.uid !== u.uid) addShield(o, L(lv, 201, 322, 483), 5); }); // v11 scaled x1.3424
         burst(battle, baseX(base), 0, "heal");
-      } else { addShield(u, 250, 5); u.stand = 5; }
+      } else { addShield(u, 336, 5); u.stand = 5; } // v11 scaled x1.3424
     } else if (id === "DG-309") {
       coneTargets(battle, u).forEach((o) => {
         hurtUnit(battle, o, p * L(lv, 1.3, 1.5, 1.8), "poison", u, true);
@@ -1497,9 +1498,9 @@
       const ally = behindOf(battle, u);
       if (ally) {
         ally.guard = { by: u, pct: L(lv, 0.35, 0.4, 0.5), t: 5 };
-        addShield(ally, L(lv, 250, 400, 600), 5);
+        addShield(ally, L(lv, 366, 585, 877), 5); // v11 scaled x1.4621
         floatText(battle, ally.x, ally.z, "คุ้มกัน", "#9be7ff");
-      } else addShield(u, L(lv, 300, 480, 720), 5);
+      } else addShield(u, L(lv, 439, 702, 1053), 5); // v11 scaled x1.4621
     } else if (id === "DG-502") {
       const t = highestHpFront(battle, u);
       if (t) battle.zones.push({ kind: "pillar", side: u.side, owner: u, x: t.x, z: t.z, r: 2, t: lv >= 3 ? 4 : 3, life: lv >= 3 ? 4 : 3, tick: 0, pct: L(lv, 0.5, 0.6, 0.7) });
@@ -1530,7 +1531,7 @@
       const left = battle.units.find((o) => o.alive && !o.clone && o.side === u.side && o.row === "front" && o.slot === u.slot - 1);
       const right = battle.units.find((o) => o.alive && !o.clone && o.side === u.side && o.row === "front" && o.slot === u.slot + 1);
       if (left && right) { u.wedge = true; floatText(battle, u.x, u.z, "ลิ่ม", "#ffe08a"); }
-      else if (left || right) { const a = left || right; addShield(u, L(lv, 280, 400, 560), 4); addShield(a, L(lv, 280, 400, 560), 4); }
+      else if (left || right) { const a = left || right; addShield(u, L(lv, 409, 585, 819), 4); addShield(a, L(lv, 409, 585, 819), 4); } // v11 scaled x1.4621
       else {
         const t = nearestFront(battle, u, 1 - u.side, 9);
         if (t) {
@@ -1649,7 +1650,7 @@
       battle.zones.push({ kind: "fuse", side: u.side, owner: u, pts, t: 1 + 0.4 * n + 0.2, life: 1 + 0.4 * n + 0.2, dmg: p * L(lv, 1.3, 1.5, 1.8), r: rad(u, 2) });
     } else if (id === "DG-606") {
       if (u.row === "back") { u.fortT = lv >= 3 ? 6 : 5; u.fortCd = 0; floatText(battle, u.x, u.z, "โหมดป้อม", "#ffd278"); }
-      else addShield(u, 400, 5);
+      else addShield(u, 619, 5); // v11 scaled x1.5484
     } else if (id === "DG-607") {
       const burning = foes.filter((o) => o.burn > 0).map((o) => ({ o, v: o.burn }));
       if (burning.length) {

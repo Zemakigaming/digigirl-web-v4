@@ -1,11 +1,11 @@
-/* Digigirl game v10 (back-row poison + weak-unit buffs). Was v9 (gun-girl reworks + buff/effect UX). Was v8 (player-bag relics): shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
+/* Digigirl game v11 (Batomon-style tier power curve). Was v10 (back-row poison + weak-unit buffs). Was v9 (gun-girl reworks + buff/effect UX). Was v8 (player-bag relics): shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
 (function () {
   const canvas = document.getElementById("arena");
   const ctx = canvas.getContext("2d");
   const C = DigiCombat;
   const E = DigiEco;
   // v7: new key, so ghost boards saved by v5/v6 never inject old boards.
-  const GHOST = "digigirl_arena_ghost_v10";
+  const GHOST = "digigirl_arena_ghost_v11";
   const CELLS = 12;
   const MAX_ON_BOARD = C.MAX_UNITS;
   // PROPOSAL (Batomon-style run): 10 lives, a loss costs 1 life in rounds 1-2, 2 in rounds 3-4, 3 from round 5. 10 wins ends the run.
