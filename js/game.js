@@ -1,11 +1,11 @@
-/* Digigirl game v8 (player-bag relics): shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
+/* Digigirl game v9 (gun-girl reworks + buff/effect UX). Was v8 (player-bag relics): shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
 (function () {
   const canvas = document.getElementById("arena");
   const ctx = canvas.getContext("2d");
   const C = DigiCombat;
   const E = DigiEco;
   // v7: new key, so ghost boards saved by v5/v6 never inject old boards.
-  const GHOST = "digigirl_arena_ghost_v8";
+  const GHOST = "digigirl_arena_ghost_v9";
   const CELLS = 12;
   const MAX_ON_BOARD = C.MAX_UNITS;
   // PROPOSAL (Batomon-style run): 10 lives, a loss costs 1 life in rounds 1-2, 2 in rounds 3-4, 3 from round 5. 10 wins ends the run.
@@ -96,6 +96,8 @@
     show("btnSpeed", !on);
     show("btnPause", !on);
     show("odds", on);
+    show("fxLegend", true);
+    document.getElementById("fxLegend").classList.toggle("battle", !on);
   }
 
   // Start of a round: gold carries over. Round 1 pays income only. From round 2: interest on the saved gold (+1 per 10, max +5),
@@ -304,16 +306,34 @@
     return el;
   }
 
-  function drawInfo(def, level, owned, placedRow) {
+  function drawInfo(def, level, owned, placedRow, hoverCell) {
     const body = document.getElementById("infoBody");
     if (!def) { body.innerHTML = "เลือกหรือลากยูนิต<br><span class='dim'>ทุกตัววางได้ทั้งแนวหน้าและหลังฐาน แนวหน้าตีแรง x" + C.FRONT_MULT + " หลังฐานไม่โดนตีปกติ และช่วยฐานกันดาเมจ " + Math.round(C.GARRISON * 100) + "% ต่อตัว (สูงสุด " + Math.round(C.GARRISON_CAP * 100) + "%)</span>"; return; }
     const mult = C.levelMult(level || 1);
     const pow = def.pow * mult;
+    const cellIdx = hoverCell !== undefined ? hoverCell : (selected && selected.where === "board" ? selected.index : -1);
+    const onBoard = placedRow && cellIdx >= 0 && board[cellIdx] ? prepEffects(cellIdx) : null;
+    let statLine, fxHtml = "";
+    if (onBoard) {
+      const rowMul = placedRow === "front" ? C.FRONT_MULT : 1;
+      statLine = "<div class='stats'>POW (" + (placedRow === "front" ? "แนวหน้า" : "หลังฐาน") + ") <b>" + Math.round(onBoard.pow.eff) + "</b>" + fmtDelta(onBoard.pow.eff, onBoard.pow.base) +
+        " · HP <b>" + Math.round(onBoard.hp.eff) + "</b>" + fmtDelta(onBoard.hp.eff, onBoard.hp.base) +
+        "<br>FR <b>" + onBoard.fr.eff.toFixed(2) + "</b>" + fmtDelta(onBoard.fr.eff, onBoard.fr.base, 2) +
+        " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "</div>";
+      const parts = [];
+      onBoard.pow.parts.forEach((p) => parts.push(p[0] + ": POW " + (p[2] ? "= " + Math.round(p[2]) : "+" + Math.round(p[1] * 100) + "%")));
+      onBoard.hp.parts.forEach((p) => parts.push(p[0] + ": HP +" + Math.round(p[1] * 100) + "%"));
+      onBoard.fr.parts.forEach((p) => parts.push(p[0] + ": FR +" + Math.round(p[1] * 100) + "%"));
+      const items = onBoard.fx.map((f) => "<li class='fx-" + f[0] + "'>" + f[1] + "</li>").concat(parts.map((p) => "<li class='fx-gold'>" + p + "</li>"));
+      fxHtml = "<div class='fxList'><b>เอฟเฟกต์ที่มีผลตอนนี้</b>" + (items.length ? "<ul>" + items.join("") + "</ul>" : "<div class='dim'>ยังไม่มีบัฟจากสนาม เพื่อน หรือ Relic</div>") + "</div>";
+    } else {
+      statLine = "POW แนวหน้า " + Math.round(pow * C.FRONT_MULT) + " · หลังฐาน " + Math.round(pow) + "<br>" +
+        "HP " + Math.round(def.hp * mult) + " · FR " + def.fr + " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "<br>";
+    }
     body.innerHTML = "<b>" + def.th + " (" + def.en + ") LV" + (level || 1) + "</b><br>" +
       "<span class='type-" + def.type_key + "'>" + def.type + "</span> · " + def.tierLabel + " · แนะนำ" + def.row + "<br>" +
       (placedRow ? "วางอยู่: " + (placedRow === "front" ? "แนวหน้า" : "หลังฐาน") + "<br>" : "") +
-      "POW แนวหน้า " + Math.round(pow * C.FRONT_MULT) + " · หลังฐาน " + Math.round(pow) + "<br>" +
-      "HP " + Math.round(def.hp * mult) + " · FR " + def.fr + " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "<br>" +
+      statLine + fxHtml +
       "<div class='skill'><b>" + (def.special_th || "ความสามารถ") + "</b><br>" + def.skill + "</div>" +
       (def.passive && def.passive !== "—" ? "<div class='pass'><b>ติดตัว:</b> " + def.passive + "</div>" : "") +
       "<div class='upg'><b>อัปเกรด:</b> " + def.upgrade + "</div>" +
@@ -737,16 +757,213 @@
     room.commanders.forEach((c) => { if (c.lives <= 0) { c.lives = 0; c.dead = true; } });
   }
 
+
+  // ---------------------------------------------------------------- v9 effect clarity (prep board pills, inspector breakdown, relic highlight)
+  let relicHover = "";
+  let hoverBoard = -1;
+  let inspectUid = null;
+  let inspectPinned = false;
+  const cnt = (id) => bag.relics.filter((r) => r === id).length;
+  function boardCells() {
+    const out = [];
+    board.forEach((u, i) => { if (u) { const c = DigiRender.cellPos(i); out.push({ i, u, def: byId[u.id], row: c.row, col: c.col, lane: c.lane, x: c.x, z: c.z, gcol: c.row === "front" ? c.col : 2 + c.col }); } });
+    return out;
+  }
+  function spotAt(x, z) {
+    const hit = [];
+    (arena.spots || []).forEach((s) => {
+      const d = Math.hypot(x - s.x, z - s.z);
+      if (s.type === "cover") { if (d <= 1.5) hit.push(s); }
+      else if (d <= s.r) hit.push(s);
+    });
+    return hit;
+  }
+  function basePowOf(e) { return e.def.pow * C.levelMult(e.u.level) * (e.row === "front" ? C.FRONT_MULT : 1); }
+  // Returns { pills, effects, pow:{base,eff,parts}, hp:{...}, fr:{...} } for a board cell.
+  function prepEffects(cell) {
+    const all = boardCells();
+    const me = all.find((e) => e.i === cell);
+    if (!me) return null;
+    const pills = [], fx = [];
+    const lv = me.u.level;
+    const L3 = (a, b, c) => (lv >= 3 ? c : lv === 2 ? b : a);
+    // --- POW
+    const powParts = [];
+    let powMul = 1;
+    const wood = cnt("RL-1-06");
+    if (wood) { powParts.push(["Relic " + relicName("RL-1-06") + (wood > 1 ? " x" + wood : ""), 0.05 * wood]); }
+    if (bag.permPow > 0) powParts.push(["Relic นวมชัยชนะ (ถาวร)", bag.permPow]);
+    if (me.row === "front") {
+      const flag = cnt("RL-1-09");
+      if (flag) powParts.push(["Relic " + relicName("RL-1-09") + (flag > 1 ? " x" + flag : ""), 0.06 * flag]);
+      if (all.some((e) => e.i !== me.i && e.row === "front" && e.u.id === "DG-401" && Math.hypot(e.x - me.x, e.z - me.z) <= 5)) {
+        // v9: DG-401 aura removed
+      }
+    }
+    // --- HP
+    const hpParts = [];
+    const wt = cnt("RL-1-05");
+    if (wt) hpParts.push(["Relic " + relicName("RL-1-05") + (wt > 1 ? " x" + wt : ""), 0.06 * wt]);
+    // --- FR
+    const frParts = [];
+    const bell = cnt("RL-1-04");
+    if (bell) frParts.push(["Relic " + relicName("RL-1-04") + (bell > 1 ? " x" + bell : ""), 0.06 * bell]);
+    // --- arena spots at the starting position
+    spotAt(me.x, me.z).forEach((s) => {
+      if (s.type === "cover") {
+        let dr = 25;
+        const cloak = cnt("RL-1-07");
+        pills.push({ t: "กำบัง -" + (dr + 8 * cloak) + "%", k: "cover" });
+        fx.push(["cover", "ที่กำบังสนาม (เริ่มไฟต์ในระยะ 1.5 ม.): รับดาเมจ -25%" + (cloak ? " และ Relic " + relicName("RL-1-07") + " -" + 8 * cloak + "%" : "") + (me.u.id === "DG-108" ? " และติดตัวบังเกอเรีย -10%" : "")]);
+      } else if (s.type === "frpad") {
+        frParts.push(["แผ่นเร่ง FR กลางสนาม", 0.2]);
+        pills.push({ t: "จุด FR +20%", k: "fr" });
+        fx.push(["fr", "แผ่นเร่ง FR: FR +20% ขณะยืนบนแผ่น"]);
+      } else if (s.type === "speedpad") {
+        pills.push({ t: "เร่งเดิน +20%", k: "fr" });
+        fx.push(["fr", "แผ่นเร่งความไว: เดินเร็วขึ้น +20% ขณะยืนบนแผ่น"]);
+      } else if (s.type === "vent") {
+        pills.push({ t: "ช่องลมไฟ", k: "burn" });
+        fx.push(["burn", "ช่องลมเพลิง: ติด Burn +1 ต่อวินาทีขณะยืนในวง"]);
+      } else if (s.type === "beacon") {
+        fx.push(["support", "จุดซ่อมฐาน: ฝั่งที่มีแนวหน้าในวงมากกว่าได้ซ่อมฐาน"]);
+      }
+    });
+    // --- positional / mode effects
+    const mates = all.filter((e) => e.i !== me.i && e.lane === me.lane);
+    if (me.u.id === "DG-401") {
+      if (me.row === "front") { pills.push({ t: "⚔ โหมดลุย", k: "mode" }); fx.push(["mode", "โหมดลุย (วางแนวหน้า): ยิงปืนกลมือคู่ + ตีฐานศัตรูแรงขึ้น " + Math.round(L3(0.3, 0.4, 0.5) * 100) + "% นาน 4 วิ"]);
+      } else { pills.push({ t: "✚ โหมดซัพ", k: "support" }); fx.push(["support", "โหมดซัพ (วางหลังฐาน): ซ่อมฐานตัวเอง + เพื่อนแนวหน้า FR +" + Math.round(L3(0.2, 0.28, 0.36) * 100) + "%"]);
+      }
+    }
+    if (me.u.id === "DG-303") pills.push({ t: "1/3", k: "fr" });
+    // lane buffers
+    mates.forEach((o) => {
+      if (o.u.id === "DG-107") { pills.push({ t: "ลิงก์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-107): POW +" + Math.round(L3o(o, 0.12, 0.15, 0.18) * 100) + "% นาน 4 วิ เมื่อเธอร่ายสกิล"]); }
+      if (o.u.id === "DG-506" && me.row === "front" && o.row === "back") { pills.push({ t: "รีเลย์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-506): นัดถัดไปแรงขึ้น +" + Math.round(L3o(o, 0.6, 0.8, 1) * 100) + "% และระยะ +1 ม."]); }
+      if (o.u.id === "DG-310") { fx.push(["fr", "เพื่อนร่วมเลน " + o.def.th + " (DG-310): คูลดาวน์สกิล -1.5 วิ เมื่อเธอร่าย"]); pills.push({ t: "ลิงก์เลน", k: "fr" }); }
+      if (o.u.id === "DG-510") { fx.push(["gold", "เพื่อนร่วมเลน " + o.def.th + " (DG-510): สั่งให้ร่ายสกิลทันทีเมื่อเธอร่าย"]); pills.push({ t: "ลิงก์เลน", k: "gold" }); }
+      if (o.u.id === "DG-501" && o.gcol === me.gcol - 1) { pills.push({ t: "บอดี้การ์ด", k: "cover" }); fx.push(["cover", "บอดี้การ์ดช่องหน้า (DG-501): รับดาเมจ -8% ตลอดไฟต์ และรับดาเมจแทนเมื่อเธอร่าย"]); }
+    });
+    if (me.u.id === "DG-107") {
+      if (mates.length) { pills.push({ t: "ลิงก์เลน x" + mates.length, k: "buff" }); fx.push(["buff", "เลนเดียวกันมีเพื่อน " + mates.length + " ตัว: บัฟ POW ให้เพื่อนในเลน"]); }
+      else { pills.push({ t: "อยู่ลำพัง POW+20%", k: "buff" }); fx.push(["buff", "ไม่มีเพื่อนในเลนเดียวกัน: ตัวเองได้ POW +20%"]); }
+    }
+    if (me.u.id === "DG-104" || me.u.id === "DG-110") {
+      const adj = all.filter((o) => o.i !== me.i && ((o.gcol === me.gcol && Math.abs(o.lane - me.lane) === 1) || (o.lane === me.lane && Math.abs(o.gcol - me.gcol) === 1)));
+      pills.push({ t: "ติดกัน x" + adj.length, k: adj.length ? "fr" : "debuff" });
+      fx.push(["fr", "เพื่อนช่องติดกัน " + adj.length + " ตัว" + (adj.length ? "" : " (ไม่มี: ใช้ผลสำรองของตัวเอง)")]);
+    }
+    if (me.u.id === "DG-505") {
+      const side = (dl) => all.some((o) => o.row === "front" && o.lane === me.lane + dl);
+      const n = (side(-1) ? 1 : 0) + (side(1) ? 1 : 0);
+      if (me.row === "front") { pills.push({ t: n === 2 ? "ทัพลิ่ม" : n === 1 ? "โล่ปีก" : "กระสุนกระแทก", k: "buff" }); fx.push(["buff", "เพื่อนแนวหน้าในเลนติดกัน " + n + " ด้าน: " + (n === 2 ? "ทัพลิ่ม สาดข้างเป้า" : n === 1 ? "โล่ให้ตัวเองและเพื่อนด้านนั้น" : "กระสุนกระแทกผลักถอย")]); }
+    }
+    if (me.u.id === "DG-209" && me.row === "front") { pills.push({ t: me.col === 0 ? "แถวหน้าสุด" : "แถวรอง", k: "mode" }); fx.push(["mode", me.col === 0 ? "ยืนแถวหน้าสุด: ยิงชุดเจาะทะลุเป็นเส้น" : "ยืนแถวรอง: กางโล่ตั้งรับ"]);
+    }
+    if ((me.u.id === "DG-308" || me.u.id === "DG-606")) { pills.push({ t: me.row === "back" ? "หลังฐาน" : "แนวหน้า", k: "mode" }); }
+    // --- relic team effects on this unit
+    const lens = cnt("RL-1-08");
+    if (lens && me.def.type_key === "normal") fx.push(["buff", "Relic " + relicName("RL-1-08") + (lens > 1 ? " x" + lens : "") + ": ดาเมจธรรมดา +" + 8 * lens + "%"]);
+    const boom = cnt("RL-2-08");
+    if (boom && me.def.type_key === "explosion") fx.push(["buff", "Relic " + relicName("RL-2-08") + (boom > 1 ? " x" + boom : "") + ": ดาเมจระเบิด +" + 10 * boom + "% รัศมี +" + (0.4 * boom).toFixed(1) + " ม."]);
+    if (cnt("RL-2-03")) {
+      let top = 0; all.forEach((e) => { top = Math.max(top, basePowOf(e)); });
+      if (basePowOf(me) < top - 0.01) { powParts.push(["Relic มงกุฎอัลฟ่า (ยกเป็น POW สูงสุด)", 0, top]); fx.push(["gold", "Relic มงกุฎอัลฟ่า: เริ่มไฟต์ POW ถูกยกเป็น " + Math.round(top) + " เท่าเพื่อนที่แรงสุด"]); }
+    }
+    if (cnt("RL-2-04")) fx.push(["gold", "Relic กระดิ่งสะท้อน: สกิลครั้งแรกของไฟต์ทำงานซ้ำ 1 ครั้ง"]);
+    const rb = cnt("RL-2-10");
+    if (rb) fx.push(["shield", "Relic สัญญาณรีบูต" + (rb > 1 ? " x" + rb : "") + ": เกิดใหม่เร็วขึ้น " + (0.6 * rb).toFixed(1) + " วิ และได้โล่ " + 6 * rb + "% HP"]);
+    powParts.forEach((p) => { if (!p[2]) powMul *= 1 + p[1]; });
+    let base = basePowOf(me);
+    const crown = powParts.find((p) => p[2]);
+    if (crown) base = Math.max(base, crown[2]);
+    const hpBase = me.def.hp * C.levelMult(lv);
+    const hpMul = 1 + hpParts.reduce((s, p) => s + p[1], 0);
+    const frMul = 1 + Math.min(1, frParts.reduce((s, p) => s + p[1], 0));
+    const relicOn = powParts.length + hpParts.length + frParts.length > 0 || fx.some((f) => f[1].indexOf("Relic") === 0);
+    if (relicOn) {
+      const bits = [];
+      const powPct = Math.round((powMul - 1) * 100);
+      const hpPct = Math.round((hpMul - 1) * 100);
+      const frPct = Math.round((frMul - 1) * 100);
+      if (powPct) bits.push("POW+" + powPct + "%");
+      if (hpPct) bits.push("HP+" + hpPct + "%");
+      if (frPct) bits.push("FR+" + frPct + "%");
+      pills.unshift({ t: bits.length ? "Relic " + bits.join(" ") : "Relic", k: "gold" });
+    }
+    // de-dup pills by text
+    const seen = {};
+    const uniq = pills.filter((p) => (seen[p.t] ? false : (seen[p.t] = true)));
+    return {
+      pills: uniq, fx,
+      pow: { base: basePowOf(me), eff: base * powMul, parts: powParts },
+      hp: { base: hpBase, eff: hpBase * hpMul, parts: hpParts },
+      fr: { base: me.def.fr, eff: me.def.fr * frMul, parts: frParts },
+      glow: relicHover ? relicAffects(relicHover, me) : false,
+    };
+  }
+  function L3o(o, a, b, c) { return o.u.level >= 3 ? c : o.u.level === 2 ? b : a; }
+  function relicAffects(id, e) {
+    if (["RL-1-02", "RL-1-04", "RL-1-05", "RL-1-06", "RL-2-03", "RL-2-04", "RL-2-10"].indexOf(id) >= 0) return id !== "RL-1-02" || bag.permPow > 0;
+    if (id === "RL-1-09") return e.row === "front";
+    if (id === "RL-1-08") return e.def.type_key === "normal";
+    if (id === "RL-2-08") return e.def.type_key === "explosion";
+    if (id === "RL-1-07") return spotAt(e.x, e.z).some((s) => s.type === "cover");
+    return false;
+  }
+  function fmtDelta(eff, base, digits) {
+    const d = eff - base;
+    if (Math.abs(d) < 0.005) return "";
+    const v = digits ? d.toFixed(digits) : Math.round(d);
+    return " <span class='buff'>(+" + v + ")</span>";
+  }
+
   function shopFigures() {
     const figs = [];
     board.forEach((u, i) => {
       if (!u) return;
       const c = DigiRender.cellPos(i);
-      figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: "", selected: selected && selected.where === "board" && selected.index === i });
+      const pe = prepEffects(i);
+      figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: "", selected: selected && selected.where === "board" && selected.index === i,
+        pills: pe ? pe.pills : [], glow: pe ? pe.glow : false, hoverFx: hoverBoard === i });
     });
     return figs;
   }
 
+  function canvasXY(ev) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (ev.clientX - rect.left) * (canvas.width / rect.width), y: (ev.clientY - rect.top) * (canvas.height / rect.height) };
+  }
+  canvas.addEventListener("pointermove", (ev) => {
+    if (drag) return;
+    if (screen === "shop") {
+      const at = hitBoardUnit(ev.clientX, ev.clientY);
+      if (at !== hoverBoard) {
+        hoverBoard = at;
+        if (!selected || selected.where !== "board") {
+          if (at >= 0 && board[at]) drawInfo(byId[board[at].id], board[at].level, board[at], cellRow(at), at);
+          else if (!selected) drawInfo();
+        }
+      }
+    } else if (screen === "battle" && battle && !inspectPinned) {
+      const p = canvasXY(ev);
+      inspectUid = DigiRender.hitUnitAt(battle, p.x, p.y, canvas.width, canvas.height);
+    }
+  });
+  canvas.addEventListener("pointerleave", () => { hoverBoard = -1; if (!inspectPinned) inspectUid = null; });
+  canvas.addEventListener("click", (ev) => {
+    if (screen !== "battle" || !battle) return;
+    const p = canvasXY(ev);
+    const uid = DigiRender.hitUnitAt(battle, p.x, p.y, canvas.width, canvas.height);
+    if (uid && inspectPinned && uid === inspectUid) { inspectPinned = false; inspectUid = null; }
+    else if (uid) { inspectUid = uid; inspectPinned = true; }
+    else { inspectPinned = false; inspectUid = null; }
+  });
+  // Relic hover highlights the units it affects on the prep board.
+  const bagBox = document.getElementById("relicBag");
+  bagBox.addEventListener("pointerover", (ev) => { const chip = ev.target.closest && ev.target.closest(".rbChip"); if (chip) relicHover = chip.dataset.relic || ""; });
+  bagBox.addEventListener("pointerout", (ev) => { const chip = ev.target.closest && ev.target.closest(".rbChip"); if (chip) relicHover = ""; });
   canvas.addEventListener("pointerdown", (ev) => {
     if (screen !== "shop" || relicOffer) return;
     const cell = hitCell(ev.clientX, ev.clientY);
@@ -840,7 +1057,7 @@
     const h = canvas.height;
     if (screen === "title") DigiRender.drawArena(ctx, w, h, null, titleCast(), "title", { baseHp: baseFor(1), baseMax: baseFor(1), backCount: 1 });
     else if (screen === "shop") DigiRender.drawArena(ctx, w, h, null, shopFigures(), "shop", { baseHp: baseFor(round), baseMax: baseFor(round), backCount: rowCount(board, "back"), front: rowCount(board, "front"), back: rowCount(board, "back"), count: boardCount(), occupied: board.map(Boolean), hover, arena });
-    else if (battle) DigiRender.drawArena(ctx, w, h, battle, null, "battle", { enemyName });
+    else if (battle) DigiRender.drawArena(ctx, w, h, battle, null, "battle", { enemyName, inspectUid });
     requestAnimationFrame(frame);
   }
 

@@ -4,7 +4,7 @@
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Digigirl v8</title>
+  <title>Digigirl v9</title>
   <link rel="stylesheet" href="css/game.css" />
 </head>
 <body>
@@ -12,12 +12,12 @@
     <canvas id="arena"></canvas>
     <div id="title" class="screen">
       <div class="titleBox">
-        <h1>DIGIGIRL <span class="ver">v8</span></h1>
+        <h1>DIGIGIRL <span class="ver">v9</span></h1>
         <p>ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ</p>
         <p>วางได้รวม 6 ตัว แบ่งแนวหน้ากับหลังฐานได้อิสระ เช่น หน้า 4 หลัง 2, หน้า 6 หรือหน้า 1 หลัง 5</p>
         <p>แนวหน้าวิ่งออกไปสู้และตีแรงกว่า แนวหลังยืนหลังฐาน ไม่โดนตีปกติ ช่วยฐานกันดาเมจ และยิงฐานศัตรูได้เมื่อแนวหน้าศัตรูตายหมด</p>
         <p>ทำลายฐานศัตรูเพื่อชนะ ถ้าหมดเวลา ฐานทั้งสองฝั่งจะค่อยๆ ลด</p>
-        <p class="news"><b>ใหม่ใน v8:</b> ยูนิตธรรมดาเพิ่มเป็น 24 ตัว (ทุกระดับ ธรรมดา 4 / ไฟ 2 / พิษ 2 / ระเบิด 2) · Relic แบบกระเป๋าผู้เล่นเหมือน Trinket ของ Batomon ไม่ติดกับตัวยูนิต ขายตัวแล้ว Relic ยังอยู่ ซ้อนได้ (บางชิ้น Unique) · ความสามารถใหม่แบบ Batomon · คู่แข่ง Arena เส้นความยากมาตรฐานจาก v7</p>
+        <p class="news"><b>ใหม่ใน v9:</b> ปรับ 6 ตัวเป็นสาวถือปืนสไตล์ TFT (ทวินโหมด เรลวัลคีรี บลาสต์ช็อต ไวรัสช็อต เพียร์ซช็อต ฟิวเอลป๊อป) · ธีมปืนครบทุกตัว · ป้ายบัฟ/ดีบัฟบนตัวชัดเจนทั้งหน้าร้านและฉากสู้ · ชี้หรือคลิกยูนิตเพื่อดูเอฟเฟกต์ที่มีผล</p>
         <div class="row" id="levels"></div>
         <p id="levelNote"></p>
         <div class="row">
@@ -35,6 +35,7 @@
         <div class="pill" id="hudRight"></div>
       </div>
       <div id="foeRelics"></div>
+      <div id="fxLegend" class="hidden"><b>ป้ายสถานะ:</b> <span class="lg buff">POW+</span><span class="lg fr">FR+</span><span class="lg shield">โล่</span><span class="lg cover">กำบัง</span><span class="lg burn">ไฟ xN</span><span class="lg poison">พิษ xN</span><span class="lg fuel">เชื้อไฟ xN</span><span class="lg viral">ไวรัส</span><span class="lg debuff">ดีบัฟ</span><span class="lgHint">ชี้/คลิกยูนิตเพื่อดูรายละเอียด</span></div>
       <div id="roomStatus" class="hidden"></div>
       <div id="arenaInfo" class="hidden"></div>
       <div id="leftCol">

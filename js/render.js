@@ -1,4 +1,4 @@
-/* Digigirl render v6. Systems first: readable 2.5D board, back row behind the base, no overlapping text. */
+/* Digigirl render v9 (status badges, prep effect pills, battle inspector). Was v6. Systems first: readable 2.5D board, back row behind the base, no overlapping text. */
 (function (global) {
   const images = {};
   const C = global.DigiCombat;
@@ -65,9 +65,14 @@
       battle.shots.forEach((s) => drawShot(ctx, s));
       battle.fx.forEach((f) => drawFx(ctx, f));
       drawBars(ctx, battle);
+      drawStatusBadges(ctx, battle);
       drawFloats(ctx, battle);
+      if (extra && extra.inspectUid) drawInspector(ctx, battle, extra.inspectUid);
     }
-    if (mode === "shop") drawShopLabels(ctx, extra);
+    if (mode === "shop") {
+      drawShopLabels(ctx, extra);
+      drawPrepPills(ctx, shopUnits);
+    }
   }
 
   function figZ(f) {
@@ -334,6 +339,42 @@
   function drawFx(ctx, f) {
     const p = project(f.x, f.z);
     const k = f.t / f.life;
+    if (f.kind === "rail") {
+      // v9 DG-601 rail beam: bright line from the shooter down her lane to the enemy base.
+      const ex = f.side === 0 ? C.W - C.BASE_X : C.BASE_X;
+      const a = project(f.x, f.z), b = project(ex, f.z);
+      const lift = cam.unitH * 0.45;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.35)"; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y - lift); ctx.lineTo(b.x, b.y - lift); ctx.stroke();
+      ctx.strokeStyle = "#fff6d6"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y - lift); ctx.lineTo(b.x, b.y - lift); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (f.kind === "shock") {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = "#ffe08a"; ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) {
+        const off = (k * 60 + i * 16) * (f.dir || 1);
+        ctx.beginPath(); ctx.arc(p.x + off, p.y - 18, 16 + i * 4, -1.1, 1.1, (f.dir || 1) < 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (f.kind === "fuelpop") {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.fillStyle = "rgba(255, 140, 40, " + (0.55 * (1 - k)) + ")";
+      ctx.beginPath(); ctx.arc(p.x, p.y - cam.unitH * 0.4, 10 + k * 34, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x, p.y - cam.unitH * 0.4, 12 + k * 40, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.strokeStyle = f.kind === "fire" ? "#ff9a3c" : f.kind === "poison" ? "#8dff62" : f.kind === "heal" ? "#7dffc2" : f.kind === "death" ? "#ff6b7d" : "#ffe08a";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -638,5 +679,284 @@
     });
   }
 
-  global.DigiRender = { loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
+
+  // ---------------------------------------------------------------- v9 status badges
+  // Each badge: text + kind (buff green/cyan/gold, debuff orange/purple/red, mode).
+  const BADGE_STYLE = {
+    buff: { bg: "rgba(10, 48, 36, 0.94)", bd: "#5dffb0", fg: "#c8ffe4" },
+    fr: { bg: "rgba(8, 40, 58, 0.94)", bd: "#6fd8ff", fg: "#d4f4ff" },
+    shield: { bg: "rgba(14, 34, 60, 0.94)", bd: "#bfe6ff", fg: "#eaf7ff" },
+    gold: { bg: "rgba(58, 42, 8, 0.94)", bd: "#ffd166", fg: "#fff0c2" },
+    mode: { bg: "rgba(60, 30, 8, 0.94)", bd: "#ffb36b", fg: "#ffe0c2" },
+    support: { bg: "rgba(8, 52, 40, 0.94)", bd: "#7dffc2", fg: "#d8ffee" },
+    burn: { bg: "rgba(70, 28, 6, 0.94)", bd: "#ff9a3c", fg: "#ffd9b0" },
+    poison: { bg: "rgba(40, 16, 60, 0.94)", bd: "#c58cff", fg: "#ecd9ff" },
+    fuel: { bg: "rgba(64, 40, 4, 0.94)", bd: "#ffb347", fg: "#ffe2b8" },
+    viral: { bg: "rgba(30, 56, 8, 0.94)", bd: "#b8ff7a", fg: "#e6ffd0" },
+    debuff: { bg: "rgba(64, 12, 20, 0.94)", bd: "#ff7a8a", fg: "#ffd6dc" },
+    cover: { bg: "rgba(24, 34, 48, 0.94)", bd: "#a9c4de", fg: "#e3eef8" },
+  };
+  function pct(v) { return Math.round(v * 100) + "%"; }
+  function fuelTotal(u) { let n = 0; if (u.fuelMap) Object.keys(u.fuelMap).forEach((k) => { n += u.fuelMap[k] || 0; }); return n; }
+  // Status list for one battle unit, most important first.
+  function unitStatuses(u, battle) {
+    const out = [];
+    if (!u.alive) return out;
+    if (u.drone) out.push({ t: "โดรนไวรัส", k: "viral" });
+    if (u.id === "DG-401" && !u.clone) out.push(u.row === "front" ? { t: "⚔ โหมดลุย" + (u.assaultT > 0 ? " ฐาน+" + pct(u.assaultV) : ""), k: "mode" } : { t: "✚ โหมดซัพ", k: "support" });
+    if (u.id === "DG-303" && !u.clone) {
+      const n = (u.shotN || 0) % 3;
+      out.push(n === 2 ? { t: "3/3 พร้อม!", k: "gold" } : { t: (n + 1) + "/3", k: "fr" });
+    }
+    if (u.id === "DG-601" && u.rail) out.push({ t: "เรลกัน", k: "gold" });
+    const sh = (u.shield || 0) + (u.shield2 || 0);
+    if (sh > 0) out.push({ t: "โล่ " + Math.round(sh), k: "shield" });
+    const pb = (u.powBuff || 0) + (u.aura || 0) + (u.relicPow || 0) + (u.crownPow && u.crownPow > u.pow ? 0 : 0);
+    if (u.crownPow && u.crownPow > u.pow) out.push({ t: "มงกุฎ " + Math.round(u.crownPow), k: "gold" });
+    const powUp = (u.powBuff || 0) + (u.aura || 0) + (u.relicPow || 0);
+    if (powUp > 0.001) out.push({ t: "POW+" + pct(powUp), k: "buff" });
+    if (u.relay) out.push({ t: "รีเลย์+" + pct(u.relay.v), k: "buff" });
+    const frb = C.frBonus ? 0 : 0;
+    let fr = (u.frBuff || 0) + (u.padFR || 0) + (u.frSoloT > 0 ? 0.1 : 0) + (u.throttle > 0 && u.id === "DG-205" ? (u.level >= 3 ? 0.55 : 0.4) : 0);
+    if (battle && battle.bags) fr += 0.06 * ((battle.bags[u.side] || {})["RL-1-04"] || 0);
+    if (fr > 0.001) out.push({ t: "FR+" + pct(Math.min(1, fr)), k: "fr" });
+    if (u.relay) out.push({ t: "ระยะ+1", k: "fr" });
+    if (u.nearCover) out.push({ t: "กำบัง -25%", k: "cover" });
+    if (u.bunkerT > 0) out.push({ t: "หมอบ -" + pct(u.bunkerV), k: "cover" });
+    if (u.wallT > 0) out.push({ t: "กำแพง -15%", k: "cover" });
+    if (u.drGuard) out.push({ t: "บอดี้การ์ด -8%", k: "cover" });
+    if (u.bounceT > 0) out.push({ t: "สะท้อน", k: "shield" });
+    if (u.burn > 0) out.push({ t: "ไฟ " + u.burn, k: "burn" });
+    if (u.poison > 0) out.push({ t: "พิษ x" + u.poison, k: "poison" });
+    const fu = fuelTotal(u);
+    if (fu > 0) out.push({ t: "เชื้อไฟ x" + fu, k: "fuel" });
+    if (u.viralT > 0) out.push({ t: "ไวรัส", k: "viral" });
+    if (u.healCutT > 0 && u.healCut > 0) out.push({ t: "ฮีล-" + pct(u.healCut), k: "debuff" });
+    if (u.slow > 0 || u.mslow > 0 || u.grav) out.push({ t: "ช้า", k: "debuff" });
+    if (u.powDebuffT > 0 && u.powDebuff > 0) out.push({ t: "POW-" + pct(u.powDebuff), k: "debuff" });
+    if (u.vuln > 0 && u.vulnV > 0) out.push({ t: "รับดาเมจ+" + pct(u.vulnV), k: "debuff" });
+    if (u.stun > 0 || u.lock > 0) out.push({ t: "มึน/ล็อก", k: "debuff" });
+    if (u.hack > 0) out.push({ t: "โดนแฮ็ก", k: "debuff" });
+    if (u.taunt > 0) out.push({ t: "โดนยั่ว", k: "debuff" });
+    if (u.mark > 0) out.push({ t: "ถูกล็อกเป้า", k: "debuff" });
+    if (u.inVent) out.push({ t: "ช่องลมไฟ", k: "burn" });
+    return out;
+  }
+  function pill(ctx, text, cx, cy, style, fs) {
+    ctx.font = "700 " + fs + "px Kanit, sans-serif";
+    const w = ctx.measureText(text).width + 10, h = fs + 6;
+    const x = cx - w / 2, y = cy - h;
+    ctx.fillStyle = style.bg;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 5); else ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.strokeStyle = style.bd; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = style.fg; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, y + h / 2 + 0.5);
+    ctx.textBaseline = "alphabetic";
+    return { x, y, w, h };
+  }
+  const badgeRects = [];
+  function drawStatusBadges(ctx, battle) {
+    badgeRects.length = 0;
+    const fs = 11, h = fs + 6;
+    // HP bars and HP numbers under the feet are reserved
+    battle.units.forEach((u) => {
+      if (u.clone && !u.alive) return;
+      const p = project(u.alive ? u.x : u.homeX, u.alive ? u.z : u.homeZ);
+      badgeRects.push({ x: p.x - 34, y: p.y + 8, w: 68, h: 29, own: u.uid });
+      if (u.alive) {
+        const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.drone ? 0.62 : 1);
+        badgeRects.push({ x: p.x - tall * 0.26, y: p.y - tall, w: tall * 0.52, h: tall * 0.92 });
+      }
+    });
+    const items = [];
+    battle.units.forEach((u) => {
+      if (!u.alive) return;
+      let st = unitStatuses(u, battle);
+      if (!st.length) return;
+      if (st.length > 6) st = st.slice(0, 5).concat([{ t: "+" + (st.length - 5), k: "cover" }]);
+      const p = project(u.x, u.z);
+      const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.clone ? 0.75 : 1) * (u.drone ? 0.62 : 1);
+      items.push({ u, st, x: p.x, y: p.y, top: p.y - tall, tall });
+    });
+    items.sort((a, b) => b.u.z - a.u.z || a.x - b.x);
+    ctx.font = "700 " + fs + "px Kanit, sans-serif";
+    items.forEach((it) => {
+      const ws = it.st.map((b) => ctx.measureText(b.t).width + 10);
+      const gap = 2;
+      const rowW = (idx) => idx.reduce((s, i) => s + ws[i] + gap, 0) - gap;
+      const all = it.st.map((_, i) => i);
+      // candidate layouts: one row, or two balanced rows
+      const layouts = [all.map((_, i) => i)].map(() => [all]);
+      if (it.st.length >= 3) {
+        const half = Math.ceil(it.st.length / 2);
+        layouts.push([all.slice(0, half), all.slice(half)]);
+      }
+      if (it.st.length >= 5) layouts.push([all.slice(0, 3), all.slice(3)]);
+      const cands = [];
+      layouts.forEach((rows, li) => {
+        const maxW = Math.max(...rows.map(rowW));
+        const totalH = rows.length * (h + 2);
+        const add = (x0, yTop, pri) => cands.push({ rows, maxW, totalH, x0, yTop, pri });
+        // above the head (preferred): stays attached to its own unit
+        for (let k = 0; k < 3; k++) add(it.x - maxW / 2, it.top - 4 - totalH - k * 7, 0 + li * 0.15 + k * 0.25);
+        // beside the upper body, right then left
+        add(it.x + it.tall * 0.36 + 4, it.top - totalH - 2, 1.2 + li * 0.15);
+        add(it.x - it.tall * 0.36 - 4 - maxW, it.top - totalH - 2, 1.3 + li * 0.15);
+        // above the head, shifted sideways a little
+        for (const dx of [maxW * 0.4, -maxW * 0.4]) add(it.x - maxW / 2 + dx, it.top - 4 - totalH, 1.6 + li * 0.15);
+        // last resort: just under own HP number
+        add(it.x - maxW / 2, it.y + 38, 2.4 + li * 0.15);
+      });
+      cands.sort((a, b) => a.pri - b.pri);
+      let spot = null;
+      for (const c of cands) {
+        const box = { x: c.x0, y: c.yTop, w: c.maxW, h: c.totalH };
+        if (box.y + box.h > cam.h - 98 || box.y < 100) continue;
+        if (box.x < 4 || box.x + box.w > cam.w - 4) continue;
+        if (!badgeRects.some((r) => overlap(r, box))) { spot = c; break; }
+      }
+      if (!spot) {
+        // nothing free: stay attached above the owner's head (never drift to another lane)
+        spot = cands.find((c) => c.yTop < it.top && Math.abs(c.x0 + c.maxW / 2 - it.x) < 1) || cands[0];
+      }
+      badgeRects.push({ x: spot.x0 - 1, y: spot.yTop - 1, w: spot.maxW + 2, h: spot.totalH + 2 });
+      spot.rows.forEach((idx, ri) => {
+        const rw = rowW(idx);
+        let x = spot.x0 + (spot.maxW - rw) / 2;
+        const cy = spot.yTop + (ri + 1) * (h + 2) - 2;
+        idx.forEach((i) => {
+          pill(ctx, it.st[i].t, x + ws[i] / 2, cy, BADGE_STYLE[it.st[i].k] || BADGE_STYLE.buff, fs);
+          x += ws[i] + gap;
+        });
+      });
+    });
+  }
+  // Prep board pills: each placed unit carries pre-battle effect pills computed by game.js (u.pills).
+  function drawPrepPills(ctx, figs) {
+    if (!figs) return;
+    const placed = [];
+    const fs = 11;
+    const ap = typeof document !== "undefined" ? document.getElementById("arenaInfo") : null;
+    let arenaPanel = null;
+    if (ap && !ap.classList.contains("hidden")) { const r = ap.getBoundingClientRect(); arenaPanel = { x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8 }; }
+    // reserve the LV tags under the feet so pills never cover them
+    figs.forEach((u) => {
+      const p = project(u.x, u.z);
+      const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s;
+      placed.push({ x: p.x - 19, y: p.y + 7, w: 38, h: 18 });
+      placed.push({ x: p.x - tall * 0.28, y: p.y - tall, w: tall * 0.56, h: tall * 0.95 });
+    });
+    const order = figs.slice().sort((a, b) => b.z - a.z || a.x - b.x);
+    order.forEach((u) => {
+      const pills = (u.pills || []).slice(0, 4);
+      const p = project(u.x, u.z);
+      const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s;
+      if (u.glow) {
+        ctx.save();
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
+        ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y - tall * 0.5, tall * 0.42, tall * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      if (!pills.length) return;
+      // stack upward from just above the head; if blocked, try the right side of the sprite, then the left side
+      ctx.font = "700 " + fs + "px Kanit, sans-serif";
+      const h = fs + 6;
+      const ws = pills.map((b) => ctx.measureText(b.t).width + 10);
+      const maxW = Math.max(...ws);
+      const totalH = pills.length * (h + 2);
+      const fits = (x0, yTop) => {
+        const box = { x: x0, y: yTop, w: maxW, h: totalH };
+        if (box.x < cam.L - 20 || box.x + box.w > cam.R + 20 || box.y < 104) return false;
+        if (arenaPanel && overlap(arenaPanel, box)) return false;
+        return !placed.some((q) => overlap(q, box));
+      };
+      // Search nearby spots and keep the pill stack attached to its own unit, never over the arena banner, panels, or another stack.
+      const cands = [];
+      const add = (x, y, mode, pri) => cands.push({ x, y, mode, pri });
+      add(p.x - maxW / 2, p.y - tall - 3 - totalH, "above", 0);
+      add(p.x + tall * 0.34 + 4, p.y - tall * 0.62 - totalH / 2, "side", 1);
+      add(p.x - tall * 0.34 - 4 - maxW, p.y - tall * 0.62 - totalH / 2, "side", 1.1);
+      add(p.x + tall * 0.34 + 4, p.y - tall - totalH + 6, "side", 1.4);
+      add(p.x - tall * 0.34 - 4 - maxW, p.y - tall - totalH + 6, "side", 1.5);
+      for (let k = 1; k <= 4; k++) add(p.x - maxW / 2, p.y - tall - 3 - totalH - k * (h + 3), "above", 1.8 + k * 0.1);
+      add(p.x - maxW / 2, p.y + 28, "above", 3.2);
+      let best = null, bestScore = 1e9;
+      for (const c of cands) {
+        const box = { x: c.x, y: c.y, w: maxW, h: totalH };
+        let bad = 0;
+        if (box.x < 278 || box.x + box.w > 998 || box.y < 128 || box.y + box.h > 690) bad += 1000;
+        if (arenaPanel && overlap(arenaPanel, box)) bad += 1000;
+        placed.forEach((q) => { if (overlap(q, box)) bad += 40; });
+        const score = bad + c.pri;
+        if (score < bestScore) { bestScore = score; best = c; }
+        if (bad === 0 && c.pri <= 1.5) break;
+      }
+      let x0 = best.x, yTop = best.y, mode = best.mode;
+      placed.push({ x: x0, y: yTop, w: maxW, h: totalH });
+      pills.forEach((b, i) => {
+        const w = ws[i];
+        const cx = mode === "side" ? x0 + w / 2 : p.x;
+        pill(ctx, b.t, cx, yTop + (i + 1) * (h + 2) - 2, BADGE_STYLE[b.k] || BADGE_STYLE.buff, fs);
+      });
+    });
+  }
+  // Battle inspector: click/hover a unit during battle to read every active effect and its current stats.
+  function drawInspector(ctx, battle, uid) {
+    const u = battle.units.find((o) => o.uid === uid);
+    if (!u) return;
+    const st = unitStatuses(u, battle);
+    const lines = [];
+    const name = u.drone ? "โดรนไวรัส" : u.def.th;
+    lines.push({ t: name + " LV" + u.level + (u.side === 0 ? " · ฝั่งเรา" : " · ฝั่งศัตรู") + (u.row === "front" ? " · แนวหน้า" : " · หลังฐาน"), c: "#ffd98a", b: true });
+    if (!u.alive) lines.push({ t: "ตาย · เกิดใหม่ใน " + Math.max(0, Math.ceil(u.respawn)) + " วิ", c: "#9ad8ff" });
+    const pow = C.powOf(u);
+    lines.push({ t: "HP " + Math.round(Math.max(0, u.hp)) + "/" + Math.round(u.maxHp) + "   POW " + Math.round(pow) + "   FR " + u.fr.toFixed(2), c: "#f4f7fb" });
+    if (st.length) st.forEach((s) => lines.push({ t: "• " + s.t, c: (BADGE_STYLE[s.k] || BADGE_STYLE.buff).fg, k: s.k }));
+    else lines.push({ t: "• ไม่มีบัฟ/ดีบัฟตอนนี้", c: "#9fb3c6" });
+    const p = project(u.alive ? u.x : u.homeX, u.alive ? u.z : u.homeZ);
+    ctx.font = "600 13px Kanit, sans-serif";
+    let w = 0;
+    lines.forEach((l) => { ctx.font = (l.b ? "700" : "600") + " 13px Kanit, sans-serif"; w = Math.max(w, ctx.measureText(l.t).width); });
+    w += 20;
+    const h = lines.length * 18 + 12;
+    // Dock the battle inspector in the empty band under the board so it never covers units or status badges.
+    let x = Math.round((cam.w - w) / 2);
+    x = Math.max(270, Math.min(x, cam.w - w - 270));
+    let y = cam.h - 96 - h;
+    if (y < 124) y = 124;
+    ctx.fillStyle = "rgba(6, 10, 18, 0.95)";
+    ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8); else ctx.rect(x, y, w, h);
+    ctx.fill(); ctx.stroke();
+    ctx.textAlign = "left";
+    lines.forEach((l, i) => {
+      ctx.font = (l.b ? "700" : "600") + " 13px Kanit, sans-serif";
+      ctx.fillStyle = l.c;
+      ctx.fillText(l.t, x + 10, y + 22 + i * 18);
+    });
+    // highlight ring
+    ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 26, 10, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  function hitUnitAt(battle, sx, sy, w, h) {
+    cam = camera(w, h, "battle");
+    let best = null, bd = 1e9;
+    battle.units.forEach((u) => {
+      if (u.clone && !u.alive) return;
+      const p = project(u.alive ? u.x : u.homeX, u.alive ? u.z : u.homeZ);
+      const tall = cam.unitH * (u.row === "back" ? 0.86 : 1);
+      const dx = Math.abs(sx - p.x), dy = sy - (p.y - tall);
+      if (dx <= Math.max(24, tall * 0.35) && dy >= -6 && dy <= tall + 22) {
+        const d = dx + Math.abs(sy - (p.y - tall * 0.5)) * 0.3;
+        if (d < bd) { bd = d; best = u; }
+      }
+    });
+    return best ? best.uid : null;
+  }
+
+  global.DigiRender = { unitStatuses, hitUnitAt, loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
 })(window);
