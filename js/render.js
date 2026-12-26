@@ -353,6 +353,21 @@
       ctx.restore();
       return;
     }
+    if (f.kind === "snipe") {
+      // v10 DG-304 Longshot: sniper beam from the shooter straight to the enemy back-row target + impact ring.
+      const a = project(f.x, f.z), b = project(f.tx, f.tz);
+      const lift = cam.unitH * 0.45;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = "rgba(255, 120, 60, 0.4)"; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y - lift); ctx.lineTo(b.x, b.y - lift); ctx.stroke();
+      ctx.strokeStyle = "#fff1c2"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y - lift); ctx.lineTo(b.x, b.y - lift); ctx.stroke();
+      ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(b.x, b.y - lift * 0.6, 8 + 26 * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
     if (f.kind === "shock") {
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - k);

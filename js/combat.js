@@ -1,4 +1,4 @@
-/* Digigirl combat v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
+/* Digigirl combat v10 (back-row poison DG-305/DG-404, buffs DG-201/203/304/407). Was v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
    The slot decides the row: a front slot walks out and hits harder. Pure logic, no DOM, runs in Node too.
    Layout, left to right: player back row | player base | player front | field | enemy front | enemy base | enemy back row.
    Board cell of a unit: lane = slot (0..2), row = front/back, col 0/1. Grid column g = front col0 -> 0, front col1 -> 1, back col0 -> 2, back col1 -> 3.
@@ -600,7 +600,8 @@
       // DG-407 hacked: attacks the nearest front of its OWN side (never itself); with no other ally it stands still.
       return nearestFront(battle, u, u.side, 99, u.uid);
     }
-    if (u.taunt > 0) {
+    // v10 DG-201: while Backdoor is active she is behind the enemy base, so a taunt cannot pull her off the enemy back row.
+    if (u.taunt > 0 && !(u.id === "DG-201" && u.pierce > 0)) {
       const t = battle.units.find((o) => o.uid === u.tauntUid && o.alive);
       if (t) return t;
     }
@@ -643,6 +644,8 @@
       u.pendingHeadshot = true;
     }
     if (u.id === "DG-307") dmg *= packetMult(u, target);
+    // v10 DG-201: Backdoor shots into the enemy back row deal 150% POW (LV2 175%, LV3 200%).
+    if (u.id === "DG-201" && u.pierce > 0 && target && !target.isBase && target.row === "back") dmg *= L(u.level, 1.5, 1.75, 2.0);
     if (u.relay) { dmg *= 1 + u.relay.v; u.relay = null; }
     shoot(battle, u, target, dmg, u.dtype);
     const killed = strike(battle, u, target, dmg, u.dtype, u.dtype === "explosion" ? 2 : 0);
@@ -887,7 +890,7 @@
     cd -= 0.6 * bagN(battle, u.side, "RL-2-10");
     u.respawn = Math.max(2, cd);
     note(battle, "death:" + u.id + ":" + u.respawn);
-    if (u.id === "DG-203") nova(battle, u, powOf(u) * (u.level >= 3 ? 1.5 : 1), rad(u, 2), "explosion");
+    if (u.id === "DG-203") nova(battle, u, powOf(u) * L(u.level, 1, 1.25, 1.8), rad(u, u.level >= 2 ? 2.4 : 2), "explosion"); // v10
     // v9 DG-508 Virusshot: a marked enemy that dies while the Viral Mark lasts releases an allied Virus Drone.
     if (u.viralT > 0 && u.viralBy) spawnDrone(battle, u);
   }
@@ -1057,13 +1060,13 @@
       if (lowestBack(battle, 1 - u.side)) {
         u.x = sideX(1 - u.side, (BACK_X[0] + BACK_X[1]) / 2);
         u.pierce = L(lv, 3, 4, 5);
-        u.pierceStacks = lv >= 3 ? 3 : 2;
+        u.pierceStacks = L(lv, 3, 4, 5); // v10 DG-201
       } else {
         // v6: no enemy back row -> Backdoor stabs the enemy front with the highest HP for 180/210/250% POW + poison 3.
         const t = highestHpFront(battle, u);
         if (t) {
-          hurtUnit(battle, t, p * L(lv, 1.8, 2.1, 2.5), "normal", u, true);
-          applyPoison(t, 3, u);
+          hurtUnit(battle, t, p * L(lv, 2.2, 2.65, 3.2), "normal", u, true); // v10 DG-201 fallback 220/265/320%
+          applyPoison(t, L(lv, 4, 5, 6), u);
           burst(battle, t.x, t.z, "hit");
           note(battle, "backdoor-front");
         }
@@ -1085,8 +1088,8 @@
         u.x = clamp(t.x + (u.side === 0 ? -0.7 : 0.7), Math.min(FIELD_MIN, u.x), Math.max(FIELD_MAX, u.x));
         u.z = t.z;
         note(battle, "leap");
-        hurtUnit(battle, t, p * L(lv, 1.5, 1.8, 2.2), "explosion", u, true);
-        splash(battle, u, t, p * 0.7, 2.5, "skill");
+        hurtUnit(battle, t, p * L(lv, 1.6, 2.15, 2.7), "explosion", u, true); // v10 DG-203
+        splash(battle, u, t, p * 0.7, L(lv, 2.5, 3, 3.4), "skill");
         if (t.alive) { setControl(t, "stun", "immStun", L(lv, 0.5, 0.75, 1)); }
         burst(battle, t.x, t.z, "explosion");
       }
@@ -1183,12 +1186,23 @@
         }
       }
     } else if (u.id === "DG-304") {
-      const cap = lv >= 2 ? 6 : 4;
-      const n = lv >= 2 ? 3 : 2;
-      const owned = battle.mines.filter((m) => !m.trail && !m.popup && m.side === u.side).length;
-      const room = Math.max(0, cap - owned);
-      for (let i = 0; i < Math.min(n, room); i++) {
-        battle.mines.push({ side: u.side, x: sideX(u.side, 5.8 + rnd(battle) * 3), z: LANE_Z[i % 3], dmg: p * (lv >= 3 ? 2.9 : 2.4), owner: u });
+      // v10 DG-304 Longshot (replaces the landmine kit): Backline Snipe - explosive sniper round at the lowest-HP enemy back-row unit,
+      // 210/255/310% POW, 50% splash to other enemy back-row units within 2.5 m.
+      // Fallback (no enemy back row): the rear-most enemy front (closest to its own base), same splash among enemy fronts.
+      const ebacks = battle.units.filter((o) => o.alive && !o.clone && o.side !== u.side && o.row === "back");
+      let t = null, back = ebacks.length > 0;
+      if (back) t = ebacks.slice().sort((a, b) => a.hp - b.hp)[0];
+      else if (foes.length) { const bx = baseX(battle.bases[1 - u.side]); t = foes.slice().sort((a, b) => Math.abs(a.x - bx) - Math.abs(b.x - bx))[0]; }
+      if (t) {
+        const mult = L(lv, 2.5, 3.0, 3.6); // v10 tuned
+        hurtUnit(battle, t, p * mult, "explosion", u, true);
+        battle.units.forEach((o) => {
+          if (o.alive && !o.clone && o.side !== u.side && o.uid !== t.uid && o.row === t.row && dist(o, t) <= 2.5) hurtUnit(battle, o, p * mult * 0.5, "explosion", u, true);
+        });
+        battle.fx.push({ x: u.x, z: u.z, tx: t.x, tz: t.z, kind: "snipe", t: 0, life: 0.4 });
+        burst(battle, t.x, t.z, "explosion");
+        floatText(battle, t.x, t.z - 0.6, back ? "สไนป์แนวหลัง!" : "สไนป์!", "#ffe08a");
+        note(battle, (back ? "longshot-back:" : "longshot-front:") + t.uid);
       }
     } else if (u.id === "DG-305") {
       const sick = foes.filter((o) => o.poison > 0);
@@ -1201,6 +1215,24 @@
           if (lv >= 3) { o.vulnV = Math.max(o.vulnV, 0.1); o.vuln = Math.max(o.vuln, 4); }
         });
         note(battle, "venoma-amp");
+      }
+      // v10 DG-305: piercing venom dart at the highest-POW enemy back-row unit: 80/100/120% POW + poison 4/5/6.
+      // No enemy back row: +3 poison on the highest-HP enemy front instead.
+      const vbacks = battle.units.filter((o) => o.alive && !o.clone && o.side !== u.side && o.row === "back");
+      if (vbacks.length) {
+        const rear = vbacks.sort((a, b) => powOf(b) - powOf(a) || a.hp - b.hp)[0];
+        shoot(battle, u, rear, 0, "poison");
+        hurtUnit(battle, rear, p * L(lv, 1.2, 1.5, 1.8), "poison", u, true); // v10 tuned
+        if (rear.alive) applyPoison(rear, L(lv, 4, 5, 6), u);
+        floatText(battle, rear.x, rear.z - 0.6, "พิษแนวหลัง!", "#b6ff7a");
+        note(battle, "venoma-back:" + rear.uid);
+      } else {
+        const bigF = foes.slice().sort((a, b) => b.hp - a.hp)[0];
+        if (bigF) {
+          applyPoison(bigF, 3, u);
+          floatText(battle, bigF.x, bigF.z - 0.6, "พิษ +3", "#b6ff7a");
+          note(battle, "venoma-noback");
+        }
       }
     } else if (u.id === "DG-306") {
       // v9 DG-306 Pierceshot: sniper round at the lowest-HP enemy front; on a kill, 100% of the overkill pierces to the next enemy in that lane,
@@ -1298,10 +1330,17 @@
         made.skillCd = 99;
       }
     } else if (u.id === "DG-404") {
-      const tg = foes.filter((o) => dist(u, o) <= u.range + 0.5).sort((a, b) => powOf(b) - powOf(a));
-      tg.slice(0, lv >= 3 ? 2 : 1).forEach((f) => {
-        setControl(f, "lock", "immLock", L(lv, 2.5, 3, 3.5));
-        applyPoison(f, 4, u);
+      // v10 DG-404: lockdown virus sniper round at the highest-POW enemy back-row unit (fallback: highest-POW front):
+      // lock 2.5/3/3.5 s + 140/175/220% POW + poison 5/6/8. LV3 also hits the next-highest enemy of that row.
+      const rbacks = battle.units.filter((o) => o.alive && !o.clone && o.side !== u.side && o.row === "back");
+      const pool = (rbacks.length ? rbacks : foes.slice()).sort((a, b) => powOf(b) - powOf(a));
+      pool.slice(0, lv >= 3 ? 2 : 1).forEach((f) => {
+        shoot(battle, u, f, 0, "poison");
+        const locked = setControl(f, "lock", "immLock", L(lv, 2.5, 3, 3.5));
+        hurtUnit(battle, f, p * L(lv, 2.2, 2.7, 3.3), "poison", u, true); // v10 tuned
+        if (f.alive) applyPoison(f, L(lv, 5, 6, 8), u);
+        floatText(battle, f.x, f.z - 0.6, (f.row === "back" ? "พิษแนวหลัง! " : "") + (locked ? "ล็อก" : ""), "#b6ff7a");
+        note(battle, (f.row === "back" ? "ransoma-back:" : "ransoma-front:") + f.uid);
       });
     } else if (u.id === "DG-405") {
       // Meltdown (v6): 200/250/320% POW, Burn x2 (LV3 x3); ONE THIRD of each front's Burn is copied to the enemy base without raising its cap.
@@ -1428,7 +1467,7 @@
       note(battle, "echo-volley");
     } else if (id === "DG-407") {
       const tg = foes.filter((o) => dist(u, o) <= u.range + 0.5 && o.immLock <= 0).sort((a, b) => powOf(b) - powOf(a));
-      tg.slice(0, lv >= 3 ? 2 : 1).forEach((o) => { if (setControl(o, "hack", "immLock", L(lv, 2, 2.5, 3))) floatText(battle, o.x, o.z, "แฮ็ก", "#9be7ff"); });
+      tg.slice(0, lv >= 3 ? 2 : 1).forEach((o) => { if (setControl(o, "hack", "immLock", L(lv, 2, 3, 3.6))) floatText(battle, o.x, o.z, "แฮ็ก", "#9be7ff"); });
     } else if (id === "DG-408") {
       const slot = lanePick(battle, u);
       if (slot >= 0) battle.zones.push({ kind: "lane", side: u.side, owner: u, lane: slot, z: LANE_Z[slot], t: lv >= 3 ? 4 : 3, life: lv >= 3 ? 4 : 3, tick: 0, pct: L(lv, 0.8, 0.9, 1) });
@@ -2046,7 +2085,7 @@
       livingFront(battle, 1 - m.side).forEach((o) => {
         if (!hit && Math.abs(o.x - m.x) < 0.7 && Math.abs(o.z - m.z) < 0.9) {
           hurtUnit(battle, o, m.dmg, "explosion", m.owner, true);
-          splash(battle, m.owner, o, m.dmg * 0.5, 2, "skill");
+          splash(battle, m.owner, o, m.dmg * 0.5, m.r || 2, "skill");
           burst(battle, o.x, o.z, "explosion");
           hit = true;
         }
@@ -2124,8 +2163,10 @@
     const dz = target.z - u.z;
     const d = Math.hypot(dx, dz) || 1;
     const stepLen = moveSpeed(battle, u, dx, dz, d) * dt;
-    const lo = Math.min(FIELD_MIN, u.x);
-    const hi = Math.max(FIELD_MAX, u.x);
+    let lo = Math.min(FIELD_MIN, u.x);
+    let hi = Math.max(FIELD_MAX, u.x);
+    // v10 DG-201: during Backdoor she may walk back behind the enemy base to reach the back row (range 1.5).
+    if (u.id === "DG-201" && u.pierce > 0) { hi = W - 0.3; lo = 0.3; }
     u.x += (dx / d) * Math.min(stepLen, d);
     u.z += (dz / d) * Math.min(stepLen, d);
     u.x = clamp(u.x, lo, hi);
