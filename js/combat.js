@@ -1,4 +1,4 @@
-/* Digigirl combat v6. 60 units, 20 relics, random arenas with cover and tactical spots.
+/* Digigirl combat v8. 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
    The slot decides the row: a front slot walks out and hits harder. Pure logic, no DOM, runs in Node too.
    Layout, left to right: player back row | player base | player front | field | enemy front | enemy base | enemy back row.
    Board cell of a unit: lane = slot (0..2), row = front/back, col 0/1. Grid column g = front col0 -> 0, front col1 -> 1, back col0 -> 2, back col1 -> 3.
@@ -69,15 +69,22 @@
   ];
   function getArena(id) { return ARENAS.find((a) => a.id === id) || ARENAS[0]; }
 
-  // ---------------------------------------------------------------- relics
-  // Type-specific relics: holder of another damage type gets a flat conversion (stage 1 POW +5%, RL-1-09 HP +5%, stage 2 POW +6%).
-  const RELIC_TYPE = { "RL-1-06": "fire", "RL-1-07": "poison", "RL-1-08": "explosion", "RL-1-09": "normal", "RL-2-06": "fire", "RL-2-07": "poison", "RL-2-08": "explosion" };
-  function relicConverts(relicId, dtype) { return !!RELIC_TYPE[relicId] && RELIC_TYPE[relicId] !== dtype; }
-  function relicConversion(relicId) {
-    if (relicId === "RL-1-09") return { hp: 0.05, pow: 0 };
-    return { hp: 0, pow: relicId.indexOf("RL-2") === 0 ? 0.06 : 0.05 };
+  // ---------------------------------------------------------------- v8 player-bag relics (Batomon trinket style)
+  // Relics belong to the player, not to a unit: opts.playerRelics / opts.enemyRelics are arrays of relic ids (repeats = stacks).
+  // Unique relics count once. Stackable relics scale per copy, capped per relic.
+  const RELIC_UNIQUE = ["RL-1-01", "RL-2-01", "RL-2-02", "RL-2-03", "RL-2-04", "RL-2-09"];
+  const RELIC_STACK_CAP = { "RL-1-02": 5, "RL-1-03": 3, "RL-1-04": 3, "RL-1-05": 3, "RL-1-06": 3, "RL-1-07": 3, "RL-1-08": 3, "RL-1-09": 3, "RL-1-10": 3,
+    "RL-2-05": 2, "RL-2-06": 2, "RL-2-07": 2, "RL-2-08": 2, "RL-2-10": 2 };
+  function relicCounts(list) {
+    const c = {};
+    (list || []).forEach((id) => { if (typeof id === "string") c[id] = (c[id] || 0) + 1; });
+    Object.keys(c).forEach((id) => {
+      if (RELIC_UNIQUE.indexOf(id) >= 0) c[id] = 1;
+      else if (RELIC_STACK_CAP[id]) c[id] = Math.min(RELIC_STACK_CAP[id], c[id]);
+    });
+    return c;
   }
-  const TEAM_RELICS = ["RL-1-10", "RL-2-09"];
+  function bagN(battle, side, id) { const b = battle.bags && battle.bags[side]; return b ? (b[id] || 0) : 0; }
 
   function mulberry(seed) {
     let a = seed >>> 0;
@@ -117,20 +124,44 @@
       events: [],
       beacon: [0, 0],
     };
+    battle.bags = [relicCounts(opts.playerRelics), relicCounts(opts.enemyRelics)];
+    // RL-1-02 Boxing Glove style: permanent team POW earned on earlier victories (+3% per win per copy, max +30%).
+    battle.permPow = [Math.min(0.3, Math.max(0, opts.playerPermPow || 0)), Math.min(0.3, Math.max(0, opts.enemyPermPow || 0))];
     player.forEach((entry) => spawn(battle, entry, 0));
     enemy.forEach((entry) => spawn(battle, entry, 1));
     battle.units.forEach((u) => {
       const b = battle.bases[u.side];
-      if (u.relic === "RL-1-10") b.relicDR = 0.06;
-      if (u.relic === "RL-2-09") b.emergency = true;
       if (u.id === "DG-208") b.healCap = Math.max(b.healCap, healCapPct(u.level));
     });
+    for (let side = 0; side < 2; side++) {
+      const b = battle.bases[side];
+      b.relicDR = Math.min(0.15, 0.05 * bagN(battle, side, "RL-1-10"));
+      b.emergency = bagN(battle, side, "RL-2-09") > 0;
+      // RL-2-05 Fortress Charm: the base starts with a shield of 8% max HP per copy.
+      b.shield = b.max * 0.08 * bagN(battle, side, "RL-2-05");
+    }
+    applyAlphaCrown(battle);
     return battle;
+  }
+
+  // RL-2-03 Alpha Crown (unique): at battle start every unit's POW is raised to the POW of the strongest ally (by current POW), for this battle.
+  function applyAlphaCrown(battle) {
+    for (let side = 0; side < 2; side++) {
+      if (!bagN(battle, side, "RL-2-03")) continue;
+      const team = battle.units.filter((u) => u.side === side && !u.clone);
+      if (team.length < 2) continue;
+      let top = 0;
+      team.forEach((u) => { top = Math.max(top, u.pow); });
+      team.forEach((u) => {
+        if (u.pow < top) { u.crownPow = top; floatText(battle, u.x, u.z, "มงกุฎอัลฟ่า", "#ffd98a"); }
+      });
+      note(battle, "alpha-crown:" + side);
+    }
   }
 
   function makeBase(side, hp, max, restora) {
     return { side, hp, max, burn: 0, burnT: 0.5, burnDecT: 0.5, burnSlow: false, burnCap: 0, burnSide: 1 - side, dealt: 0, restora: !!restora, healed: 0, burnDealt: 0,
-      relicDR: 0, dome: 0, domeT: 0, emergency: false, emergencyUsed: false, healCap: 0.2, beaconHealed: 0 };
+      relicDR: 0, shield: 0, dome: 0, domeT: 0, emergency: false, emergencyUsed: false, healCap: 0.2, beaconHealed: 0 };
   }
 
   function spawn(battle, entry, side) {
@@ -139,7 +170,7 @@
     const front = entry.row === "front";
     const col = entry.col || 0;
     const pos = slotPos(side, entry.row, col, entry.slot);
-    const relic = entry.relic || "";
+    const relic = ""; // v8: relics live in the player bag, never on a unit
     const u = {
       uid: def.id + "-" + side + "-" + entry.row + col + entry.slot + "-" + battle.units.length,
       def, id: def.id, side, slot: entry.slot, col, row: entry.row, level: entry.level, cell: entry.cell === undefined ? -1 : entry.cell,
@@ -153,7 +184,7 @@
       fr: def.fr * (entry.frMult || 1),
       range: def.range, spd: def.spd, cd: def.cd,
       dtype: def.type_key,
-      relic, relicOn: true, relicPow: 0,
+      relic, relicOn: true, relicPow: 0, battleRef: battle,
       x: pos.x,
       z: pos.z,
       homeX: 0, homeZ: 0,
@@ -180,25 +211,16 @@
     };
     // References to other units/zones are non-enumerable so a battle can be serialised (JSON, test tools) without cycles.
     ["burnSrc", "poisonSrc", "wallZone", "guard", "trap", "relay"].forEach((k) => Object.defineProperty(u, k, { value: null, writable: true, enumerable: false, configurable: true }));
-    // Relic: wrong-type holders of a type-specific relic get the flat conversion instead.
-    if (relic && RELIC_TYPE[relic]) {
-      if (RELIC_TYPE[relic] === def.type_key) {
-        u.relicOn = true;
-        if (relic === "RL-1-09") u.relicPow = 0.08;
-      } else {
-        u.relicOn = false;
-        const c = relicConversion(relic);
-        u.relicPow = c.pow;
-        u.hpBonus = c.hp;
-      }
-    }
+    // v8 bag relics: Training Weights HP +6%/copy, Wood Sword POW +5%/copy, permanent Boxing Glove POW.
+    u.hpBonus += 0.06 * bagN(battle, side, "RL-1-05");
+    u.relicPow += 0.05 * bagN(battle, side, "RL-1-06") + ((battle.permPow && battle.permPow[side]) || 0);
+    u.echoUsed = false;
+    u.bounceT = 0;
     u.pow = u.basePow * (front ? FRONT_MULT : 1);
     applyMaxHp(u, true);
     u.homeX = u.x;
     u.homeZ = u.z;
     battle.units.push(u);
-    // RL-1-04: shield of 12% max HP at the start of the fight for the front col0 holder (once per fight, lasts until broken).
-    if (relic === "RL-1-04" && front && col === 0) addShield(u, u.maxHp * 0.12, 0, true);
     return u;
   }
   function applyMaxHp(u, fill) {
@@ -252,11 +274,6 @@
           else if (s.type === "vent") u.inVent = true;
           else if (s.type === "beacon") { beaconSpot = s; if (u.row === "front" && !u.clone) battle.beacon[u.side] += 1; }
         }
-      }
-      // RL-1-03: +10% HP while the holder has at least one living lane mate (checked live).
-      if (u.relic === "RL-1-03") {
-        const want = u.mates >= 1 ? 0.1 : 0;
-        if (want !== u.hpLane) { u.hpLane = want; if (!u.pilot) applyMaxHp(u, false); }
       }
     }
     for (let i = 0; i < us.length; i++) {
@@ -398,7 +415,7 @@
         u.trap.t -= dt;
         if (u.trap.t <= 0) { const tr = u.trap; u.trap = null; if (u.poison > 0) trapBlast(battle, u, tr); }
       }
-      ["stun", "lock", "taunt", "silence", "immStun", "immLock", "immTaunt", "immSil", "shieldT", "frBuffT", "powDebuffT", "powBuffT", "frSoloT", "kindle", "slow", "mslow", "vuln", "healCutT", "noCleanse", "bunkerT", "wallT", "stand", "hack", "throttle", "cloneLife", "mark", "poisonHealT", "fwT"].forEach((k) => {
+      ["stun", "lock", "taunt", "silence", "immStun", "immLock", "immTaunt", "immSil", "shieldT", "frBuffT", "powDebuffT", "powBuffT", "frSoloT", "kindle", "bounceT", "slow", "mslow", "vuln", "healCutT", "noCleanse", "bunkerT", "wallT", "stand", "hack", "throttle", "cloneLife", "mark", "poisonHealT", "fwT"].forEach((k) => {
         if (u[k] > 0) u[k] -= dt;
       });
       if (u.relay && (u.relay.t -= dt) <= 0) u.relay = null;
@@ -423,18 +440,25 @@
       if (u.channel > 0) {
         u.channel -= dt;
         channelTick(battle, u, dt);
+        // RL-2-04 Echo Bell: a channelled first cast echoes once the channel has finished.
+        if (u.channel <= 0 && u.echoPending && u.alive) {
+          u.echoPending = false;
+          floatText(battle, u.x, u.z, "สะท้อน!", "#c9a6ff");
+          cast(battle, u); u.casts += 1; note(battle, "echo:" + u.id);
+        }
         return;
       }
-      if (!u.pilot) u.skillCd -= dt * (u.poison > 0 && u.poisonFrom === "DG-409" ? 0.8 : 1);
+      if (!u.pilot) u.skillCd -= dt;
       u.atkCd -= dt;
-      // DG-603 Sun Wings passive: every 6 s lane front allies (or herself when alone) get a fire weapon.
-      if (u.id === "DG-603" && !u.clone) {
-        u.passT -= dt;
-        if (u.passT <= 0) { u.passT += 6; sunWings(battle, u); }
-      }
       if (!u.pilot && u.skillCd <= 0 && u.silence <= 0 && !holdCast(battle, u)) {
         cast(battle, u);
         u.casts += 1;
+        // RL-2-04 Echo Bell (unique): the first skill cast of each unit in the battle triggers one more time.
+        if (!u.echoUsed && !u.clone && bagN(battle, u.side, "RL-2-04") && u.alive) {
+          u.echoUsed = true;
+          if (u.channel > 0) u.echoPending = true;
+          else { floatText(battle, u.x, u.z, "สะท้อน!", "#c9a6ff"); cast(battle, u); u.casts += 1; note(battle, "echo:" + u.id); }
+        }
         u.skillCd = u.cd;
         return;
       }
@@ -467,8 +491,8 @@
     let b = u.frBuff;
     if (u.throttle > 0) b += u.id === "DG-205" ? (u.level >= 3 ? 0.55 : 0.4) : 0;
     b += u.padFR;
-    if (u.relic === "RL-2-05" && u.nearCover) b += 0.2;
     if (u.frSoloT > 0) b += 0.1;
+    if (u.battleRef) b += 0.06 * bagN(u.battleRef, u.side, "RL-1-04");
     return Math.min(FR_BUFF_CAP, b);
   }
   function fireRate(u) {
@@ -482,18 +506,20 @@
     let b = 0;
     if (u.solo) {
       if (u.id === "DG-210") b += 0.1;
-      if (u.relic === "RL-2-04") b += 0.15;
     }
     return b;
   }
   function powOf(u) {
-    let p = u.pow * (1 + (u.aura || 0) + u.powBuff + u.relicPow + soloBonus(u)) * (1 - u.powDebuff);
+    let base = u.crownPow ? Math.max(u.pow, u.crownPow) : u.pow;
+    let p = base * (1 + (u.aura || 0) + u.powBuff + u.relicPow + soloBonus(u)) * (1 - u.powDebuff);
+    // RL-1-09 Rally Flag: front units POW +6% per copy.
+    if (u.row === "front" && u.battleRef) p *= 1 + 0.06 * bagN(u.battleRef, u.side, "RL-1-09");
     if (u.hack > 0) p *= 1.2;
     return p;
   }
 
   // Units that always have a use for their skill (self buffs, shields, summons) never hold; every other unit waits while the enemy has no front.
-  const NO_HOLD = ["DG-101", "DG-103", "DG-104", "DG-105", "DG-205", "DG-206", "DG-301", "DG-304", "DG-401", "DG-402", "DG-403", "DG-107", "DG-308", "DG-501"];
+  const NO_HOLD = ["DG-101", "DG-103", "DG-104", "DG-409", "DG-510", "DG-603", "DG-609", "DG-105", "DG-205", "DG-206", "DG-301", "DG-304", "DG-401", "DG-402", "DG-403", "DG-107", "DG-308", "DG-501"];
   function holdCast(battle, u) {
     const foes = livingFront(battle, 1 - u.side);
     switch (u.id) {
@@ -697,8 +723,7 @@
     }
     let dealt = dmg;
     if (dtype === "fire") dealt *= 1.5;
-    if (u.relic === "RL-2-06" && u.relicOn && dtype === "fire") dealt *= 1.15;
-    if (u.id === "DG-303" && !u.pilot) dealt *= 1.5;
+    if (u.id === "DG-303" && !u.pilot) dealt *= 1.25; // v8 tune1
     const done = hurtBase(battle, base, dealt, dtype, false);
     battle.bases[u.side].dealt += done;
     u.dmgBase += done;
@@ -724,10 +749,9 @@
     let dr = 0;
     if (u.nearCover) {
       dr += COVER_DR;
-      if (u.relic === "RL-1-05") dr += 0.12;
+      if (u.battleRef) dr += 0.08 * bagN(u.battleRef, u.side, "RL-1-07");
       if (u.id === "DG-108") dr += 0.1;
     }
-    if (u.relic === "RL-2-04" && u.solo) dr += 0.1;
     if (u.bunkerT > 0) dr += u.bunkerV;
     if (u.wallT > 0) dr += 0.15;
     if (u.drGuard) dr += 0.08;
@@ -740,9 +764,11 @@
     if (src && u.mark > 0 && u.markSide === src.side && src.uid !== u.markBy) { amount *= 1.15; note(battle, "mark-bonus"); }
     // Damage taken up: strongest of Venoma amp / Mirror Lane / RL-2-07 corrosion (no stacking).
     let up = u.vulnV;
-    if (u.poison >= 4 && u.poisonSrc && u.poisonSrc.relic === "RL-2-07" && u.poisonSrc.relicOn) up = Math.max(up, 0.08);
     if (up > 0) amount *= 1 + up;
-    if (src && src.side !== u.side && src.relic === "RL-2-03" && u.row === "front" && u.slot === src.slot) amount *= 1.15;
+    // RL-1-08 Normal Lens: Normal-type attackers deal +8% damage per copy.
+    if (src && src.dtype === "normal" && src.battleRef) amount *= 1 + 0.08 * bagN(src.battleRef, src.side, "RL-1-08");
+    // RL-2-08 High Explosive: explosion damage +10% per copy.
+    if (src && dtype === "explosion" && src.battleRef) amount *= 1 + 0.10 * bagN(src.battleRef, src.side, "RL-2-08");
     if (src && !(flags & 1)) amount *= 1 - dmgReduction(u);
     if (src && !(flags & 3) && u.guard && u.guard.t > 0 && u.guard.by.alive) {
       const part = amount * u.guard.pct;
@@ -764,6 +790,11 @@
     if (src) src.dmgUnits += Math.max(0, left + Math.min(0, u.hp));
     u.hitFlash = 0.12;
     if (show) floatText(battle, u.x, u.z, String(Math.round(amount)), colorOf(dtype));
+    // DG-603 Mirror Guard: while active, part of the damage taken from an enemy is bounced back (no re-bounce).
+    if (u.bounceT > 0 && src && src.side !== u.side && !(flags & 4) && src.alive && !src.isBase) {
+      hurtUnit(battle, src, amount * u.bounceV, "normal", u, true, 4);
+      note(battle, "mirror-bounce");
+    }
     if (u.hp <= 0) kill(battle, u, src);
   }
   function addShield(u, amount, dur, permanent) {
@@ -789,6 +820,13 @@
   function hurtBase(battle, base, amount, dtype, fromBurn) {
     if (dtype === "poison" || amount <= 0) return 0;
     amount *= 1 - baseReduction(battle, base);
+    if (base.shield > 0) {
+      const absorbed = Math.min(base.shield, amount);
+      base.shield -= absorbed;
+      amount -= absorbed;
+      if (absorbed > 0) floatText(battle, baseX(base), 0, "โล่ " + Math.round(absorbed), "#9be7ff");
+      if (amount <= 0) return 0;
+    }
     const before = base.hp;
     base.hp = Math.max(0, base.hp - amount);
     floatText(battle, baseX(base), 0, String(Math.round(amount)), fromBurn || dtype === "fire" ? "#ff9a4a" : "#ffe7b0");
@@ -834,7 +872,7 @@
     // Respawn cooldown 4 + 3 per earlier death (DG-301: 5 + 1.5 per earlier death); DG-206 -1 s (team, no stack); RL-2-10 -1 s (holder); min 2 s.
     let cd = u.id === "DG-301" ? 5 + 1.5 * (u.deaths - 1) : 4 + 3 * (u.deaths - 1);
     if (battle.bases[u.side].restora) cd -= 1;
-    if (u.relic === "RL-2-10") cd -= 1;
+    cd -= 0.6 * bagN(battle, u.side, "RL-2-10");
     u.respawn = Math.max(2, cd);
     note(battle, "death:" + u.id + ":" + u.respawn);
     if (u.id === "DG-203") nova(battle, u, powOf(u) * (u.level >= 3 ? 1.5 : 1), rad(u, 2), "explosion");
@@ -884,7 +922,8 @@
     u.z = u.homeZ;
     u.shield = 0;
     floatText(battle, u.x, u.z, "เกิดใหม่", "#9ad8ff");
-    if (u.relic === "RL-2-10") addShield(u, u.maxHp * 0.1, 3);
+    if (bagN(battle, u.side, "RL-2-10")) addShield(u, u.maxHp * 0.06 * bagN(battle, u.side, "RL-2-10"), 3);
+    u.echoUsed = false;
     if (u.id === "DG-301") {
       nova(battle, u, powOf(u) * 0.7, 2.5, "fire");
       if (u.level >= 3) u.auraFire = 3;
@@ -892,7 +931,7 @@
   }
 
   // ---------------------------------------------------------------- skills
-  function rad(u, r) { return u.relic === "RL-2-08" && u.relicOn ? r + 0.5 : r; }
+  function rad(u, r) { return r + (u.battleRef ? 0.4 * bagN(u.battleRef, u.side, "RL-2-08") : 0); }
   function coverNear(battle, u) {
     for (let k = 0; k < battle.spots.length; k++) {
       const s = battle.spots[k];
@@ -935,12 +974,6 @@
     o[immKey] = dur + 2;
     return true;
   }
-  function sunWings(battle, u) {
-    const dur = u.level >= 3 ? 4 : 3;
-    const mates = laneMates(battle, u).filter((o) => o.row === "front");
-    if (mates.length) mates.forEach((o) => { o.kindle = Math.max(o.kindle, dur); floatText(battle, o.x, o.z, "อาวุธไฟ", "#ffb15a"); });
-    else { u.kindle = Math.max(u.kindle, dur); u.frSoloT = dur; floatText(battle, u.x, u.z, "อาวุธไฟ", "#ffb15a"); }
-  }
 
   function cast(battle, u) {
     const lv = u.level;
@@ -964,10 +997,20 @@
       u.x = clamp(u.x, FIELD_MIN, FIELD_MAX);
       battle.mines.push({ trail: true, side: u.side, x: u.x, z: u.z, t: L(lv, 3, 4, 5), pow: p, owner: u });
     } else if (u.id === "DG-104") {
-      let allies = battle.units.filter((o) => o.alive && o.side === u.side && o.row === "front" && !o.clone);
-      if (!allies.length) allies = battle.units.filter((o) => o.alive && o.side === u.side && !o.clone).sort((a, b) => dist(a, u) - dist(b, u)).slice(0, 1);
-      else allies.sort((a, b) => nearestEnemyDist(battle, a) - nearestEnemyDist(battle, b));
-      allies.slice(0, lv >= 2 ? 3 : 2).forEach((a) => { a.kindle = lv >= 3 ? 6 : 4; floatText(battle, a.x, a.z, "ติดไฟ", "#ffb15a"); });
+      // v8 Normal: Tempo Charge - adjacent allies (grid neighbours) get their skill cooldown cut; alone she speeds up her own attacks.
+      const adj = adjacentAllies(battle, u).filter((o) => !o.pilot);
+      const cut = L(lv, 2, 2.5, 3);
+      if (adj.length) {
+        adj.forEach((o) => {
+          o.skillCd = Math.max(0, o.skillCd - cut);
+          floatText(battle, o.x, o.z, "CD -" + cut + " วิ", "#9be7ff");
+          shoot(battle, u, o, 0, "normal");
+        });
+        note(battle, "tempo-charge");
+      } else {
+        u.frSoloT = 4;
+        floatText(battle, u.x, u.z, "FR +15%", "#9be7ff");
+      }
     } else if (u.id === "DG-105") {
       u.infect = L(lv, 3, 4, 5);
     } else if (u.id === "DG-106") {
@@ -1263,7 +1306,17 @@
       });
       burst(battle, u.x + (u.side === 0 ? 2 : -2), u.z, "poison");
     } else if (id === "DG-310") {
-      u.channel = (lv >= 3 ? 4 : 3) * 0.6 + 0.01; u.chan = "scatter"; u.volleys = lv >= 3 ? 4 : 3; u.chanGap = 0; u.volleyIdx = 0;
+      // v8 Normal: Echo Volley (multicast) - 3 shots (LV3 4) at the enemy front with the highest POW, 65/75/85% POW each; same-lane allies get CD -1.5 s.
+      const pool = foes.slice().sort((a, b) => powOf(b) - powOf(a));
+      const t = pool[0];
+      const n = lv >= 3 ? 4 : 3;
+      if (t) for (let i = 0; i < n; i++) {
+        if (!t.alive) break;
+        shoot(battle, u, t, 0, "normal");
+        hurtUnit(battle, t, p * L(lv, 0.65, 0.75, 0.85), "normal", u, true);
+      }
+      laneMates(battle, u).forEach((o) => { if (!o.pilot) { o.skillCd = Math.max(0, o.skillCd - 1.5); floatText(battle, o.x, o.z, "CD -1.5 วิ", "#9be7ff"); } });
+      note(battle, "echo-volley");
     } else if (id === "DG-407") {
       const tg = foes.filter((o) => dist(u, o) <= u.range + 0.5 && o.immLock <= 0).sort((a, b) => powOf(b) - powOf(a));
       tg.slice(0, lv >= 3 ? 2 : 1).forEach((o) => { if (setControl(o, "hack", "immLock", L(lv, 2, 2.5, 3))) floatText(battle, o.x, o.z, "แฮ็ก", "#9be7ff"); });
@@ -1271,18 +1324,24 @@
       const slot = lanePick(battle, u);
       if (slot >= 0) battle.zones.push({ kind: "lane", side: u.side, owner: u, lane: slot, z: LANE_Z[slot], t: lv >= 3 ? 4 : 3, life: lv >= 3 ? 4 : 3, tick: 0, pct: L(lv, 0.8, 0.9, 1) });
     } else if (id === "DG-409") {
-      const c = densestFront(battle, u, 3, 99);
-      if (c) {
-        const dur = lv >= 3 ? 5 : 4;
-        const cut = L(lv, 0.15, 0.2, 0.25);
-        battle.zones.push({ kind: "cloud", side: u.side, x: c.x, z: c.z, r: 3, t: 0.5, life: 0.5 });
-        foes.forEach((o) => {
-          if (Math.hypot(o.x - c.x, o.z - c.z) > 3) return;
-          applyPoison(o, lv >= 3 ? 5 : 4, u);
-          o.mslowV = Math.max(o.mslowV, 0.3); o.mslow = Math.max(o.mslow, dur);
-          if (cut >= o.powDebuff) { o.powDebuff = cut; o.powDebuffT = Math.max(o.powDebuffT, dur); }
-        });
+      // v8 Normal: Power Mirror - copies 30/40/50% of the strongest ally's POW as a POW buff for 5 s; that ally gets FR +15% for 5 s.
+      const allies = battle.units.filter((o) => o.alive && !o.clone && o.side === u.side && o.uid !== u.uid && !o.pilot);
+      const dur = 5;
+      if (allies.length) {
+        const top = allies.sort((a, b) => powOf(b) - powOf(a))[0];
+        const gain = powOf(top) * L(lv, 0.3, 0.4, 0.5);
+        u.powBuff = Math.max(u.powBuff, Math.min(1.5, gain / Math.max(1, u.pow)));
+        u.powBuffT = Math.max(u.powBuffT, dur);
+        top.frBuff = Math.max(top.frBuff, 0.15); top.frBuffT = Math.max(top.frBuffT, dur);
+        shoot(battle, u, top, 0, "normal");
+        floatText(battle, u.x, u.z, "คัดลอก POW +" + Math.round(gain), "#d5e7ff");
+        floatText(battle, top.x, top.z, "FR +15%", "#9be7ff");
+      } else {
+        u.powBuff = Math.max(u.powBuff, L(lv, 0.15, 0.2, 0.25));
+        u.powBuffT = Math.max(u.powBuffT, dur);
+        floatText(battle, u.x, u.z, "POW +" + Math.round(L(lv, 15, 20, 25)) + "%", "#d5e7ff");
       }
+      note(battle, "power-mirror");
     } else if (id === "DG-410") {
       const c = densestFront(battle, u, 3.5, 99);
       if (c) battle.zones.push({ kind: "magnet", side: u.side, owner: u, x: c.x, z: c.z, t: 1, life: 1, pullR: lv >= 3 ? 4 : 3.5, blastR: rad(u, 3), dmg: p * L(lv, 2.2, 2.6, 3) });
@@ -1364,13 +1423,24 @@
       const lane = laneWithMostFoes(battle, u);
       if (lane >= 0) battle.zones.push({ kind: "boom", side: u.side, owner: u, lane, z: LANE_Z[lane], x: u.x, x0: u.x, dir: u.side === 0 ? 1 : -1, phase: 0, travel: 0, maxD: u.range, t: 6, life: 6, out: L(lv, 1.2, 1.4, 1.7), back: lv >= 3 ? 0.8 : 0.6, hitA: [], hitB: [] });
     } else if (id === "DG-510") {
-      const inLane = foes.filter((o) => o.slot === u.slot);
-      const solo = u.solo;
-      inLane.forEach((o) => {
-        applyPoison(o, solo ? 6 : (lv >= 3 ? 4 : 3), u);
-        if (solo && setControl(o, "silence", "immSil", lv >= 3 ? 2 : 1.5)) floatText(battle, o.x, o.z, "ปิดสกิล", "#c9a6ff");
-      });
-      if (inLane.length) battle.zones.push({ kind: "spray", side: u.side, lane: u.slot, z: LANE_Z[u.slot], t: 0.6, life: 0.6 });
+      // v8 Normal: Lane Trigger - same-lane allies cast their skill right away (once per trigger, depth-limited); if none, she strikes the enemy front in her lane.
+      const mates = laneMates(battle, u).filter((o) => !o.pilot && o.silence <= 0 && o.stun <= 0 && o.lock <= 0);
+      if (mates.length && (battle.triggerDepth || 0) < 2) {
+        battle.triggerDepth = (battle.triggerDepth || 0) + 1;
+        mates.forEach((o) => {
+          if (o.channel > 0) return;
+          floatText(battle, o.x, o.z, "ร่ายตาม!", "#ffd98a");
+          cast(battle, o);
+          o.casts += 1;
+          o.skillCd = o.cd;
+        });
+        battle.triggerDepth -= 1;
+        note(battle, "lane-trigger");
+      } else {
+        const inLane = foes.filter((o) => o.slot === u.slot);
+        const list = inLane.length ? inLane : foes.slice().sort((a, b) => dist(u, a) - dist(u, b)).slice(0, 1);
+        list.forEach((o) => { shoot(battle, u, o, 0, "normal"); hurtUnit(battle, o, p * L(lv, 1.6, 1.9, 2.2), "normal", u, true); });
+      }
     } else if (id === "DG-601") {
       const cx = clamp(u.x + (u.side === 0 ? 2 : -2), FIELD_MIN, FIELD_MAX);
       battle.zones.push({ kind: "magnet", side: u.side, owner: u, x: cx, z: u.z, t: 1, life: 1, pullR: lv >= 3 ? 4.5 : 4, blastR: 2.5, dmg: p * L(lv, 1.8, 2.2, 2.6), hole: true });
@@ -1390,15 +1460,12 @@
         battle.fx.push({ x: tx, z: u.z, kind: "fire", t: 0, life: 0.45 });
       }
     } else if (id === "DG-603") {
-      const n = L(lv, 5, 6, 7);
-      const pool = foes.filter((o) => dist(u, o) <= u.range + 0.5).sort((a, b) => dist(u, a) - dist(u, b));
-      for (let i = 0; i < n && pool.length; i++) {
-        const t = pool[i % pool.length];
-        if (!t.alive) continue;
-        shoot(battle, u, t, 0, "fire");
-        hurtUnit(battle, t, p * 0.6, "fire", u, i < 3);
-        applyBurnUnit(battle, t, u);
-      }
+      // v8 Normal: Mirror Guard - shield 18/24/30% max HP for 4 s; while it lasts, 40/50/60% of damage taken from enemies bounces back to the attacker.
+      addShield(u, u.maxHp * L(lv, 0.18, 0.24, 0.3), 4);
+      u.bounceT = 4;
+      u.bounceV = L(lv, 0.4, 0.5, 0.6);
+      floatText(battle, u.x, u.z, "โล่สะท้อน", "#d5e7ff");
+      note(battle, "mirror-guard");
     } else if (id === "DG-604") {
       const c = nearestFront(battle, u, 1 - u.side, u.range + 0.5);
       if (c) {
@@ -1438,8 +1505,15 @@
         shoot(battle, u, rear, 0, "poison");
       }
     } else if (id === "DG-609") {
-      battle.zones = battle.zones.filter((z) => !(z.kind === "orbit" && z.owner === u));
-      battle.zones.push({ kind: "orbit", side: u.side, owner: u, n: lv >= 3 ? 3 : 2, t: 6, life: 6, tick: 1, ang: 0, dmg: p * L(lv, 0.9, 1.1, 1.3), r: rad(u, 2) });
+      // v8 Normal: Overclock Signal - back-line allies (or herself) get FR +20/25/30% and skill cooldown -2 s, lasting 5 s.
+      const backs = battle.units.filter((o) => o.alive && !o.clone && o.side === u.side && o.row === "back" && !o.pilot);
+      const dur = 5;
+      backs.forEach((o) => {
+        o.frBuff = Math.max(o.frBuff, L(lv, 0.2, 0.25, 0.3)); o.frBuffT = Math.max(o.frBuffT, dur);
+        if (o !== u) o.skillCd = Math.max(0, o.skillCd - 2);
+        floatText(battle, o.x, o.z, "FR +" + Math.round(L(lv, 20, 25, 30)) + "%", "#9be7ff");
+      });
+      note(battle, "overclock");
     } else if (id === "DG-610") {
       cascade(battle, u, lv, p, foes);
     }
@@ -1704,7 +1778,7 @@
     target.burnPow = Math.max(target.burnPow, pow);
     target.burnSide = src.side;
     target.burnSrc = src;
-    target.burnSlow = src.relic === "RL-1-06" && src.relicOn;
+    target.burnSlow = !!(src.battleRef && bagN(src.battleRef, src.side, "RL-2-06"));
     target.burn = Math.min(cap, target.burn + add);
     if (src.id === "DG-205" && src.throttle > 0) { target.burnHold = battle.time + src.throttle; note(battle, "burn-hold"); }
   }
@@ -1713,7 +1787,7 @@
     const add = Math.max(1, Math.round(pow * 0.1));
     base.burnCap = Math.max(base.burnCap, Math.max(1, Math.round(pow * 0.3)));
     base.burnSide = src.side;
-    base.burnSlow = (src.relic === "RL-1-06" || src.relic === "RL-2-06") && src.relicOn;
+    base.burnSlow = !!(src.battleRef && bagN(src.battleRef, src.side, "RL-2-06"));
     base.burn = Math.min(base.burnCap, base.burn + add);
   }
   // Core Heat (DG-405): Burn damage dealt by that side +15% (one bonus per side, no stacking).
@@ -1727,7 +1801,8 @@
     target.poisonFrom = src.id;
     target.poisonSrc = src;
     target.poisonFromLevel = src.level || 1;
-    target.poisonLife = 4 + (src.relic === "RL-1-07" && src.relicOn ? 1 : 0);
+    target.poisonLife = 4 + (src.battleRef ? 1 * bagN(src.battleRef, src.side, "RL-2-07") : 0);
+    target.poisonSide = src.side;
     target.poisonT = 1;
   }
   function spreadPoison(battle, dead) {
@@ -1759,7 +1834,6 @@
   // Heals go through here: heal-cut (strongest of the debuffs), RL-2-07 corrosion (-30%) and DG-604 re-poison.
   function healUnit(battle, u, amount, from) {
     let cut = u.healCut;
-    if (u.poison >= 4 && u.poisonSrc && u.poisonSrc.relic === "RL-2-07" && u.poisonSrc.relicOn) cut = Math.max(cut, 0.3);
     const gain = Math.max(0, Math.min(amount * (1 - cut), u.maxHp - u.hp));
     u.hp += gain;
     if (amount > 0 && u.poison > 0 && u.poisonFrom === "DG-604" && u.poisonHealT <= 0 && u.poisonSrc) {
@@ -1778,10 +1852,9 @@
     return true;
   }
   function splash(battle, u, center, amount, radius, kind, dtype, burn) {
-    const k = u.relic === "RL-2-08" && u.relicOn ? 1.3 : 1;
+    const k = 1;
     let r = radius;
-    if (kind === "basic" && u.relic === "RL-1-08" && u.relicOn) r += 0.5;
-    else if (kind === "skill") r = rad(u, r);
+    if (kind === "skill" || kind === "basic") r = rad(u, r);
     battle.units.forEach((o) => {
       if (o.alive && o.side !== u.side && o.row === "front" && o.uid !== center.uid && dist(o, center) <= r) {
         hurtUnit(battle, o, amount * k, dtype || "explosion", u, true);
@@ -1915,15 +1988,6 @@
   function moveSpeed(battle, u, dx, dz, d) {
     let s = u.spd * (u.slow > 0 ? 0.7 : 1) * (1 - (u.mslow > 0 ? u.mslowV : 0)) * (1 + u.padSpd);
     if (u.grav) s *= 0.85;
-    if (u.relic === "RL-2-05") {
-      // RL-2-05: +20% speed while walking toward a cover (a live cover within 6 m ahead of the walking direction).
-      for (let k = 0; k < battle.spots.length; k++) {
-        const c = battle.spots[k];
-        if (c.type !== "cover" || c.melted) continue;
-        const cx = c.x - u.x, cz = c.z - u.z, cd = Math.hypot(cx, cz);
-        if (cd > 1.5 && cd <= 6 && (cx * dx + cz * dz) / (cd * d) > 0.5) { s *= 1.2; break; }
-      }
-    }
     return s;
   }
   function moveToward(battle, u, target, dt) {
@@ -1964,5 +2028,5 @@
   }
 
   global.DigiCombat = { GARRISON, GARRISON_CAP, DEATH_COST, COVER_R, NEAR_COVER, COVER_DR, DR_CAP, BASE_START, BASE_STEP, baseFor, FRONT_MULT, TIMEOUT, W, LANE_Z, BACK_X, BASE_X, FRONT_X,
-    MAX_UNITS, sideX, slotPos, createBattle, step, simulate, levelMult, ARENAS, getArena, RELIC_TYPE, relicConverts, TEAM_RELICS, mulberry, powOf, dmgReduction, hurtUnit, makeBase };
+    MAX_UNITS, sideX, slotPos, createBattle, step, simulate, levelMult, ARENAS, getArena, RELIC_UNIQUE, relicCounts, mulberry, powOf, dmgReduction, hurtUnit, makeBase };
 })(typeof window !== "undefined" ? window : globalThis);

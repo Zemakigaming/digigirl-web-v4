@@ -366,7 +366,6 @@
         ctx.fillStyle = "#cfefff";
         ctx.fillRect(bar.x - bw / 2, bar.y, bw * Math.min(1, u.shield / u.maxHp), 3);
       }
-      if (u.relic) diamond(ctx, bar.x - bw / 2 - 7, bar.y + 3.5, 4, "#ffd98a");
       let sx = bar.x - bw / 2;
       if (u.alive && u.burn > 0) { ctx.fillStyle = "#ff8a3c"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, 4 + u.burn), 3); sx += bw / 2; }
       if (u.alive && u.poison > 0) { ctx.fillStyle = "#7dff62"; ctx.fillRect(sx, bar.y + 8, Math.min(bw / 2, u.poison * 4), 3); }

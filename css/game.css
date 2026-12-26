@@ -50,6 +50,7 @@ button.on { outline: 2px solid #9be7ff; }
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
 #leftCol > * { pointer-events: auto; }
+#leftCol { overflow: visible; }
 #info, #bench, #shopPanel {
   background: rgba(8, 14, 24, 0.9); border: 1px solid rgba(140, 190, 220, 0.3); border-radius: 14px; padding: 8px 10px;
 }
@@ -167,3 +168,37 @@ table.recap .bar { height: 8px; background: #3ec6ff; border-radius: 4px; }
 .rcard .rw { margin-top: auto; font-size: 12px; color: #ff9a9a; }
 .rcard .rok { margin-top: auto; font-size: 12px; color: #9bffcc; }
 #relicSub { margin: 2px 0 0; color: #cfe3f3; }
+
+/* v8: player relic bag tray (Batomon trinket style) */
+#relicBag {
+  position: relative; z-index: 6; flex: 0 0 auto; pointer-events: auto;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  background: rgba(8, 14, 24, 0.9); border: 1px solid rgba(255, 217, 138, 0.35); border-radius: 12px; padding: 4px 8px;
+  pointer-events: auto; min-height: 30px;
+}
+#relicBagChips { width: 100%; }
+#relicBagChips, #foeRelics { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.rbLabel { color: #ffd98a; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.rbEmpty { color: #8fa6ba; font-size: 12px; }
+.rbChip {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  background: #1d2f45; border: 1px solid #5d7f9e; color: #eaf3fb; font-size: 12px; line-height: 1.4; cursor: pointer; white-space: nowrap;
+}
+.rbChip.s2 { border-color: #c9a6ff; }
+.rbChip.uniq { background: #3a2a12; border-color: #ffd98a; }
+.rbChip .rbN { color: #ffd98a; font-weight: 700; }
+.rbTip {
+  display: none; position: absolute; left: calc(100% + 8px); bottom: 0; width: 240px; white-space: normal; text-align: left;
+  background: rgba(6, 10, 18, 0.97); border: 1px solid #ffd98a; border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.4; color: #eaf3fb; z-index: 20;
+}
+.rbChip:hover .rbTip, .rbChip:focus .rbTip, .rbChip.open .rbTip { display: block; }
+.rbTip b { color: #ffd98a; }
+#foeRelics {
+  position: absolute; top: 112px; left: 50%; transform: translateX(-50%); max-width: min(620px, calc(100vw - 572px)); z-index: 4;
+  pointer-events: auto;
+}
+#foeRelics:empty { display: none; }
+#foeRelics .rbTip { bottom: auto; top: calc(100% + 6px); }
+
+/* v8: in battle the bench/info are hidden, so keep the bag below the base HP pill */
+#relicBag.battleBag { position: fixed; left: 12px; top: auto; bottom: 68px; width: 250px; z-index: 6; background: rgba(8, 14, 24, 0.94); }

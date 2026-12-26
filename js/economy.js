@@ -1,4 +1,4 @@
-/* Digigirl economy v7 (v6 rules + standard-curve Arena AI): pure logic (no DOM). TFT-style interest, relic gold, relic offers, merging, the 6-tier shop and the equal-gold Arena AI.
+/* Digigirl economy v8 (v7 standard-curve Arena AI + player-bag relics): pure logic (no DOM). TFT-style interest, relic gold, relic offers, merging, the 6-tier shop and the equal-gold Arena AI.
    Loaded before game.js in the browser and loaded by Node in the simulation script. */
 (function (global) {
   const C = global.DigiCombat;
@@ -13,8 +13,45 @@
     [2, [100, 0, 0, 0, 0, 0]], [4, [75, 25, 0, 0, 0, 0]], [6, [55, 35, 10, 0, 0, 0]], [8, [40, 35, 20, 5, 0, 0]],
     [10, [28, 30, 25, 12, 5, 0]], [12, [22, 25, 25, 16, 9, 3]], [9999, [18, 22, 24, 18, 12, 6]],
   ];
-  // Team relics never stack: a second copy is never offered while the team owns one.
-  const TEAM_RELIC = ["RL-1-01", "RL-1-02", "RL-1-10", "RL-2-01", "RL-2-02", "RL-2-09"];
+  // v8 player-bag relics: Unique relics are never offered again while owned; stackable relics may be offered again.
+  const RELIC_UNIQUE = ["RL-1-01", "RL-2-01", "RL-2-02", "RL-2-03", "RL-2-04", "RL-2-09"];
+  function bagOf(st) { if (!st.relics) st.relics = []; return st.relics; }
+  function bagCount(bag, id) { return (bag || []).filter((x) => x === id).length; }
+  // Adds a relic to a bag. Mini Duplicator (RL-2-02): the next non-unique relic added is added twice, then the duplicator is consumed.
+  function addRelic(st, id) {
+    const bag = bagOf(st);
+    const events = [];
+    if (id !== "RL-2-02" && RELIC_UNIQUE.indexOf(id) < 0 && bag.indexOf("RL-2-02") >= 0) {
+      bag.splice(bag.indexOf("RL-2-02"), 1);
+      bag.push(id); bag.push(id);
+      events.push("duplicated");
+    } else bag.push(id);
+    return events;
+  }
+  // Locked Box (RL-2-01): after a loss, grants a random stage-2 relic (not Locked Box / Mini Duplicator, not an owned Unique) and is consumed.
+  function onLoss(st, rng) {
+    const bag = bagOf(st);
+    if (bag.indexOf("RL-2-01") < 0) return null;
+    bag.splice(bag.indexOf("RL-2-01"), 1);
+    const pool = DATA.relics.filter((r) => r.stage === 2 && r.id !== "RL-2-01" && r.id !== "RL-2-02" && !(RELIC_UNIQUE.indexOf(r.id) >= 0 && bag.indexOf(r.id) >= 0)).map((r) => r.id);
+    if (!pool.length) return null;
+    const id = pool[Math.floor(rng() * pool.length)];
+    addRelic(st, id);
+    return id;
+  }
+  // Boxing Glove (RL-1-02): +3% permanent team POW per win per copy, capped at +30%.
+  function onWin(st) {
+    const n = Math.min(5, bagCount(st.relics, "RL-1-02"));
+    if (!n) return 0;
+    st.permPow = Math.min(0.3, (st.permPow || 0) + 0.03 * n);
+    return 0.03 * n;
+  }
+  // Bargain Bin (RL-1-01): the first tier-1 unit bought each round is free.
+  function buyCost(st, def) {
+    if (bagCount(st.relics, "RL-1-01") && def.tier === 1 && !st.bargainUsed) return 0;
+    return def.cost;
+  }
+  function noteBuy(st, def) { if (def.tier === 1 && bagCount(st.relics, "RL-1-01")) st.bargainUsed = true; }
   let DATA = { units: [], byId: {}, relics: [], relicById: {} };
 
   function setData(units, relics) {
@@ -29,11 +66,11 @@
   // ------------------------------------------------------------ gold
   function interest(gold) { return Math.min(INTEREST_CAP, Math.floor(Math.max(0, gold) / INTEREST_STEP)); }
   function income(commander) { return commander === 3 ? 12 : commander === 2 ? 11 : 10; }
-  // Relic gold: RL-1-02 +1 when this round's interest hit the +5 cap, RL-2-01 +2 after a win. Summed, capped at +3, paid AFTER interest.
+  // Relic gold v8: Gold Trophy RL-1-03 +1 per copy after a win. Capped at +3, paid AFTER interest.
   function relicGold(owned, interestGot, lastWon) {
     let g = 0;
-    if (owned["RL-1-02"] && interestGot >= INTEREST_CAP) g += 1;
-    if (owned["RL-2-01"] && lastWon) g += 2;
+    const bag = Array.isArray(owned) ? owned : Object.keys(owned || {}).filter((k) => owned[k]);
+    if (lastWon) g += Math.min(3, bagCount(bag, "RL-1-03"));
     return Math.min(RELIC_GOLD_CAP, g);
   }
   // Round 1 pays income only. Later rounds: interest on the gold saved, then base income, then relic gold.
@@ -44,11 +81,13 @@
     const rel = relicGold(o.owned || {}, i, !!o.lastWon);
     return { interest: i, income: inc, relic: rel, total: i + inc + rel };
   }
-  function sellValue(cost, level, fullRefund) {
+  function sellValue(cost, level, fullRefund, paid) {
     const copies = level === 1 ? 1 : level === 2 ? 3 : 6;
     // RL-2-02: LV2+ units refund what was really paid (cost x copies), never more.
-    if (fullRefund && level >= 2) return cost * copies;
-    return Math.max(1, Math.floor(cost * copies * 0.5));
+    let v = (fullRefund && level >= 2) ? cost * copies : Math.max(1, Math.floor(cost * copies * 0.5));
+    // v8 Bargain Bin: a unit bought for 0 must not be sold for gold (no free-buy then sell profit).
+    if (typeof paid === "number") v = Math.min(v, Math.max(0, paid));
+    return v;
   }
 
   // ------------------------------------------------------------ shop
@@ -79,28 +118,20 @@
     st.bench.forEach((u, i) => list.push({ where: "bench", i, u }));
     return list;
   }
-  function teamOwned(st) {
-    const o = {};
-    ownedList(st).forEach((it) => { if (it.u.relic) o[it.u.relic] = true; });
-    return o;
-  }
+  // v8: the team's relics are the player bag.
+  function teamOwned(st) { return (st && st.relics) || []; }
   function boardCount(b) { return b.filter(Boolean).length; }
 
   // ------------------------------------------------------------ relic offers
-  // 3 distinct relics from the stage pool. Team relics the team already owns are skipped, and at least one choice must be
-  // neutral (not type specific) or match the holder's damage type.
-  function relicUsable(relicId, dtype) { return !C.RELIC_TYPE[relicId] || C.RELIC_TYPE[relicId] === dtype; }
-  function offerRelics(stage, def, owned, rng, ignoreRelic) {
+  // 3 distinct relics from the stage pool. Unique relics already in the bag are skipped.
+  function relicUsable() { return true; }
+  function offerRelics(stage, def, owned, rng) {
     const prefix = stage === 1 ? "RL-1-" : "RL-2-";
+    const bag = Array.isArray(owned) ? owned : [];
     let pool = DATA.relics.filter((r) => r.id.indexOf(prefix) === 0).map((r) => r.id);
-    pool = pool.filter((id) => !(TEAM_RELIC.indexOf(id) >= 0 && owned[id] && id !== ignoreRelic));
+    pool = pool.filter((id) => !(RELIC_UNIQUE.indexOf(id) >= 0 && bag.indexOf(id) >= 0));
     shuffle(pool, rng);
-    const usable = pool.filter((id) => relicUsable(id, def.type_key));
-    const first = usable[0];
-    const picks = [first];
-    pool.forEach((id) => { if (picks.length < 3 && picks.indexOf(id) < 0) picks.push(id); });
-    shuffle(picks, rng);
-    return picks;
+    return pool.slice(0, 3);
   }
   function shuffle(a, rng) {
     for (let i = a.length - 1; i > 0; i--) {
@@ -131,8 +162,8 @@
       if (list.length < need) continue;
       const used = list.slice(0, need);
       const keep = used.find((item) => item.where === "board") || used[0];
-      // the merged unit keeps the relic of the unit that stays (a LV3 unit holds one relic until its stage-2 pick replaces it)
-      const merged = { id, level: level + 1, relic: level + 1 === 3 ? (keep.u.relic || "") : "" };
+      const merged = { id, level: level + 1 };
+      if (used.some((item) => typeof item.u.paid === "number")) merged.paid = used.reduce((a, item) => a + (typeof item.u.paid === "number" ? item.u.paid : DATA.byId[id].cost * (item.u.level === 1 ? 1 : item.u.level === 2 ? 3 : 6)), 0);
       used.forEach((item) => { if (item.where === "board") st.board[item.i] = null; });
       for (let k = st.bench.length - 1; k >= 0; k--) if (used.some((item) => item.where === "bench" && item.u === st.bench[k])) st.bench.splice(k, 1);
       if (keep.where === "board") st.board[keep.i] = merged;
@@ -159,31 +190,35 @@
   // builds one damage type and keeps a 3-4 front / 2-3 back split.
   function newAi(commander, rng) {
     return { commander: commander || 1, gold: 0, earned: 0, spent: 0, refunds: 0, board: new Array(CELLS).fill(null), bench: [], round: 0, history: [],
-      lastWon: false, relicPicks: 0 };
+      lastWon: false, relicPicks: 0, relics: [], permPow: 0, bargainUsed: false };
   }
-  const RELIC_SCORE = { "RL-1-01": 1.5, "RL-1-02": 1.6, "RL-1-03": 3, "RL-1-04": 3, "RL-1-05": 2, "RL-1-06": 4, "RL-1-07": 4, "RL-1-08": 4, "RL-1-09": 4, "RL-1-10": 2.5,
-    "RL-2-01": 1.5, "RL-2-02": 1, "RL-2-03": 3.5, "RL-2-04": 2.5, "RL-2-05": 2, "RL-2-06": 4.5, "RL-2-07": 4.5, "RL-2-08": 4.5, "RL-2-09": 3, "RL-2-10": 3.5 };
-  function aiPickRelic(offer, def, rng) {
+  const RELIC_SCORE = { "RL-1-01": 3, "RL-1-02": 3.5, "RL-1-03": 2.5, "RL-1-04": 3, "RL-1-05": 3, "RL-1-06": 3, "RL-1-07": 2, "RL-1-08": 2, "RL-1-09": 3, "RL-1-10": 2.5,
+    "RL-2-01": 3, "RL-2-02": 3, "RL-2-03": 5, "RL-2-04": 4.5, "RL-2-05": 3, "RL-2-06": 2.5, "RL-2-07": 2.5, "RL-2-08": 2.5, "RL-2-09": 3, "RL-2-10": 3 };
+  function aiPickRelic(offer, ai, rng) {
     let best = offer[0], bs = -99;
+    const mt = aiMainType(ai);
     offer.forEach((id) => {
       let s = (RELIC_SCORE[id] || 1) + rng() * 0.8;
-      if (C.RELIC_TYPE[id] && C.RELIC_TYPE[id] !== def.type_key) s -= 3;
+      if (id === "RL-1-08" && mt === "normal") s += 1.5;
+      if (id === "RL-2-06" && mt === "fire") s += 1.5;
+      if (id === "RL-2-07" && mt === "poison") s += 1.5;
+      if (id === "RL-2-08" && mt === "explosion") s += 1.5;
       if (s > bs) { bs = s; best = id; }
     });
     return best;
   }
   function unitScore(u) {
     const d = DATA.byId[u.id];
-    return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : 6) + (u.relic ? 0.6 : 0);
+    return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : 6);
   }
   // Combat value: real HP and POW scaled by the level multiplier (LV2 x1.6, LV3 x2.4), front units get the front-slot POW bonus.
-  function aiPower(id, level, relic) {
+  function aiPower(id, level) {
     const d = DATA.byId[id];
     const lm = level >= 3 ? 2.4 : level === 2 ? 1.6 : 1;
-    return (d.hp / 250 + d.pow / 12) * lm * (d.row_key === "front" ? 1.15 : 1) + (relic ? 0.4 : 0);
+    return (d.hp / 250 + d.pow / 12) * lm * (d.row_key === "front" ? 1.15 : 1);
   }
   function aiSellValue(ai, u) {
-    return sellValue(DATA.byId[u.id].cost, u.level, !!teamOwned(ai)["RL-2-02"]);
+    return sellValue(DATA.byId[u.id].cost, u.level, false, u.paid);
   }
   // Standard curve per round: floor = gold the AI tries to keep (interest breakpoint), minUnits = bodies it wants before saving,
   // maxRerolls / rollFloor = how hard it searches, upTier = tier it starts preferring, replaceGap = power gain needed to swap a unit.
@@ -212,7 +247,8 @@
   function aiTurn(ai, round, rng) {
     ai.round = round;
     const rec = { round, startGold: ai.gold, interest: 0, income: 0, relic: 0, earned: 0, spent: 0, refund: 0, rerolls: 0, buys: [], sells: [], board: [] };
-    const rg = roundGold({ round, saved: ai.gold, commander: ai.commander, owned: teamOwned(ai), lastWon: ai.lastWon });
+    ai.bargainUsed = false;
+    const rg = roundGold({ round, saved: ai.gold, commander: ai.commander, owned: ai.relics || [], lastWon: ai.lastWon });
     ai.gold += rg.total;
     ai.earned += rg.total;
     rec.interest = rg.interest; rec.income = rg.income; rec.relic = rg.relic; rec.earned = rg.total;
@@ -222,9 +258,8 @@
     let rerolls = 0;
     const onMerge = (merged, lvl) => {
       const def = DATA.byId[merged.id];
-      const offer = offerRelics(lvl === 2 ? 1 : 2, def, teamOwned(ai), rng, lvl === 3 ? merged.relic : "");
-      merged.relic = aiPickRelic(offer, def, rng);
-      ai.relicPicks += 1;
+      const offer = offerRelics(lvl === 2 ? 1 : 2, def, ai.relics || [], rng);
+      if (offer.length) { addRelic(ai, aiPickRelic(offer, ai, rng)); ai.relicPicks += 1; }
     };
     for (let guard = 0; guard < 40; guard++) {
       const list = ownedList(ai);
@@ -234,7 +269,8 @@
       shop.forEach((id, i) => {
         if (!id) return;
         const def = DATA.byId[id];
-        if (ai.gold < def.cost) return;
+        const price = buyCost(ai, def);
+        if (ai.gold < price) return;
         const own = list.filter((it) => it.u.id === id);
         const l1 = own.filter((it) => it.u.level === 1).length;
         const l2 = own.filter((it) => it.u.level === 2).length;
@@ -246,14 +282,14 @@
         let sell = null;
         if (full && !merges) {
           // sell the weakest owned unit (by combat value) when the new unit is clearly better or completes a pair toward LV3
-          const cand = list.filter((it) => it.u.id !== id).sort((a, b) => aiPower(a.u.id, a.u.level, a.u.relic) - aiPower(b.u.id, b.u.level, b.u.relic))[0];
+          const cand = list.filter((it) => it.u.id !== id).sort((a, b) => aiPower(a.u.id, a.u.level) - aiPower(b.u.id, b.u.level))[0];
           if (!cand) return;
-          const wp = aiPower(cand.u.id, cand.u.level, cand.u.relic);
+          const wp = aiPower(cand.u.id, cand.u.level);
           const np = aiPower(id, 1, "");
           if (!(np >= wp + plan.replaceGap || towardLv3)) return;
           sell = cand;
         }
-        const after = ai.gold - def.cost + (sell ? aiSellValue(ai, sell.u) : 0);
+        const after = ai.gold - price + (sell ? aiSellValue(ai, sell.u) : 0);
         const mustHave = merges || list.length < plan.minUnits;
         if (!mustHave && after < plan.floor) return;
         if (!mustHave && def.tier < plan.upTier && list.length >= 6 && !l1 && !l2 && !sell) return;
@@ -268,9 +304,11 @@
           if (w.where === "board") ai.board[w.i] = null; else ai.bench.splice(w.i, 1);
           ai.gold += v; ai.refunds += v; rec.refund += v; rec.sells.push(w.u.id);
         }
-        ai.gold -= def.cost; ai.spent += def.cost; rec.spent += def.cost; rec.buys.push(id);
+        const paid = buyCost(ai, def);
+        noteBuy(ai, def);
+        ai.gold -= paid; ai.spent += paid; rec.spent += paid; rec.buys.push(id);
         shop[bestI] = null;
-        const unit = { id, level: 1, relic: "" };
+        const unit = { id, level: 1, paid };
         if (ai.bench.length < BENCH_MAX) ai.bench.push(unit);
         else if (!place(unit, ai.board)) ai.bench.push(unit);
         mergeAll(ai, onMerge);
@@ -287,9 +325,10 @@
     }
     aiArrange(ai);
     rec.endGold = ai.gold;
-    rec.board = ai.board.map((u) => (u ? u.id + ":" + u.level + (u.relic ? ":" + u.relic : "") : null));
+    rec.board = ai.board.map((u) => (u ? u.id + ":" + u.level + "" : null));
     ai.history.push(rec);
-    return ai.board.map((u) => (u ? { id: u.id, level: u.level, relic: u.relic || "" } : null));
+        ai.lastBoardRelics = (ai.relics || []).slice();
+    return ai.board.map((u) => (u ? { id: u.id, level: u.level } : null));
   }
 
   const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209"];
@@ -366,6 +405,6 @@
     ai.bench = all.filter((u) => !chosen.includes(u));
   }
 
-  global.DigiEco = { CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, INTEREST_CAP, RELIC_GOLD_CAP, ODDS, TEAM_RELIC, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
-    ownedList, teamOwned, offerRelics, relicUsable, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA };
+  global.DigiEco = { CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, INTEREST_CAP, RELIC_GOLD_CAP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
+    ownedList, teamOwned, bagCount, addRelic, onLoss, onWin, buyCost, noteBuy, offerRelics, relicUsable, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA };
 })(typeof window !== "undefined" ? window : globalThis);

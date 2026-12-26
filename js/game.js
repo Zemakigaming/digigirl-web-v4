@@ -1,11 +1,11 @@
-/* Digigirl game v7: shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
+/* Digigirl game v8 (player-bag relics): shop with TFT-style interest, relics, whole-shop lock, random arenas, equal-gold Arena AI and local room. */
 (function () {
   const canvas = document.getElementById("arena");
   const ctx = canvas.getContext("2d");
   const C = DigiCombat;
   const E = DigiEco;
   // v7: new key, so ghost boards saved by v5/v6 never inject old boards.
-  const GHOST = "digigirl_arena_ghost_v7";
+  const GHOST = "digigirl_arena_ghost_v8";
   const CELLS = 12;
   const MAX_ON_BOARD = C.MAX_UNITS;
   // PROPOSAL (Batomon-style run): 10 lives, a loss costs 1 life in rounds 1-2, 2 in rounds 3-4, 3 from round 5. 10 wins ends the run.
@@ -31,6 +31,9 @@
   let shopLock = false;
   let relicQueue = [];
   let relicOffer = null;
+  // v8 player-bag relics (Batomon trinket style): relics belong to the player, persist for the run, stack unless Unique.
+  const bag = { relics: [], permPow: 0, bargainUsed: false };
+  let relicLog = [];
   let arena = C.ARENAS[0];
   let arenaAi = null;
   let aiBoard = null;
@@ -66,9 +69,9 @@
   function income() { return E.income(commander); }
   function baseFor(r) { return C.baseFor(r); }
   function interestNow() { return E.interest(gold); }
-  function makeUnit(id, level) { return { id, level: level || 1, relic: "" }; }
+  function makeUnit(id, level) { return { id, level: level || 1 }; }
   function relicName(id) { return relicById[id] ? relicById[id].name : ""; }
-  function teamHas(id) { return !!E.teamOwned(st())[id]; }
+  function teamHas(id) { return bag.relics.indexOf(id) >= 0; }
 
   function show(id, on) { document.getElementById(id).classList.toggle("hidden", !on); }
 
@@ -98,7 +101,7 @@
   // Start of a round: gold carries over. Round 1 pays income only. From round 2: interest on the saved gold (+1 per 10, max +5),
   // then the base income, then relic gold (max +3 in total, paid after the interest so it never raises interest).
   function beginRoundGold() {
-    const rg = E.roundGold({ round, saved: gold, commander, owned: E.teamOwned(st()), lastWon });
+    const rg = E.roundGold({ round, saved: gold, commander, owned: bag.relics, lastWon });
     gold += rg.total;
     roundGoldInfo = rg;
     return rg;
@@ -111,6 +114,7 @@
 
   function openShop() {
     screen = "shop";
+    drawRelicBag();
     battle = null;
     show("title", false);
     show("play", true);
@@ -118,6 +122,7 @@
     pickArena();
     const rg = beginRoundGold();
     rerollsThisRound = 0;
+    bag.bargainUsed = false;
     if (mode === "room") aiShop();
     else aiBoard = E.aiTurn(arenaAi, round, Math.random);
     rollShopForRound();
@@ -152,7 +157,7 @@
     drawShop();
   }
   function rerollCost() {
-    const freeSlots = (commander === 3 ? 1 : 0) + (teamHas("RL-1-01") ? 1 : 0);
+    const freeSlots = commander === 3 ? 1 : 0;
     return rerollsThisRound < freeSlots ? 0 : 1;
   }
 
@@ -189,7 +194,37 @@
     if (on) el.innerHTML = "<b>สนามรอบนี้: " + arena.name + "</b><br>" + arena.sum;
   }
 
+  // Relic bag tray: chips with stack counts, hover/click shows the full Thai description.
+  function relicBagHtml(list, perm) {
+    const order = [], cnt = {};
+    (list || []).forEach((id) => { if (!cnt[id]) order.push(id); cnt[id] = (cnt[id] || 0) + 1; });
+    if (!order.length) return "<span class='rbEmpty'>ยังไม่มี Relic · รวมยูนิตเป็น LV2/LV3 เพื่อเลือก</span>";
+    return order.map((id) => {
+      const r = relicById[id] || { name: id, effect: "", stage: 1 };
+      const extra = id === "RL-1-02" && perm ? " · ตอนนี้ POW ถาวร +" + Math.round(perm * 100) + "%" : "";
+      return "<button type='button' class='rbChip s" + r.stage + (r.unique ? " uniq" : "") + "' data-relic='" + id + "'><span class='rbName'>" + r.name + "</span>" +
+        (cnt[id] > 1 ? "<span class='rbN'>x" + cnt[id] + "</span>" : "") +
+        "<span class='rbTip'><b>" + r.name + "</b> · ขั้น " + r.stage + " · " + stackLabel(r) + "<br>" + r.effect + extra + "</span></button>";
+    }).join("");
+  }
+  document.addEventListener("click", (ev) => {
+    const chip = ev.target.closest && ev.target.closest(".rbChip");
+    document.querySelectorAll(".rbChip.open").forEach((c) => { if (c !== chip) c.classList.remove("open"); });
+    if (chip) chip.classList.toggle("open");
+  });
+  function drawRelicBag() {
+    const el = document.getElementById("relicBagChips");
+    if (el) el.innerHTML = relicBagHtml(bag.relics, bag.permPow);
+    const bagEl = document.getElementById("relicBag");
+    if (bagEl) bagEl.classList.toggle("battleBag", screen === "battle");
+    const foe = document.getElementById("foeRelics");
+    if (foe) {
+      if (screen === "battle" && battle && battle.enemyRelicsShown && battle.enemyRelicsShown.length) foe.innerHTML = "<span class='rbLabel'>Relic คู่แข่ง</span>" + relicBagHtml(battle.enemyRelicsShown, battle.enemyPermShown);
+      else foe.innerHTML = "";
+    }
+  }
   function drawShop() {
+    drawRelicBag();
     const nF = rowCount(board, "front"), nB = rowCount(board, "back");
     document.getElementById("hudLeft").innerHTML = "<b>" + (mode === "arena" ? "Arena" : "ห้อง " + room.code) + "</b> · รอบ " + round + "<br>" + hudRun() + " · แพ้เสีย " + lossCost(round);
     document.getElementById("hudMid").innerHTML = "<span class='gold'>ทอง " + gold + "</span> · <span class='int'>ดอกเบี้ย +" + interestNow() + "</span><br>" + pipsHtml() + " ผบ." + commander;
@@ -262,20 +297,13 @@
       "<div><span class='type-" + def.type_key + "'>" + def.type + "</span> · ระดับ " + def.tier + " · แนะนำ" + (def.row_key === "front" ? "หน้า" : "หลัง") + "</div>" +
       "<div class='sp'>" + (def.special_th || "") + "</div>" +
       "<div>" + (where === "shop" ? "<b>" + def.cost + " ทอง</b>" : "ลากลงช่อง") + "</div>" +
-      (owned && owned.relic ? "<div class='rel'>" + relicName(owned.relic) + "</div>" : "");
+      (where === "shop" && def.tier === 1 && teamHas("RL-1-01") && !bag.bargainUsed ? "<div class='rel'>ถังของถูก: ฟรี</div>" : "");
     el.appendChild(img);
     el.appendChild(meta);
     el.addEventListener("pointerdown", (ev) => startDrag(ev, where, index, def));
     return el;
   }
 
-  function relicBoxHtml(unit, def) {
-    if (!unit || !unit.relic || !relicById[unit.relic]) return "";
-    const r = relicById[unit.relic];
-    const conv = C.relicConverts(r.id, def.type_key);
-    const cv = conv ? "<br><span class='dim'>ประเภทไม่ตรง → " + (r.id === "RL-1-09" ? "HP +5%" : r.stage === 1 ? "POW +5%" : "POW +6%") + " แทน</span>" : "";
-    return "<div class='relicBox'><b>Relic ขั้น " + r.stage + ": " + r.name + "</b><br>" + r.effect + cv + "</div>";
-  }
   function drawInfo(def, level, owned, placedRow) {
     const body = document.getElementById("infoBody");
     if (!def) { body.innerHTML = "เลือกหรือลากยูนิต<br><span class='dim'>ทุกตัววางได้ทั้งแนวหน้าและหลังฐาน แนวหน้าตีแรง x" + C.FRONT_MULT + " หลังฐานไม่โดนตีปกติ และช่วยฐานกันดาเมจ " + Math.round(C.GARRISON * 100) + "% ต่อตัว (สูงสุด " + Math.round(C.GARRISON_CAP * 100) + "%)</span>"; return; }
@@ -286,7 +314,6 @@
       (placedRow ? "วางอยู่: " + (placedRow === "front" ? "แนวหน้า" : "หลังฐาน") + "<br>" : "") +
       "POW แนวหน้า " + Math.round(pow * C.FRONT_MULT) + " · หลังฐาน " + Math.round(pow) + "<br>" +
       "HP " + Math.round(def.hp * mult) + " · FR " + def.fr + " · ระยะ " + def.range + " · ความไว " + def.spd + " · CD " + def.cd + "<br>" +
-      relicBoxHtml(owned, def) +
       "<div class='skill'><b>" + (def.special_th || "ความสามารถ") + "</b><br>" + def.skill + "</div>" +
       (def.passive && def.passive !== "—" ? "<div class='pass'><b>ติดตัว:</b> " + def.passive + "</div>" : "") +
       "<div class='upg'><b>อัปเกรด:</b> " + def.upgrade + "</div>" +
@@ -354,10 +381,12 @@
     const id = shop[index];
     if (!id) return;
     const def = byId[id];
-    if (gold < def.cost) { hint = "ทองไม่พอ"; drawShop(); return; }
+    const price = E.buyCost(bag, def);
+    if (gold < price) { hint = "ทองไม่พอ"; drawShop(); return; }
     if (bench.length >= 4 && !wouldMerge(id)) { hint = "ม้านั่งเต็ม"; drawShop(); return; }
-    gold -= def.cost;
-    bench.push(makeUnit(def.id));
+    gold -= price;
+    E.noteBuy(bag, def);
+    bench.push(Object.assign(makeUnit(def.id), { paid: price }));
     shop[index] = null;
     selected = null;
     hint = "ซื้อ " + def.th + " ลงม้านั่ง";
@@ -427,13 +456,15 @@
     const id = shop[index];
     if (!id) return;
     const def = byId[id];
-    if (gold < def.cost) { hint = "ทองไม่พอ"; return; }
+    const price = E.buyCost(bag, def);
+    if (gold < price) { hint = "ทองไม่พอ"; return; }
     const merges = wouldMerge(id);
     if (board[cell] && !merges) { hint = "ช่องนี้มีตัวอยู่แล้ว"; return; }
     if (!board[cell] && boardCount() >= MAX_ON_BOARD && !merges) { hint = "กระดานเต็ม " + MAX_ON_BOARD + "/" + MAX_ON_BOARD + " ซื้อลงม้านั่งแทน"; return; }
-    gold -= def.cost;
-    if (!board[cell] && boardCount() < MAX_ON_BOARD) board[cell] = makeUnit(def.id);
-    else bench.push(makeUnit(def.id));
+    gold -= price;
+    E.noteBuy(bag, def);
+    if (!board[cell] && boardCount() < MAX_ON_BOARD) board[cell] = Object.assign(makeUnit(def.id), { paid: price });
+    else bench.push(Object.assign(makeUnit(def.id), { paid: price }));
     shop[index] = null;
     selected = null;
     hint = "วาง " + def.th + " ที่" + (cellRow(cell) === "front" ? "แนวหน้า" : "หลังฐาน");
@@ -450,39 +481,37 @@
     pumpRelics();
   }
 
-  function validQueued(q) { return ownedList().some((it) => it.u === q.unit) && q.unit.level === q.stage + 1; }
+  // v8: a relic pick belongs to the player bag, so it stays even if the merged unit is sold before choosing.
+  function validQueued(q) { return !!q; }
   function pumpRelics() {
     if (relicOffer) return;
     while (relicQueue.length) {
       const q = relicQueue.shift();
       if (!validQueued(q)) continue;
       const def = byId[q.unit.id];
-      relicOffer = { unit: q.unit, stage: q.stage, ids: E.offerRelics(q.stage, def, E.teamOwned(st()), Math.random, q.unit.relic) };
+      relicOffer = { unit: q.unit, stage: q.stage, ids: E.offerRelics(q.stage, def, bag.relics, Math.random) };
       renderRelicModal();
       return;
     }
     document.getElementById("relicModal").classList.remove("show");
   }
-  function relicConvText(r, def) {
-    if (!C.RELIC_TYPE[r.id]) return { cls: "rok", text: r.applies && r.applies.indexOf("ทีม") === 0 ? "Relic ทีม · ไม่ซ้อน" : "Relic กลาง ใช้ได้ทุกประเภท" };
-    if (C.RELIC_TYPE[r.id] === def.type_key) return { cls: "rok", text: "ตรงประเภทดาเมจของผู้ถือ ใช้ได้เต็ม" };
-    return { cls: "rw", text: "ประเภทไม่ตรง → เปลี่ยนเป็น " + (r.id === "RL-1-09" ? "HP +5%" : r.stage === 1 ? "POW +5%" : "POW +6%") + " แทน" };
-  }
+  function stackLabel(r) { return r.unique ? "Unique · ไม่ซ้อน" : "ซ้อนได้"; }
   function renderRelicModal() {
     const o = relicOffer;
     const def = byId[o.unit.id];
-    document.getElementById("relicTitle").textContent = "เลือก Relic ขั้น " + o.stage + " · " + def.th + " LV" + o.unit.level;
-    document.getElementById("relicSub").textContent = "เลือก 1 จาก 3 · ผู้ถือเป็นตัวประเภท" + def.type + (o.stage === 2 && o.unit.relic ? " · Relic ขั้น 2 จะแทนที่ " + relicName(o.unit.relic) : "");
-    document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · ยูนิตถือ Relic ได้ชิ้นเดียว ขายยูนิตแล้ว Relic หายไปด้วย";
+    document.getElementById("relicTitle").textContent = "เลือก Relic ขั้น " + o.stage + " · จากการรวม " + def.th + " LV" + o.unit.level;
+    document.getElementById("relicSub").textContent = "เลือก 1 จาก 3 · Relic จะเข้ากระเป๋า Relic ของคุณ (อยู่ทั้งรัน ไม่หายเมื่อขายตัว)";
+    document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Relic แบบ Unique มีได้ชิ้นเดียวและจะไม่ถูกเสนอซ้ำ · แบบซ้อนได้ สะสมได้หลายชิ้น · ในกระเป๋าตอนนี้ " + bag.relics.length + " ชิ้น";
     const box = document.getElementById("relicCards");
     box.innerHTML = "";
     o.ids.forEach((id, i) => {
       const r = relicById[id];
-      const note = relicConvText(r, def);
+      const have = E.bagCount(bag.relics, id);
       const b = document.createElement("button");
       b.className = "rcard";
       b.setAttribute("data-relic", id);
-      b.innerHTML = "<div class='rn'>" + r.name + "</div><div class='rm'>ขั้น " + r.stage + " · " + r.cat + " · " + r.applies + "</div><div class='re'>" + r.effect + "</div><div class='" + note.cls + "'>" + note.text + "</div>";
+      b.innerHTML = "<div class='rn'>" + r.name + "</div><div class='rm'>ขั้น " + r.stage + " · " + r.cat + "</div><div class='re'>" + r.effect + "</div>" +
+        "<div class='" + (r.unique ? "rw" : "rok") + "'>" + stackLabel(r) + (have ? " · มีแล้ว x" + have : "") + "</div>";
       b.onclick = () => pickRelic(i);
       box.appendChild(b);
     });
@@ -491,9 +520,13 @@
   function pickRelic(i) {
     if (!relicOffer || !relicOffer.ids[i]) return false;
     const o = relicOffer;
-    o.unit.relic = o.ids[i];
+    const id = o.ids[i];
+    const before = bag.relics.slice();
+    E.addRelic(bag, id);
     relicOffer = null;
-    hint = byId[o.unit.id].th + " ได้ Relic " + relicName(o.unit.relic);
+    const dup = bag.relics.length - before.length >= 2;
+    hint = "ได้ Relic " + relicName(id) + (dup ? " x2 (เครื่องทำสำเนาจิ๋ว)" : "") + " · เข้ากระเป๋า Relic ของคุณแล้ว";
+    relicLog.push(id);
     pumpRelics();
     if (screen === "shop") drawShop();
     return true;
@@ -504,7 +537,7 @@
     src.forEach((u, i) => {
       if (!u) return;
       const c = DigiRender.cellPos(i);
-      out.push({ def: byId[u.id], level: u.level, row: c.row, col: c.col, slot: c.lane, cell: i, relic: u.relic || "" });
+      out.push({ def: byId[u.id], level: u.level, row: c.row, col: c.col, slot: c.lane, cell: i });
     });
     return out;
   }
@@ -514,22 +547,30 @@
     if (relicOffer || relicQueue.some(validQueued)) { hint = "เลือก Relic ก่อนเริ่มรบ"; if (!relicOffer) pumpRelics(); drawShop(); return; }
     if (!board.some(Boolean)) { hint = "วางอย่างน้อย 1 ตัว"; drawShop(); return; }
     let enemyBoard;
+    let enemyRelics = [], enemyPerm = 0, enemyAiRef = null;
     if (mode === "arena") {
       const ghost = loadGhost();
       const use = ghost && ghost.round === round && ghost.board && ghost.board.length === CELLS;
       // Default opponent: the equal-gold AI (it shopped at the start of this round). A saved v7 ghost board replaces it when it exists for this round.
       enemyBoard = use ? ghost.board : aiBoard;
+      enemyRelics = use ? (ghost.relics || []) : ((arenaAi && arenaAi.relics) || []);
+      enemyPerm = use ? (ghost.permPow || 0) : ((arenaAi && arenaAi.permPow) || 0);
+      enemyAiRef = use ? null : arenaAi;
       enemyName = use ? "บอร์ดที่บันทึก" : "คู่แข่ง";
-      localStorage.setItem(GHOST, JSON.stringify({ round, board }));
+      localStorage.setItem(GHOST, JSON.stringify({ round, board, relics: bag.relics.slice(), permPow: bag.permPow }));
     } else {
       const foe = nextFoe();
       enemyBoard = foe.board;
+      enemyRelics = (foe.ai && foe.ai.relics) || [];
+      enemyPerm = (foe.ai && foe.ai.permPow) || 0;
+      enemyAiRef = foe.ai;
       enemyName = foe.name;
       room.foe = foe;
     }
     const max = baseFor(round);
     screen = "battle";
     setShopUi(false);
+    drawRelicBag();
     show("roomStatus", false);
     selected = null;
     endHold = 0;
@@ -539,7 +580,12 @@
     battle = C.createBattle(payload(board), payload(enemyBoard), {
       playerHp: max, playerMax: max, enemyHp: max, enemyMax: max,
       playerRestora: hasRestora(board), enemyRestora: hasRestora(enemyBoard), arena,
+      playerRelics: bag.relics.slice(), enemyRelics: enemyRelics.slice(), playerPermPow: bag.permPow, enemyPermPow: enemyPerm,
     });
+    battle.enemyAiRef = enemyAiRef;
+    battle.enemyRelicsShown = enemyRelics.slice();
+    battle.enemyPermShown = enemyPerm;
+    drawRelicBag();
     setArenaPanel(true, true);
     document.getElementById("hint").textContent = "แนวหน้ากำลังเข้าปะทะ";
   }
@@ -548,6 +594,7 @@
     try { return JSON.parse(localStorage.getItem(GHOST) || "null"); } catch (e) { return null; }
   }
 
+  let relicNotes = [];
   function finishBattle() {
     const result = battle.result;
     let lost = 0;
@@ -555,13 +602,21 @@
     if (result.winner === 0) wins += 1;
     else if (result.winner === 1) { lost = lossCost(round); lives = Math.max(0, lives - lost); }
     if (mode === "arena" && arenaAi) arenaAi.lastWon = result.winner === 1;
+    relicNotes = [];
+    if (result.winner === 0) { const g = E.onWin(bag); if (g) relicNotes.push("นวมชัยชนะ: ทีมได้ POW ถาวรรวม +" + Math.round(bag.permPow * 100) + "%"); }
+    else if (result.winner === 1) { const got = E.onLoss(bag, Math.random); if (got) relicNotes.push("กล่องล็อกเปิด: ได้ Relic " + relicName(got)); }
+    const eai = battle.enemyAiRef;
+    if (eai) {
+      if (result.winner === 1) E.onWin(eai);
+      else if (result.winner === 0) E.onLoss(eai, Math.random);
+    }
     if (mode === "room") resolveRoom(result, lost);
     const title = result.winner === 0 ? "ชนะรอบนี้" : result.winner < 0 ? "เสมอ" : "แพ้รอบนี้";
     const how = result.enemyHp <= 0 && result.winner === 0 ? "ฐานศัตรูแตก" : result.playerHp <= 0 && result.winner === 1 ? "ฐานคุณแตก" : "หมดเวลา ตัดสินจาก HP ฐานที่เหลือเป็น %";
     const body = how + "\nฐานคุณ " + Math.round(result.playerHp) + "/" + Math.round(battle.bases[0].max) +
       " · ฐานศัตรู " + Math.round(result.enemyHp) + "/" + Math.round(battle.bases[1].max) +
       "\nเวลา " + result.time.toFixed(0) + " วิ" + (lost ? " · เสีย " + lost + " ชีวิต" : "") + "\n" + hudRun() +
-      "\nทองสะสม " + gold + " · ดอกเบี้ยรอบหน้า +" + interestNow() + (teamHas("RL-2-01") && lastWon ? " · Relic ปันผล +2" : "");
+      (relicNotes.length ? "\n" + relicNotes.join(" · ") : "") + "\nทองสะสม " + gold + " · ดอกเบี้ยรอบหน้า +" + interestNow() + (teamHas("RL-1-03") && lastWon ? " · ถ้วยทอง +" + Math.min(3, E.bagCount(bag.relics, "RL-1-03")) : "");
     openModal(title, body, afterResult, recapHtml());
   }
   function recapHtml() {
@@ -577,7 +632,7 @@
     const top = Math.max(1, ...rows.map((r) => r.dmgU + r.dmgB + r.heal));
     const tr = rows.sort((a, b) => (b.dmgU + b.dmgB + b.heal) - (a.dmgU + a.dmgB + a.heal)).map((r) => {
       const total = r.dmgU + r.dmgB + r.heal;
-      return "<tr><td class='nm'>" + r.u.def.th + " LV" + r.u.level + (r.u.relic ? " <span class='dim'>(" + relicName(r.u.relic) + ")</span>" : "") + "</td><td>" + (r.u.row === "front" ? "หน้า" : "หลัง") + "</td>" +
+      return "<tr><td class='nm'>" + r.u.def.th + " LV" + r.u.level + "</td><td>" + (r.u.row === "front" ? "หน้า" : "หลัง") + "</td>" +
         "<td>" + Math.round(r.dmgU) + "</td><td>" + Math.round(r.dmgB) + "</td><td>" + Math.round(r.heal) + "</td><td>" + r.deaths + "</td><td>" + r.casts + "</td>" +
         "<td class='barc'><div class='bar' style='width:" + Math.round(100 * total / top) + "%'></div></td></tr>";
     }).join("");
@@ -622,6 +677,7 @@
     shopLock = false;
     relicQueue = [];
     relicOffer = null;
+    bag.relics = []; bag.permPow = 0; bag.bargainUsed = false; relicLog = [];
     document.getElementById("relicModal").classList.remove("show");
     room = null;
     arenaAi = null;
@@ -686,7 +742,7 @@
     board.forEach((u, i) => {
       if (!u) return;
       const c = DigiRender.cellPos(i);
-      figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: u.relic ? relicName(u.relic) : "", selected: selected && selected.where === "board" && selected.index === i });
+      figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: "", selected: selected && selected.where === "board" && selected.index === i });
     });
     return figs;
   }
@@ -745,12 +801,12 @@
     if (!selected || selected.where === "shop") { hint = "เลือกยูนิตบนกระดานหรือม้านั่งก่อน"; drawShop(); return; }
     const unit = selected.where === "board" ? board[selected.index] : bench[selected.index];
     if (!unit) return;
-    const value = E.sellValue(byId[unit.id].cost, unit.level, teamHas("RL-2-02"));
+    const value = E.sellValue(byId[unit.id].cost, unit.level, false, unit.paid);
     gold += value;
     if (selected.where === "board") board[selected.index] = null;
     else bench.splice(selected.index, 1);
     selected = null;
-    hint = "ขาย " + byId[unit.id].th + " ได้ " + value + " ทอง" + (unit.relic ? " (Relic " + relicName(unit.relic) + " หายไปพร้อมยูนิต)" : "");
+    hint = "ขาย " + byId[unit.id].th + " ได้ " + value + " ทอง" + (bag.relics.length ? " · Relic ในกระเป๋ายังอยู่ครบ " + bag.relics.length + " ชิ้น" : "");
     drawShop();
   }
   document.getElementById("btnSell").onclick = sellSelected;
@@ -804,7 +860,7 @@
   }
   function setBoardList(list) {
     board = emptyBoard();
-    list.forEach((e) => { board[e.cell] = { id: e.id, level: e.level || 1, relic: e.relic || "" }; });
+    list.forEach((e) => { board[e.cell] = { id: e.id, level: e.level || 1 }; });
     if (room) room.commanders[0].board = board;
     drawShop();
   }
@@ -825,12 +881,15 @@
     startRoom: () => startRun("room"),
     setSpeed: (s) => { speed = s; },
     setBoard: setBoardList,
-    setBench: (list) => { bench = list.map((e) => ({ id: e.id, level: e.level || 1, relic: e.relic || "" })); drawShop(); },
-    setGhost: (list, r) => { const b = emptyBoard(); list.forEach((e) => { b[e.cell] = { id: e.id, level: e.level || 1, relic: e.relic || "" }; }); localStorage.setItem(GHOST, JSON.stringify({ round: r || round, board: b })); },
+    setBench: (list) => { bench = list.map((e) => ({ id: e.id, level: e.level || 1 })); drawShop(); },
+    setGhost: (list, r) => { const b = emptyBoard(); list.forEach((e) => { b[e.cell] = { id: e.id, level: e.level || 1 }; }); localStorage.setItem(GHOST, JSON.stringify({ round: r || round, board: b })); },
     clearGhost: () => localStorage.removeItem(GHOST),
     lock: () => toggleShopLock(),
     toggleShopLock,
     pickRelic,
+    giveRelic: (id) => { E.addRelic(bag, id); drawShop(); },
+    sellSelected: () => sellSelected(),
+    selectBoard: (cell) => { selected = board[cell] ? { where: "board", index: cell } : null; drawShop(); return !!selected; },
     setArena: (id) => { arena = C.getArena(id); if (screen === "shop") drawShop(); },
     reroll: () => document.getElementById("btnReroll").click(),
     pause: () => document.getElementById("btnPause").click(),
@@ -840,6 +899,7 @@
       locked: shop.map((id) => !!(shopLock && id)), shopLocked: shopLock,
       arena: { id: arena.id, name: arena.name }, relicQueue: relicQueue.filter(validQueued).length + (relicOffer ? 1 : 0),
       relicOffer: relicOffer ? { stage: relicOffer.stage, ids: relicOffer.ids.slice(), unit: relicOffer.unit.id } : null,
+      relics: bag.relics.slice(), permPow: bag.permPow, bargainUsed: bag.bargainUsed,
       ai: aiState(), rerollCost: rerollCost(),
     }),
   };
