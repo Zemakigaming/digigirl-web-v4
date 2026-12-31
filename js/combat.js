@@ -1,4 +1,4 @@
-/* Digigirl combat v12 (skill CD bar support, row-adaptive skills, longer respawn CD, 4-tier relics). Was v11 (Batomon-style tier power curve, flat T3-T6 shields scaled with HP). Was v10 (back-row poison DG-305/DG-404, buffs DG-201/203/304/407). Was v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
+/* Digigirl combat v14 (archetype hooks: DigiArch triggers, run mods, permanent per-unit growth, revive/sacrifice, Mythic skills). Was v13 (5 combo archetypes with real Burn/Poison/Mark/cast-counter/shield-total hooks, role-staggered skill CD, every unit charges from 0). Was v12 (skill CD bar support, row-adaptive skills, longer respawn CD, 4-tier relics). Was v11 (Batomon-style tier power curve, flat T3-T6 shields scaled with HP). Was v10 (back-row poison DG-305/DG-404, buffs DG-201/203/304/407). Was v9 (6 TFT-inspired gun-girl reworks: DG-401/601/303/508/306/210, status badges for UX). Was v8: 60 units (Normal 24 / Fire 12 / Poison 12 / Explosion 12), 20 Batomon-style player-bag relics, random arenas with cover and tactical spots.
    The slot decides the row: a front slot walks out and hits harder. Pure logic, no DOM, runs in Node too.
    Layout, left to right: player back row | player base | player front | field | enemy front | enemy base | enemy back row.
    Board cell of a unit: lane = slot (0..2), row = front/back, col 0/1. Grid column g = front col0 -> 0, front col1 -> 1, back col0 -> 2, back col1 -> 3.
@@ -24,6 +24,7 @@
   const SHIELD_CAP = 0.5;
   const FR_BUFF_CAP = 1;
   const POISON_CAP = 8;
+  const POISON_TICK = 0.06;
   const FUEL_CAP = 8;
   const DRONE_CAP = 3;
   const DEATH_COST = 0;
@@ -32,7 +33,9 @@
   // Distance (m) from a cover/tactical spot that counts as "near cover".
   const NEAR_COVER = 1.5;
   const COVER_DR = 0.25;
-  const FIRST_CAST = 0.5;
+  // v13: every unit (battle start and every respawn) charges its skill bar from 0, so the first cast comes at its FULL skill_cd (v12: 0.5 = half).
+  const FIRST_CAST = 1;
+  const HASTE_CAP = 4; // v14: skill speed multiplier cap (CD never faster than 25% of base)
   const BASE_START = 1500;
   const BASE_STEP = 250;
   function baseFor(round) { return BASE_START + BASE_STEP * (Math.max(1, round) - 1); }
@@ -42,6 +45,7 @@
     return { x: sideX(side, xs[col] || xs[0]), z: LANE_Z[lane] || 0 };
   }
   function levelMult(level) {
+    if (level >= 4) return 3.4; // v14: LV4 (events / Mythic relic) = clearly above LV3 (2.4)
     if (level >= 3) return 2.4;
     if (level === 2) return 1.6;
     return 1;
@@ -74,9 +78,10 @@
   // ---------------------------------------------------------------- v8 player-bag relics (Batomon trinket style)
   // Relics belong to the player, not to a unit: opts.playerRelics / opts.enemyRelics are arrays of relic ids (repeats = stacks).
   // Unique relics count once. Stackable relics scale per copy, capped per relic.
-  const RELIC_UNIQUE = ["RL-1-01", "RL-2-01", "RL-2-02", "RL-2-03", "RL-2-04", "RL-2-09", "RL-3-04", "RL-3-08", "RL-4-01", "RL-4-05", "RL-4-07"];
+  const RELIC_UNIQUE = ["RL-1-01", "RL-1-11", "RL-2-01", "RL-2-02", "RL-2-03", "RL-2-04", "RL-2-09", "RL-2-11", "RL-2-13", "RL-3-04", "RL-3-08", "RL-3-09", "RL-3-10", "RL-3-11", "RL-4-01", "RL-4-05", "RL-4-07", "RL-4-09",
+    "RL-5-01", "RL-5-02", "RL-5-03", "RL-5-04", "RL-5-05"];
   const RELIC_STACK_CAP = { "RL-1-02": 5, "RL-1-03": 3, "RL-1-04": 3, "RL-1-05": 3, "RL-1-06": 3, "RL-1-07": 3, "RL-1-08": 3, "RL-1-09": 3, "RL-1-10": 3,
-    "RL-2-05": 2, "RL-2-06": 2, "RL-2-07": 2, "RL-2-08": 2, "RL-2-10": 2 };
+    "RL-2-05": 2, "RL-2-06": 2, "RL-2-07": 2, "RL-2-08": 2, "RL-2-10": 2, "RL-2-12": 3, "RL-2-14": 3, "RL-1-12": 3 };
   function relicCounts(list) {
     const c = {};
     (list || []).forEach((id) => { if (typeof id === "string") c[id] = (c[id] || 0) + 1; });
@@ -127,10 +132,24 @@
       beacon: [0, 0],
     };
     battle.bags = [relicCounts(opts.playerRelics), relicCounts(opts.enemyRelics)];
+    // v14 run mods (commander / events / run flags) per side. All optional; neutral when absent.
+    battle.mods = [opts.playerMods || {}, opts.enemyMods || {}];
+    battle.chainDepth = 0; battle.relicDepth = 0; battle.archDepth = 0; battle.medicT = [6, 6];
+    // v13 combo state: team cast counter + per-side combo counters (proof that each combo fired).
+    battle.team = [{ casts: 0 }, { casts: 0 }];
+    battle.cmb = [{}, {}];
+    battle.ampDepth = 0;
+    battle.curSm = 1;
+    battle.noComboSide = opts.noComboSide || null;
+    battle.noCombo = !!opts.noCombo; // test hook only: disables the v13 combo hooks to measure their effect
     // RL-1-02 Boxing Glove style: permanent team POW earned on earlier victories (+3% per win per copy, max +30%).
     battle.permPow = [Math.min(0.3, Math.max(0, opts.playerPermPow || 0)), Math.min(0.3, Math.max(0, opts.enemyPermPow || 0))];
     player.forEach((entry) => spawn(battle, entry, 0));
     enemy.forEach((entry) => spawn(battle, entry, 1));
+    for (let side = 0; side < 2; side++) {
+      const M = battle.mods[side];
+      if (M.startShield) battle.units.forEach((u) => { if (u.side === side && !u.clone) addShield(u, u.maxHp * M.startShield, 0, true); });
+    }
     battle.units.forEach((u) => {
       const b = battle.bases[u.side];
       if (u.id === "DG-208") b.healCap = Math.max(b.healCap, healCapPct(u.level));
@@ -142,21 +161,23 @@
       // RL-2-05 Fortress Charm: the base starts with a shield of 8% max HP per copy.
       b.shield = b.max * 0.08 * bagN(battle, side, "RL-2-05");
     }
+    for (let side = 0; side < 2; side++) { const M = battle.mods[side]; if (M.baseShield) battle.bases[side].shield += battle.bases[side].max * M.baseShield; }
     applyAlphaCrown(battle);
-    battle.medicT = [6, 6];
-    battle.chainDepth = 0;
-    battle.relicDepth = 0;
+    if (global.DigiArch) global.DigiArch.battleStart(battle, opts);
     // RL-3-04 Quickdraw Holster (unique): every unit starts the fight with its skill bar at 80% instead of 50%.
     battle.units.forEach((u) => { if (!u.clone && bagN(battle, u.side, "RL-3-04")) u.skillCd = Math.min(u.skillCd, u.cd * 0.2); });
     return battle;
   }
 
   // v12 relic helpers
+  const LV4_HASTE = 0.2; // v14 fix: LV4 skill upgrade = skill bar charges 20% faster (on top of x3.4 HP/POW and x1.25 archetype numbers)
   function skillHaste(battle, u) {
-    let h = 1 + 0.15 * Math.min(2, bagN(battle, u.side, "RL-3-01"));
+    let h = 1 + 0.15 * Math.min(2, bagN(battle, u.side, "RL-3-01")) + (u.permHaste || 0) + (u.archHaste || 0) + ((battle.mods[u.side] || {}).haste || 0) + ((u.level || 1) >= 4 ? LV4_HASTE : 0);
+    h = Math.min(HASTE_CAP, h);
     const own = battle.bases[u.side];
     if (bagN(battle, u.side, "RL-4-06") && own.hp < own.max * 0.5) h += 0.25;
     if (u.jamT > 0) h *= 0.5;
+    if (u.cdSlowT > 0) h *= 0.55; // v13 Poison amplifier: poisoned enemies charge their skill bar slower
     return h;
   }
   function relicTick(battle, dt) {
@@ -270,7 +291,7 @@
       hp: 0, shield: 0, shieldT: 0, shield2: 0,
       fr: def.fr * (entry.frMult || 1),
       range: def.range, spd: def.spd, cd: def.cd,
-      dtype: def.type_key,
+      dtype: entry.typeKey || def.type_key,
       relic, relicOn: true, relicPow: 0, battleRef: battle,
       x: pos.x,
       z: pos.z,
@@ -292,18 +313,28 @@
       channel: 0, packet: 0, packetUid: "", chan: "",
       hitFlash: 0, facing: side === 0 ? 1 : -1,
       clone: false, cloneLife: 0, pilot: false,
-      kataResets: [],
+      kataResets: [], ref: null, tempLv: !!entry.tempLv, permHaste: 0, archPow: 0, archFr: 0, archHaste: 0, archPowAbs: 0, archPowLive: 0, archFrLive: 0,
       nearCover: false, padFR: 0, padSpd: 0, inVent: false, grav: false, solo: false, mates: 0, drGuard: false, towardCover: false,
       dmgUnits: 0, dmgBase: 0, healDone: 0, casts: 0, inRangeT: 0, aliveT: 0,
       // v9 gun-girl reworks
       assaultT: 0, assaultV: 0, rail: false, railUsed: false, shotN: 0, viralT: 0, drone: false,
+      // v13 combo state
+      tmark: 0, tmarkSide: -1, cdSlowT: 0, burnAmpT: 0, plagueT: 0, castAmpT: 0, bounceV: 0,
     };
     // References to other units/zones are non-enumerable so a battle can be serialised (JSON, test tools) without cycles.
-    ["burnSrc", "poisonSrc", "wallZone", "guard", "trap", "relay", "viralBy"].forEach((k) => Object.defineProperty(u, k, { value: null, writable: true, enumerable: false, configurable: true }));
+    ["burnSrc", "poisonSrc", "wallZone", "guard", "trap", "relay", "viralBy", "ref"].forEach((k) => Object.defineProperty(u, k, { value: null, writable: true, enumerable: false, configurable: true }));
     Object.defineProperty(u, "fuelMap", { value: {}, writable: true, enumerable: false, configurable: true });
     // v8 bag relics: Training Weights HP +6%/copy, Wood Sword POW +5%/copy, permanent Boxing Glove POW.
     u.hpBonus += 0.06 * bagN(battle, side, "RL-1-05");
     u.relicPow += 0.05 * bagN(battle, side, "RL-1-06") + ((battle.permPow && battle.permPow[side]) || 0);
+    // v14: persistent per-unit growth (entry.ref.perm) and run mods (commander / events).
+    u.ref = entry.ref || null;
+    if (u.ref && u.ref.perm) { u.relicPow += u.ref.perm.pow || 0; u.hpBonus += u.ref.perm.hp || 0; u.permHaste += u.ref.perm.haste || 0; u.archFr += u.ref.perm.fr || 0; }
+    { const M = battle.mods[side] || {};
+      u.relicPow += (M.pow || 0) + ((M.typePow || {})[def.type_key] || 0) + ((M.rowPow || {})[entry.row] || 0) + (def.tier <= 2 ? (M.lowTierPow || 0) : 0);
+      u.hpBonus += (M.hp || 0) + ((M.rowHp || {})[entry.row] || 0);
+      u.archFr += (M.fr || 0);
+    }
     u.echoUsed = false;
     u.lifeEchoUsed = false; u.castFlash = 0; u.jamT = 0; u.orbitT = 0; u.overdriveT = 0; u.twinN = 0;
     u.bounceT = 0;
@@ -328,6 +359,7 @@
     tickAuras(battle);
     tickStatus(battle, dt);
     relicTick(battle, dt);
+    if (global.DigiArch) global.DigiArch.tick(battle, dt);
     tickUnits(battle, dt);
     tickShots(battle, dt);
     tickZones(battle, dt);
@@ -418,7 +450,7 @@
       }
       base.burnDecT -= dt;
       if (base.burnDecT <= 0) {
-        base.burnDecT += base.burnSlow ? 0.65 : 0.5;
+        base.burnDecT += (base.burnSlow ? 0.65 : 0.5) * (1 + (base.burnSlowK || 0) / 100);
         if (base.burn > 0 && !(base.burnHold > battle.time)) base.burn = Math.max(0, base.burn - 1);
       }
       // RL-2-09: first time per fight the own base drops under 40% HP it recovers 6% of max (half if burning); counts toward the heal cap.
@@ -459,11 +491,11 @@
       u.burnT -= dt;
       if (u.burnT <= 0) {
         u.burnT += 0.5;
-        if (u.burn > 0) hurtUnit(battle, u, u.burn * burnMult(battle, u.burnSide), "fire", null, true);
+        if (u.burn > 0) hurtUnit(battle, u, u.burn * burnMult(battle, u.burnSide) * (u.burnAmpT > 0 ? 2 : 1), "fire", null, true);
       }
       u.burnDecT -= dt;
       if (u.burnDecT <= 0) {
-        u.burnDecT += u.burnSlow ? 0.65 : 0.5;
+        u.burnDecT += (u.burnSlow ? 0.65 : 0.5) * (1 + (u.burnSlowK || 0) / 100);
         if (u.burn > 0 && !(u.burnHold > battle.time)) u.burn = Math.max(0, u.burn - 1);
       }
       if (u.inVent && u.alive) {
@@ -482,7 +514,7 @@
         u.poisonLife -= dt;
         if (u.poisonT <= 0) {
           u.poisonT = 1;
-          hurtUnit(battle, u, u.poison * 0.06 * u.poisonPow, "poison", null, true);
+          hurtUnit(battle, u, u.poison * POISON_TICK * u.poisonPow, "poison", null, true);
         }
         if (u.poisonLife <= 0) u.poison = 0;
         // DG-309 Corrosion: shield of a unit poisoned by Venomix melts 5% of the current shield per second.
@@ -495,7 +527,7 @@
         u.trap.t -= dt;
         if (u.trap.t <= 0) { const tr = u.trap; u.trap = null; if (u.poison > 0) trapBlast(battle, u, tr); }
       }
-      ["stun", "lock", "taunt", "silence", "immStun", "immLock", "immTaunt", "immSil", "shieldT", "frBuffT", "powDebuffT", "powBuffT", "frSoloT", "kindle", "bounceT", "slow", "mslow", "vuln", "healCutT", "noCleanse", "bunkerT", "wallT", "stand", "hack", "throttle", "cloneLife", "mark", "poisonHealT", "fwT", "assaultT", "viralT"].forEach((k) => {
+      ["stun", "lock", "taunt", "silence", "immStun", "immLock", "immTaunt", "immSil", "shieldT", "frBuffT", "powDebuffT", "powBuffT", "frSoloT", "kindle", "bounceT", "slow", "mslow", "vuln", "healCutT", "noCleanse", "bunkerT", "wallT", "stand", "hack", "throttle", "cloneLife", "mark", "poisonHealT", "fwT", "assaultT", "viralT", "cdSlowT", "tmark", "plagueT", "burnAmpT", "castAmpT"].forEach((k) => {
         if (u[k] > 0) u[k] -= dt;
       });
       if (u.relay && (u.relay.t -= dt) <= 0) u.relay = null;
@@ -539,6 +571,7 @@
         cast(battle, u);
         u.casts += 1;
         relicOnCast(battle, u);
+        if (global.DigiArch) global.DigiArch.onCast(battle, u);
         relicEchoLife(battle, u);
         // RL-2-04 Echo Bell (unique): the first skill cast of each unit in the battle triggers one more time.
         if (!u.echoUsed && !u.clone && bagN(battle, u.side, "RL-2-04") && u.alive) {
@@ -584,6 +617,7 @@
     if (u.overdriveT > 0) b += 0.3;
     if (u.frSoloT > 0) b += 0.1;
     if (u.battleRef) b += 0.06 * bagN(u.battleRef, u.side, "RL-1-04");
+    b += (u.archFr || 0) + (u.archFrLive || 0);
     return Math.min(FR_BUFF_CAP, b);
   }
   function fireRate(u) {
@@ -599,7 +633,7 @@
   }
   function powOf(u) {
     let base = u.crownPow ? Math.max(u.pow, u.crownPow) : u.pow;
-    let p = base * (1 + (u.aura || 0) + u.powBuff + u.relicPow + soloBonus(u)) * (1 - u.powDebuff);
+    let p = (base + (u.archPowAbs || 0)) * (1 + (u.aura || 0) + u.powBuff + u.relicPow + (u.archPow || 0) + (u.archPowLive || 0) + soloBonus(u)) * (1 - u.powDebuff);
     // RL-1-09 Rally Flag: front units POW +6% per copy.
     if (u.row === "front" && u.battleRef) p *= 1 + 0.06 * bagN(u.battleRef, u.side, "RL-1-09");
     if (u.hack > 0) p *= 1.2;
@@ -755,6 +789,7 @@
     shoot(battle, u, target, dmg, u.dtype);
     const killed = strike(battle, u, target, dmg, u.dtype, u.dtype === "explosion" ? 2 : 0);
     relicAfterBasic(battle, u, target);
+    if (global.DigiArch) global.DigiArch.afterBasic(battle, u, target);
     if (u.pendingHeadshot) {
       u.pendingHeadshot = false;
       if (!killed && target.alive && target.hp / target.maxHp < (u.level >= 3 ? 0.35 : 0.3)) {
@@ -874,11 +909,14 @@
     if (!u.alive || amount <= 0) return;
     flags = flags || 0;
     if (src && u.mark > 0 && u.markSide === src.side && src.uid !== u.markBy) { amount *= 1.15; note(battle, "mark-bonus"); }
+    // v13 Explosion Mark (u.tmark): explosion damage from the marking side is +20%.
+    if (src && dtype === "explosion" && u.tmark > 0 && u.tmarkSide === src.side) amount *= 1.2;
     // Damage taken up: strongest of Venoma amp / Mirror Lane / RL-2-07 corrosion (no stacking).
     let up = u.vulnV;
     if (up > 0) amount *= 1 + up;
     // RL-1-08 Normal Lens: Normal-type attackers deal +8% damage per copy.
     if (src && src.dtype === "normal" && src.battleRef) amount *= 1 + 0.08 * bagN(src.battleRef, src.side, "RL-1-08");
+    if (src && dtype === "explosion" && src.battleRef) amount *= 1 + ((src.battleRef.mods[src.side] || {}).boomPow || 0);
     // RL-2-08 High Explosive: explosion damage +10% per copy.
     if (src && dtype === "explosion" && src.battleRef) amount *= 1 + 0.10 * bagN(src.battleRef, src.side, "RL-2-08");
     // v12 RL-3-02 Backline Scope: back-row attackers deal +12% damage per copy (max 2).
@@ -894,6 +932,7 @@
       hurtUnit(battle, u.guard.by, part, dtype, src, show, 2);
     }
     let left = amount;
+    const hadShield = (u.shield > 0 || u.shield2 > 0);
     if (u.shield > 0) {
       const absorbed = Math.min(u.shield, left);
       u.shield -= absorbed;
@@ -904,6 +943,7 @@
       u.shield2 -= absorbed;
       left -= absorbed;
     }
+    if (hadShield && !(u.shield > 0 || u.shield2 > 0) && u.hp - left > 0 && global.DigiArch) global.DigiArch.onShieldBreak(battle, u);
     u.hp -= left;
     u.lastOver = u.hp < 0 ? -u.hp : 0; // v9: damage beyond the HP that was left (after shields)
     if (src) src.dmgUnits += Math.max(0, left + Math.min(0, u.hp));
@@ -913,6 +953,7 @@
     if (u.bounceT > 0 && src && src.side !== u.side && !(flags & 4) && src.alive && !src.isBase) {
       hurtUnit(battle, src, amount * u.bounceV, "normal", u, true, 4);
       note(battle, "mirror-bounce");
+      cmbNote(battle, u.side, "reflect");
     }
     if (u.hp <= 0) kill(battle, u, src);
     else if (u.id === "DG-601" && !u.railUsed && !u.clone && u.hp <= u.maxHp * 0.5) railTransform(battle, u);
@@ -927,6 +968,8 @@
     note(battle, "railgun-mode:" + u.uid);
   }
   function addShield(u, amount, dur, permanent) {
+    amount *= (u.battleRef && u.battleRef.curSm) || 1; // v13 role multiplier while a skill is casting
+    if (u.battleRef && u.battleRef.arch) amount *= 1 + u.battleRef.arch[u.side].res.shieldMult / 100 + ((u.battleRef.mods[u.side] || {}).shieldMult || 0);
     const cap = u.maxHp * SHIELD_CAP;
     const room = Math.max(0, cap - u.shield - u.shield2);
     const add = Math.min(amount, room);
@@ -942,7 +985,8 @@
   }
   // Base reduction: garrison (max 40%) + RL-1-10 (6%) + Citadel dome; total capped at 50%.
   function baseReduction(battle, base) {
-    const g = Math.min(GARRISON_CAP, GARRISON * garrison(battle, base.side));
+    const gm = ((battle.mods[base.side] || {}).garrisonMult) || 1;
+    const g = Math.min(GARRISON_CAP * gm, GARRISON * gm * garrison(battle, base.side));
     return Math.min(BASE_DR_CAP, g + base.relicDR + (base.domeT > 0 ? base.dome : 0));
   }
   // Returns the damage the base really took.
@@ -973,7 +1017,7 @@
       if (!t) return;
       o.fortCd = 0.5;
       shoot(battle, o, t, 0, "normal");
-      hurtUnit(battle, t, powOf(o) * L(o.level, 0.8, 1, 1.2), "normal", o, true);
+      hurtUnit(battle, t, powS(o) * L(o.level, 0.8, 1, 1.2), "normal", o, true);
     });
   }
 
@@ -983,6 +1027,7 @@
       eject(battle, u);
       return;
     }
+    const archFlags = { poisoned: u.poison > 0, burning: u.burn > 0, marked: u.tmark > 0 && src && src.side === u.tmarkSide };
     u.alive = false;
     u.hp = 0;
     // v12 RL-3-06 Hunter's Fuse: the killer's skill CD drops 2 s.
@@ -996,8 +1041,20 @@
       note(battle, "chain-detonation");
       battle.chainDepth -= 1;
     }
+    { const ks = src && src.side !== u.side ? src : null; const KM = ks && battle.mods[ks.side] ? battle.mods[ks.side].killHaste : 0; if (KM && ks.alive) ks.skillCd = Math.max(0, ks.skillCd - KM); }
     floatText(battle, u.x, u.z, "ตาย", "#ff6b7d");
     burst(battle, u.x, u.z, "death");
+    // v13 Explosion: a marked enemy killed by the marking side explodes (70% of the killer's POW, radius 1.8, depth-limited).
+    if (u.tmark > 0 && src && src.side !== u.side && src.side === u.tmarkSide && battle.chainDepth < 3) {
+      battle.chainDepth += 1;
+      u.tmark = 0;
+      areaDmg(battle, src, u.x, u.z, rad(src, 1.8), powOf(src) * 0.7, "explosion", false);
+      burst(battle, u.x, u.z, "explosion");
+      cmbNote(battle, src.side, "deathBoom");
+      battle.chainDepth -= 1;
+    }
+    // v13 Poison amplifier: a plague-marked poisoned enemy passes half its stacks to every enemy front within 3.5 m when it dies.
+    if (u.poison > 0 && u.plagueT > 0 && u.poisonFrom !== "DG-105" && u.poisonFrom !== "DG-604") deathSpread(battle, u);
     if (u.poison > 0 && u.poisonFrom === "DG-105") spreadPoison(battle, u);
     else if (u.poison > 0 && u.poisonFrom === "DG-604") plagueSpread(battle, u);
     if (u.trap) { const tr = u.trap; u.trap = null; if (u.poison > 0) trapBlast(battle, u, tr); }
@@ -1019,11 +1076,22 @@
     if (u.quickRespawn) { cd *= 0.6; u.quickRespawn = false; }
     if (battle.bases[u.side].restora) cd -= 1;
     cd -= 0.6 * bagN(battle, u.side, "RL-2-10");
-    u.respawn = Math.max(3, cd);
+    { const M = battle.mods[u.side] || {}; if (M.respawnMult) cd *= M.respawnMult; if (M.firstDeath && u.deaths === 1) cd *= M.firstDeath; }
+    u.respawn = Math.max(2, cd);
     note(battle, "death:" + u.id + ":" + u.respawn);
     if (u.id === "DG-203") nova(battle, u, powOf(u) * L(u.level, 1, 1.25, 1.8), rad(u, u.level >= 2 ? 2.4 : 2), "explosion"); // v10
     // v9 DG-508 Virusshot: a marked enemy that dies while the Viral Mark lasts releases an allied Virus Drone.
     if (u.viralT > 0 && u.viralBy) spawnDrone(battle, u);
+    if (global.DigiArch) global.DigiArch.onDeath(battle, u, src, archFlags);
+  }
+  // v14: instant revive (Patcha / Mythic Phoenessa): the unit returns now with pct% HP; its respawn count is NOT reset.
+  function reviveNow(battle, u, pct) {
+    if (u.alive || u.clone || u.drone) return false;
+    u.respawn = 0;
+    respawn(battle, u);
+    u.hp = Math.max(1, u.maxHp * pct / 100);
+    floatText(battle, u.x, u.z, "ชุบ", "#c9a6ff");
+    return true;
   }
 
   function spawnDrone(battle, dead) {
@@ -1085,6 +1153,7 @@
     u.firstHit = true;
     u.pierce = 0;
     u.skillCd = u.cd * FIRST_CAST;
+    u.tmark = 0; u.cdSlowT = 0; u.burnAmpT = 0; u.plagueT = 0; u.castAmpT = 0;
     u.x = u.homeX;
     u.z = u.homeZ;
     u.shield = 0;
@@ -1097,10 +1166,17 @@
       nova(battle, u, powOf(u) * 0.7, 2.5, "fire");
       if (u.level >= 3) u.auraFire = 3;
     }
+    { const M = battle.mods[u.side] || {}; if (M.respawnShield) addShield(u, u.maxHp * M.respawnShield, 0, true); }
+    if (global.DigiArch) global.DigiArch.onRespawn(battle, u);
   }
 
   // ---------------------------------------------------------------- skills
-  function rad(u, r) { return r + (u.battleRef ? 0.4 * bagN(u.battleRef, u.side, "RL-2-08") : 0); }
+  function rad(u, r) {
+    const b = u.battleRef;
+    if (!b) return r;
+    const k = ((b.arch && b.arch[u.side] ? b.arch[u.side].res.boomR : 0) / 100) + ((b.mods[u.side] || {}).boomR || 0);
+    return r * (1 + k) + 0.4 * bagN(b, u.side, "RL-2-08");
+  }
   function coverNear(battle, u) {
     for (let k = 0; k < battle.spots.length; k++) {
       const s = battle.spots[k];
@@ -1128,6 +1204,7 @@
   }
   function areaDmg(battle, u, cx, cz, r, amount, dtype, burn) {
     let n = 0;
+    if (dtype === "explosion" && global.DigiArch && !u.clone) global.DigiArch.onBoom(battle, u);
     livingFront(battle, 1 - u.side).forEach((o) => {
       if (Math.hypot(o.x - cx, o.z - cz) <= r) {
         hurtUnit(battle, o, amount, dtype, u, true);
@@ -1144,11 +1221,21 @@
     return true;
   }
 
+  // v13: cast = the unit's own skill (castBase, damage scaled by its role multiplier) + its combo hook (comboCast).
   function cast(battle, u) {
+    const prev = battle.curSm;
+    battle.curSm = (u.clone || u.drone || u.pilot) ? 1 : smOf(u);
+    castBase(battle, u);
+    battle.curSm = 1;
+    comboCast(battle, u);
+    battle.curSm = prev;
+  }
+  function castBase(battle, u) {
     const lv = u.level;
-    const p = powOf(u);
+    const p = powS(u);
     battle.log = u.def.th;
     note(battle, "cast:" + u.id);
+    if (u.id.indexOf("DG-7") === 0 && global.DigiArch) { global.DigiArch.mythicCast(battle, u); return; }
     const foes = livingFront(battle, 1 - u.side);
     if (u.id === "DG-101") {
       addShield(u, L(lv, 150, 240, 360), 4);
@@ -1276,7 +1363,7 @@
       }
     } else if (u.id === "DG-208") {
       const own = battle.bases[u.side];
-      let heal = L(lv, 150, 230, 360); // v12 DG-208 buff
+      let heal = L(lv, 150, 230, 360) * (battle.curSm || 1); // v12 DG-208 buff, v13 role multiplier
       if (own.burn > 0) heal *= 0.5;
       const room = Math.max(0, own.max * healCapPct(lv) - own.healed);
       heal = Math.min(heal, room, own.max - own.hp);
@@ -1452,7 +1539,7 @@
         note(battle, "assault-mode");
       } else {
         const own = battle.bases[u.side];
-        let heal = L(lv, 220, 340, 480);
+        let heal = L(lv, 220, 340, 480) * (battle.curSm || 1);
         if (own.burn > 0) heal *= 0.5;
         heal = Math.min(heal, Math.max(0, own.max * own.healCap - own.healed), own.max - own.hp);
         if (heal > 0) {
@@ -1894,6 +1981,344 @@
     note(battle, "cascade:" + k);
   }
 
+  // ================================================================ v13 combo layer
+  // Five archetypes share real state that every unit of the archetype reads or writes:
+  //   Fire (ไฟ)      -> Burn stacks on units and on the base        (u.burn, base.burn)
+  //   Poison (พิษ)   -> Poison stacks, skill-CD slow, death spread   (u.poison, u.cdSlowT, u.plagueT)  - never damages the base
+  //   Explosion (ระเบิด) -> Target Mark                               (u.tmark, chain explosion on death)
+  //   Offense Normal (เร่งท่า) -> team cast counter + cast triggers  (battle.team[side].casts, u.castAmpT)
+  //   Defense Normal (โล่)  -> team shield total                      (sum of shield + shield2 of living allies)
+  // comboCast() runs right after a unit's own v12 skill (cast -> castBase + comboCast). Every unit has its own case.
+  // Counters per side are kept in battle.cmb[side] so tests can prove each combo really fired.
+  // Combo strength per archetype (multiplies the damage / stack / buff numbers of that archetype's combo hooks; tuned with notes/audit_v13/tools/combo_vs_random.js).
+  const CMB_K = { "ไฟ": 3.5, "พิษ": 5.5, "ระเบิด": 2, "เร่งท่า": 8, "โล่": 1.3 };
+  function cmbNote(battle, side, key, n) { const c = battle.cmb[side]; c[key] = (c[key] || 0) + (n === undefined ? 1 : n); }
+  function smOf(u) {
+    const d = u.def;
+    if (typeof d.skill_mult === "number") return d.skill_mult;
+    return d.combo_role === "ปูทาง" ? 0.45 : d.combo_role === "ต่อจังหวะ" ? 0.6 : 0.95;
+  }
+  function powS(u) { return powOf(u) * smOf(u); }
+  function enemyBacks(battle, u) { return battle.units.filter((o) => o.alive && !o.clone && !o.drone && o.side !== u.side && o.row === "back"); }
+  function teamShield(battle, side) {
+    let s = 0;
+    battle.units.forEach((o) => { if (o.alive && o.side === side && !o.clone && !o.drone) s += (o.shield > 0 ? o.shield : 0) + (o.shield2 > 0 ? o.shield2 : 0); });
+    return s;
+  }
+  function hasShield(o) { return o.shield > 0 || o.shield2 > 0; }
+
+  // ---- Fire helpers
+  function ignite(battle, u, o, n) { for (let i = 0; i < n; i++) applyBurnUnit(battle, o, u); if (n > 0) cmbNote(battle, u.side, "ignite", n); }
+  function igniteBase(battle, u, n) {
+    const base = battle.bases[1 - u.side];
+    for (let i = 0; i < n; i++) applyBurnBase(base, u);
+    if (n > 0) { cmbNote(battle, u.side, "burnBase", n); floatText(battle, baseX(base), 0, "ไหม้ฐาน +" + n, "#ff9a3c"); }
+  }
+  function detBurn(battle, u, o, k, keep) {
+    if (!o.alive || o.burn <= 0) return 0;
+    const dmg = o.burn * k;
+    hurtUnit(battle, o, dmg, "fire", u, true);
+    o.burn = Math.floor(o.burn * keep);
+    battle.fx.push({ x: o.x, z: o.z, kind: "fire", t: 0, life: 0.4 });
+    cmbNote(battle, u.side, "burnDet");
+    cmbNote(battle, u.side, "burnDetDmg", Math.round(dmg));
+    return dmg;
+  }
+  function detBase(battle, u, k, keep) {
+    const base = battle.bases[1 - u.side];
+    if (base.burn <= 0) return 0;
+    const dmg = base.burn * k;
+    const done = hurtBase(battle, base, dmg, "fire", false);
+    battle.bases[u.side].dealt += done;
+    u.dmgBase += done;
+    onBaseHit(battle, base, u);
+    base.burn = Math.floor(base.burn * keep);
+    battle.fx.push({ x: baseX(base), z: 0, kind: "fire", t: 0, life: 0.45 });
+    floatText(battle, baseX(base), 0, "ระเบิดไฟ!", "#ff9a3c");
+    cmbNote(battle, u.side, "burnDetBase");
+    cmbNote(battle, u.side, "burnDetDmg", Math.round(done));
+    return done;
+  }
+
+  // ---- Poison helpers (poison never touches the base)
+  function slowCd(battle, o, dur) { if (!o.alive) return; o.cdSlowT = Math.max(o.cdSlowT, dur); cmbNote(battle, 1 - o.side, "cdSlow"); }
+  function execute(battle, u, o) {
+    hurtUnit(battle, o, o.hp + o.shield + o.shield2 + 1, "poison", u, false, 1);
+    floatText(battle, o.x, o.z, "พิษปลิดชีพ", "#b6ff7a");
+    cmbNote(battle, u.side, "poisonExec");
+  }
+  function poisonedFoes(battle, u) { return livingFront(battle, 1 - u.side).concat(enemyBacks(battle, u)).filter((o) => o.poison > 0); }
+  // A poisoned enemy marked by Plagueia-style spread (u.plagueT) hands its stacks to every enemy front within 3.5 m when it dies.
+  function deathSpread(battle, dead) {
+    livingFront(battle, dead.side).forEach((o) => {
+      if (dist(o, dead) <= 3.5) {
+        o.poison = Math.min(POISON_CAP, o.poison + Math.max(1, Math.ceil(dead.poison / 2)));
+        o.poisonPow = Math.max(o.poisonPow, dead.poisonPow); o.poisonLife = Math.max(o.poisonLife, 4);
+        o.poisonSrc = dead.poisonSrc; o.poisonSide = dead.poisonSide; o.plagueT = Math.max(o.plagueT, 3);
+      }
+    });
+    cmbNote(battle, 1 - dead.side, "poisonSpread");
+  }
+
+  // ---- Explosion helpers (Mark)
+  function markUnit(battle, u, o, dur) {
+    if (!o.alive) return;
+    if (!(o.tmark > 0)) { floatText(battle, o.x, o.z - 0.5, "มาร์ก", "#ffd166"); cmbNote(battle, u.side, "mark"); }
+    o.tmark = Math.max(o.tmark, dur); o.tmarkSide = u.side;
+  }
+  function markedFoes(battle, u) { return livingFront(battle, 1 - u.side).filter((o) => o.tmark > 0 && o.tmarkSide === u.side); }
+  function boomAt(battle, u, o, dmg, r) {
+    areaDmg(battle, u, o.x, o.z, rad(u, r), dmg, "explosion", false);
+    o.tmark = 0;
+    burst(battle, o.x, o.z, "explosion");
+    cmbNote(battle, u.side, "markBoom");
+  }
+
+  // ---- Offense helpers
+  function haste(battle, u, o, secs) {
+    if (!o.alive || o.pilot || o.clone || o.drone) return;
+    o.skillCd = Math.max(0, o.skillCd - secs);
+    floatText(battle, o.x, o.z, "CD -" + secs + " วิ", "#9be7ff");
+    shoot(battle, u, o, 0, "normal");
+    cmbNote(battle, u.side, "haste");
+  }
+
+  function comboCast(battle, u) {
+    if (u.clone || u.drone || u.pilot || battle.noCombo || (battle.noComboSide && battle.noComboSide[u.side])) return;
+    const side = u.side, lv = u.level, tm = battle.team[side];
+    const p = powOf(u);
+    const K = CMB_K[u.def.combo_tag] || 1;
+    const lm = L(lv, 1, 1.15, 1.3) * K;
+    const plus = (lv >= 3 ? 1 : 0) + Math.floor((K - 1) / 2.5); // extra stacks / targets for strong archetype settings
+    const foes = livingFront(battle, 1 - side);
+    const near = (n) => foes.slice().sort((a, b) => dist(u, a) - dist(u, b)).slice(0, n);
+    const topHp = () => foes.slice().sort((a, b) => b.hp - a.hp)[0];
+    const allies = battle.units.filter((o) => o.alive && o.side === side && !o.clone && !o.drone && !o.pilot && o.uid !== u.uid);
+    const team = allies.concat([u]);
+    const eBacks = enemyBacks(battle, u);
+    const N = Math.min(12, tm.casts);
+    const eb = battle.bases[1 - side];
+    const ob = battle.bases[side];
+    const marked = () => markedFoes(battle, u);
+    switch (u.id) {
+      // ------------------------------------------------ สายไฟ (Fire): Primer -> Amplifier -> Payoff
+      case "DG-103": near(2).forEach((o) => ignite(battle, u, o, 2 + plus)); break;
+      case "DG-301": foes.forEach((o) => ignite(battle, u, o, 1)); igniteBase(battle, u, 1 + plus); break;
+      case "DG-408": foes.filter((o) => o.slot === u.slot || Math.abs(o.z - u.z) <= 1.3).forEach((o) => ignite(battle, u, o, 3 + plus)); break;
+      case "DG-602": foes.forEach((o) => { ignite(battle, u, o, 1); o.burnHold = Math.max(o.burnHold, battle.time + 4 + plus); }); break;
+      case "DG-108": igniteBase(battle, u, Math.min(4, foes.filter((o) => o.burn > 0).length) + plus); break;
+      case "DG-205": {
+        foes.forEach((o) => { if (o.burn > 0) { o.burnHold = Math.max(o.burnHold, battle.time + 4); applyBurnUnit(battle, o, u); cmbNote(battle, side, "burnHold"); } });
+        if (eb.burn > 0) { eb.burnHold = Math.max(eb.burnHold || 0, battle.time + 4); cmbNote(battle, side, "burnHold"); }
+        break;
+      }
+      case "DG-405": {
+        const src = foes.filter((o) => o.burn > 0).map((o) => ({ o, b: o.burn }));
+        src.forEach((s) => foes.forEach((q) => {
+          if (q !== s.o && dist(q, s.o) <= 2.5 && q.burn < Math.floor(s.b * 0.8)) {
+            q.burn = Math.floor(s.b * 0.8); q.burnPow = Math.max(q.burnPow, s.o.burnPow); q.burnSide = side; q.burnSrc = u;
+            floatText(battle, q.x, q.z, "ไฟลาม", "#ff9a3c"); cmbNote(battle, side, "burnSpread");
+          }
+        }));
+        break;
+      }
+      case "DG-507": foes.forEach((o) => { if (o.burn > 0) { o.burnAmpT = 4 + plus; floatText(battle, o.x, o.z, "ไฟแรง x2", "#ff7a3c"); cmbNote(battle, side, "burnDouble"); } }); break;
+      case "DG-210": foes.forEach((o) => detBurn(battle, u, o, 9 * lm, 0.5)); break;
+      case "DG-302": detBase(battle, u, 10 * lm, 0.5); break;
+      case "DG-502": foes.forEach((o) => detBurn(battle, u, o, 6 * lm, 0)); detBase(battle, u, 6 * lm, 0); break;
+      case "DG-607": {
+        const hot = foes.filter((o) => o.burn > 0);
+        hot.forEach((o) => { detBurn(battle, u, o, 7 * lm, 0.5); foes.forEach((q) => { if (q !== o && q.alive && dist(q, o) <= 2) ignite(battle, u, q, 2); }); });
+        detBase(battle, u, 7 * lm, 0.3);
+        break;
+      }
+      // ------------------------------------------------ สายพิษ (Poison): Primer -> Amplifier -> Payoff (never hits the base)
+      case "DG-105": near(2).forEach((o) => applyPoison(o, 2 + plus, u)); break;
+      case "DG-202": (eBacks.length ? eBacks : [topHp()]).forEach((o) => { if (o) applyPoison(o, 2 + plus, u); }); break;
+      case "DG-309": { const t = topHp(); if (t) { applyPoison(t, 3 + plus, u); foes.forEach((o) => { if (o !== t && dist(o, t) <= 2.2) applyPoison(o, 1, u); }); } break; }
+      case "DG-403": { const cl = battle.units.filter((o) => o.clone && o.alive && o.side === side).length; foes.forEach((o) => applyPoison(o, 1 + Math.min(2, cl), u)); break; }
+      case "DG-608": foes.concat(eBacks).forEach((o) => applyPoison(o, 1 + plus, u)); break;
+      case "DG-109": { const sick = poisonedFoes(battle, u); const lane = sick.filter((o) => o.slot === u.slot); (lane.length ? lane : sick).forEach((o) => { applyPoison(o, 1, u); slowCd(battle, o, 4 + plus); }); break; }
+      case "DG-201": poisonedFoes(battle, u).forEach((o) => { if (o.row === "back") { slowCd(battle, o, 5); o.silence = Math.max(o.silence, 1.2); } else slowCd(battle, o, 2.5); }); break;
+      case "DG-305": poisonedFoes(battle, u).forEach((o) => { applyPoison(o, 1, u); slowCd(battle, o, 3); }); break;
+      case "DG-604": poisonedFoes(battle, u).forEach((o) => { o.plagueT = Math.max(o.plagueT, 6); slowCd(battle, o, 3); floatText(battle, o.x, o.z, "โรคระบาด", "#b8ff7a"); }); break;
+      case "DG-404": poisonedFoes(battle, u).forEach((o) => {
+        const st = o.poison;
+        hurtUnit(battle, o, p * 0.12 * st * lm, "poison", u, true);
+        if (o.alive && o.hp / o.maxHp <= Math.min(0.6, 0.05 * st * Math.min(K, 3))) execute(battle, u, o);
+      }); break;
+      case "DG-503": poisonedFoes(battle, u).forEach((o) => {
+        const st = o.poison;
+        hurtUnit(battle, o, p * 0.3 * st * lm, "poison", u, true);
+        if (o.alive) o.poison = Math.max(1, o.poison - 3);
+        cmbNote(battle, side, "poisonBurst");
+      }); break;
+      case "DG-508": {
+        const sick = poisonedFoes(battle, u).sort((a, b) => b.poison - a.poison)[0];
+        if (sick) {
+          const st = sick.poison;
+          hurtUnit(battle, sick, p * 0.5 * st * lm, "poison", u, true);
+          foes.forEach((o) => { if (o !== sick && o.alive && dist(o, sick) <= 3) applyPoison(o, Math.ceil(st / 2), u); });
+          if (sick.alive) { slowCd(battle, sick, 2); sick.plagueT = 4; }
+          cmbNote(battle, side, "poisonBurst");
+        }
+        break;
+      }
+      // ------------------------------------------------ สายระเบิด (Explosion): Mark -> stronger vs Mark -> chain explosion
+      case "DG-106": foes.slice().sort((a, b) => powOf(b) - powOf(a)).slice(0, 2 + plus).forEach((o) => markUnit(battle, u, o, 6)); break;
+      case "DG-203": { const c = densestFront(battle, u, 2.2, 99); if (c) foes.filter((o) => dist(o, c) <= 2.2).forEach((o) => markUnit(battle, u, o, 6)); break; }
+      case "DG-303": { const t = laneFoe(battle, u) || nearestFront(battle, u, 1 - side, 99); if (t) foes.filter((o) => o.slot === t.slot).forEach((o) => markUnit(battle, u, o, 6)); break; }
+      case "DG-410": {
+        const c = densestFront(battle, u, 3.5, 99);
+        if (c) foes.filter((o) => dist(o, c) <= 3.5).forEach((o) => { o.x += (c.x - o.x) * 0.4; o.z += (c.z - o.z) * 0.4; markUnit(battle, u, o, 6); });
+        break;
+      }
+      case "DG-406": marked().forEach((o) => { hurtUnit(battle, o, p * 0.8 * lm, "explosion", u, true); o.tmark = Math.max(o.tmark, 4); cmbNote(battle, side, "markHit"); burst(battle, o.x, o.z, "explosion"); }); break;
+      case "DG-504": {
+        const mk = marked();
+        let cur = mk.length ? mk[0] : nearestFront(battle, u, 1 - side, 99);
+        let amt = p * 1.0 * lm;
+        const seen = [];
+        for (let i = 0; i <= 3 + plus && cur; i++) {
+          hurtUnit(battle, cur, amt, "explosion", u, true);
+          burst(battle, cur.x, cur.z, "explosion");
+          markUnit(battle, u, cur, 4);
+          seen.push(cur.uid);
+          cmbNote(battle, side, "markHit");
+          const from = cur; cur = null; let bd = 3.5;
+          foes.forEach((o) => { if (o.alive && seen.indexOf(o.uid) < 0) { const d = dist(o, from) - (o.tmark > 0 ? 1 : 0); if (d < bd) { bd = d; cur = o; } } });
+          amt *= 0.85;
+        }
+        break;
+      }
+      case "DG-509": marked().forEach((o) => { for (let k = 0; k < 2; k++) if (o.alive) { hurtUnit(battle, o, p * 0.55 * lm, "explosion", u, true); shoot(battle, u, o, 0, "explosion"); } o.tmark = Math.max(o.tmark, 3); cmbNote(battle, side, "markHit"); }); break;
+      case "DG-605": marked().forEach((o) => { battle.mines.push({ popup: true, side, x: o.x, z: o.z, t: 1, delay: 1, r: rad(u, 1.8), dmg: p * 1.0 * lm, owner: u }); o.tmark = Math.max(o.tmark, 2); cmbNote(battle, side, "markHit"); }); break;
+      case "DG-110": marked().forEach((o) => boomAt(battle, u, o, p * 1.3 * lm, 1.8)); break;
+      case "DG-204": {
+        const mk = marked();
+        if (mk.length) {
+          const done = hurtBase(battle, eb, p * (0.8 + 0.4 * mk.length) * lm, "explosion", false);
+          battle.bases[side].dealt += done; u.dmgBase += done; onBaseHit(battle, eb, u);
+          mk.forEach((o) => boomAt(battle, u, o, p * 0.8 * lm, 1.4));
+        }
+        break;
+      }
+      case "DG-304": {
+        const mk = marked().sort((a, b) => b.hp - a.hp);
+        let cur = mk[0], amt = p * 2.2 * lm;
+        const seen = [];
+        while (cur) {
+          hurtUnit(battle, cur, amt, "explosion", u, true);
+          burst(battle, cur.x, cur.z, "explosion");
+          seen.push(cur.uid); cur.tmark = 0; cmbNote(battle, side, "markBoom");
+          const from = cur; cur = null;
+          mk.forEach((o) => { if (o.alive && seen.indexOf(o.uid) < 0 && dist(o, from) <= 3.5 && (!cur || dist(o, from) < dist(cur, from))) cur = o; });
+          amt *= 0.8;
+        }
+        break;
+      }
+      case "DG-610": {
+        const mk = marked().sort((a, b) => dist(u, a) - dist(u, b));
+        let amt = p * 1.1 * lm;
+        mk.forEach((o) => { if (o.alive || o.tmark > 0) { boomAt(battle, u, o, amt, 2); amt *= 1.25; } });
+        break;
+      }
+      // ------------------------------------------------ สายเร่งท่า (Offense Normal): haste -> cast triggers -> volley scaled by team casts
+      case "DG-104": allies.filter((o) => o.slot === u.slot || (Math.abs(o.gcol - u.gcol) + Math.abs(o.slot - u.slot) === 1)).forEach((o) => { haste(battle, u, o, 1); o.frBuff = Math.max(o.frBuff, 0.12); o.frBuffT = Math.max(o.frBuffT, 4); }); break;
+      case "DG-207": allies.filter((o) => o.row === "front").forEach((o) => { haste(battle, u, o, 1.2); o.frBuff = Math.max(o.frBuff, 0.1); o.frBuffT = Math.max(o.frBuffT, 4); }); break;
+      case "DG-506": { const s = allies.filter((o) => o.skillCd < 900).sort((a, b) => b.skillCd - a.skillCd)[0]; if (s) { haste(battle, u, s, 2.5); s.frBuff = Math.max(s.frBuff, 0.15); s.frBuffT = Math.max(s.frBuffT, 4); } break; }
+      case "DG-609": allies.forEach((o) => { haste(battle, u, o, 1); o.frBuff = Math.max(o.frBuff, 0.12); o.frBuffT = Math.max(o.frBuffT, 4); }); break;
+      case "DG-310": case "DG-407": case "DG-510": case "DG-606": u.castAmpT = 7; floatText(battle, u.x, u.z, "ตามท่า 7 วิ", "#ffd98a"); break;
+      case "DG-102": { const t = foes.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (t) { shoot(battle, u, t, 0, "normal"); hurtUnit(battle, t, p * (0.9 + 0.15 * N) * lm, "normal", u, true); cmbNote(battle, side, "castVolley"); cmbNote(battle, side, "castVolleyN", N); } break; }
+      case "DG-209": { const t = foes.filter((o) => o.slot === u.slot || Math.abs(o.z - u.z) <= 1.2); (t.length ? t : near(1)).forEach((o) => hurtUnit(battle, o, p * (0.5 + 0.1 * N) * lm, "normal", u, true)); cmbNote(battle, side, "castVolley"); cmbNote(battle, side, "castVolleyN", N); break; }
+      case "DG-306": { const t = topHp(); if (t) { shoot(battle, u, t, 0, "normal"); hurtUnit(battle, t, p * (1.0 + 0.18 * N) * lm, "normal", u, true); cmbNote(battle, side, "castVolley"); cmbNote(battle, side, "castVolleyN", N); } break; }
+      case "DG-402": {
+        const amt = p * (0.7 + 0.1 * N) * lm;
+        foes.forEach((o) => { if (Math.abs(o.z - u.z) <= 1.4) hurtUnit(battle, o, amt, "normal", u, true); });
+        const done = hurtBase(battle, eb, amt * 0.5, "normal", false);
+        battle.bases[side].dealt += done; u.dmgBase += done; onBaseHit(battle, eb, u);
+        cmbNote(battle, side, "castVolley"); cmbNote(battle, side, "castVolleyN", N);
+        break;
+      }
+      // ------------------------------------------------ สายโล่ (Defense Normal): shield -> shield to POW / reflect -> cannon scaled by team shield
+      case "DG-101": { const o = team.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (o) { addShield(o, o.maxHp * 0.1 * lm, 5); cmbNote(battle, side, "shield"); floatText(battle, o.x, o.z, "โล่", "#bfe6ff"); } break; }
+      case "DG-206": team.filter((o) => o.row === "front").forEach((o) => { addShield(o, o.maxHp * 0.05 * lm, 5); cmbNote(battle, side, "shield"); }); break;
+      case "DG-307": team.filter((o) => o.row === "back").forEach((o) => { addShield(o, o.maxHp * 0.07 * lm, 5); cmbNote(battle, side, "shield"); }); break;
+      case "DG-501": {
+        team.forEach((o) => { addShield(o, o.maxHp * 0.035 * lm, 5); cmbNote(battle, side, "shield"); });
+        const heal = Math.min(ob.max * 0.012 * lm, Math.max(0, ob.max * ob.healCap - ob.healed), ob.max - ob.hp);
+        if (heal > 0) { ob.hp += heal; ob.healed += heal; floatText(battle, baseX(ob), 0, "ซ่อม +" + Math.round(heal), "#7dffc2"); }
+        break;
+      }
+      case "DG-107": team.filter(hasShield).forEach((o) => { o.powBuff = Math.max(o.powBuff, Math.min(0.9, 0.2 * lm)); o.powBuffT = Math.max(o.powBuffT, 4); floatText(battle, o.x, o.z, "โล่→POW", "#ffe08a"); cmbNote(battle, side, "shieldPow"); }); break;
+      case "DG-208": team.filter(hasShield).forEach((o) => { o.bounceT = 4; o.bounceV = Math.min(0.9, 0.3 * lm); floatText(battle, o.x, o.z, "สะท้อน", "#d5e7ff"); }); break;
+      case "DG-308": team.filter(hasShield).forEach((o) => { o.powBuff = Math.max(o.powBuff, Math.min(0.9, 0.12 * lm)); o.powBuffT = Math.max(o.powBuffT, 5); o.frBuff = Math.max(o.frBuff, Math.min(0.6, 0.15 * K)); o.frBuffT = Math.max(o.frBuffT, 5); cmbNote(battle, side, "shieldPow"); }); break;
+      case "DG-409": {
+        const sh = allies.filter(hasShield).sort((a, b) => powOf(b) - powOf(a))[0];
+        if (sh) { u.powBuff = Math.max(u.powBuff, Math.min(1.2, powOf(sh) * 0.3 * lm / Math.max(1, u.pow))); u.powBuffT = Math.max(u.powBuffT, 5); cmbNote(battle, side, "shieldPow"); floatText(battle, u.x, u.z, "ก๊อป POW โล่", "#d5e7ff"); }
+        else addShield(u, u.maxHp * 0.06, 5);
+        break;
+      }
+      case "DG-603": team.forEach((o) => { addShield(o, o.maxHp * 0.05 * lm, 4); o.bounceT = 4; o.bounceV = Math.min(0.9, 0.35 * lm); }); cmbNote(battle, side, "shield", team.length); break;
+      case "DG-401": { const ts = teamShield(battle, side); const t = topHp(); if (t) { shoot(battle, u, t, 0, "normal"); shoot(battle, u, t, 0, "normal"); hurtUnit(battle, t, (p * 0.6 + ts * 0.3) * lm, "normal", u, true); cmbNote(battle, side, "shieldBeam"); cmbNote(battle, side, "shieldBeamDmg", Math.round(ts * 0.3 * lm)); } break; }
+      case "DG-505": {
+        const ts = teamShield(battle, side);
+        const amt = (p * 0.5 + ts * 0.2) * lm;
+        const lane = foes.filter((o) => o.slot === u.slot);
+        (lane.length ? lane : near(1)).forEach((o) => hurtUnit(battle, o, amt, "normal", u, true));
+        const done = hurtBase(battle, eb, amt * 0.5, "normal", false);
+        battle.bases[side].dealt += done; u.dmgBase += done; onBaseHit(battle, eb, u);
+        cmbNote(battle, side, "shieldBeam"); cmbNote(battle, side, "shieldBeamDmg", Math.round(ts * 0.2 * lm));
+        break;
+      }
+      case "DG-601": {
+        const ts = teamShield(battle, side);
+        const amt = (p * 0.5 + ts * 0.15) * lm;
+        foes.forEach((o) => { if (o.slot === u.slot || Math.abs(o.z - u.z) <= 1.2) hurtUnit(battle, o, amt, "normal", u, true); });
+        const done = hurtBase(battle, eb, amt, "normal", false);
+        battle.bases[side].dealt += done; u.dmgBase += done; onBaseHit(battle, eb, u);
+        battle.fx.push({ x: u.x, z: LANE_Z[u.slot], kind: "rail", t: 0, life: 0.4, side, slot: u.slot });
+        cmbNote(battle, side, "shieldBeam"); cmbNote(battle, side, "shieldBeamDmg", Math.round(ts * 0.15 * lm));
+        break;
+      }
+      default: break;
+    }
+    tm.casts += 1;
+    triggerAmps(battle, u);
+  }
+
+  // Offense amplifiers (DG-310/407/510/606): while their window is open, every OTHER ally cast triggers a small bonus.
+  function triggerAmps(battle, caster) {
+    if (battle.ampDepth > 0) return;
+    battle.ampDepth = 1;
+    battle.units.forEach((a) => {
+      if (!a.alive || a.side !== caster.side || a.castAmpT <= 0 || a.uid === caster.uid) return;
+      const side = a.side;
+      const foes = livingFront(battle, 1 - side);
+      const lm = L(a.level, 1, 1.15, 1.3) * (CMB_K[a.def.combo_tag] || 1);
+      const pa = powOf(a);
+      if (a.id === "DG-310") {
+        const t = foes.slice().sort((x, y) => powOf(y) - powOf(x))[0];
+        if (t) { shoot(battle, a, t, 0, "normal"); hurtUnit(battle, t, pa * 0.6 * lm, "normal", a, true); cmbNote(battle, side, "ampTrig"); }
+      } else if (a.id === "DG-407") {
+        if (!caster.pilot) { caster.powBuff = Math.max(caster.powBuff, Math.min(0.9, 0.25 * lm)); caster.powBuffT = Math.max(caster.powBuffT, 4); floatText(battle, caster.x, caster.z, "POW+", "#ffe08a"); cmbNote(battle, side, "ampTrig"); }
+      } else if (a.id === "DG-510") {
+        const pool = battle.units.filter((o) => o.alive && o.side === side && !o.clone && !o.drone && !o.pilot && o.uid !== caster.uid && o.uid !== a.uid);
+        if (pool.length) { const o = pool[Math.floor(rnd(battle) * pool.length)]; haste(battle, a, o, 1); cmbNote(battle, side, "ampTrig"); }
+      } else if (a.id === "DG-606") {
+        const t = nearestFront(battle, a, 1 - side, 99);
+        if (t) { shoot(battle, a, t, 0, "normal"); hurtUnit(battle, t, pa * 0.45 * lm, "normal", a, true); }
+        else {
+          const eb = battle.bases[1 - side];
+          const done = hurtBase(battle, eb, pa * 0.45 * lm, "normal", false);
+          battle.bases[side].dealt += done; a.dmgBase += done; onBaseHit(battle, eb, a);
+        }
+        cmbNote(battle, side, "ampTrig");
+      }
+    });
+    battle.ampDepth = 0;
+  }
+
   // ---------------------------------------------------------------- channels and zones
   function channelTick(battle, u, dt) {
     if (u.id === "DG-302") {
@@ -1902,7 +2327,7 @@
         u.beamTick = 0.5;
         livingFront(battle, 1 - u.side).forEach((o) => {
           if (Math.abs(o.z - u.z) <= 1.5) {
-            hurtUnit(battle, o, powOf(u) * u.beamMult, "fire", u, true);
+            hurtUnit(battle, o, powS(u) * u.beamMult, "fire", u, true);
             applyBurnUnit(battle, o, u);
           }
         });
@@ -1917,7 +2342,7 @@
           t.mark = 0.6;
           t.markSide = u.side;
           t.markBy = u.uid;
-          const dmg = powOf(u) * u.streamMult * packetMult(u, t);
+          const dmg = powS(u) * u.streamMult * packetMult(u, t);
           hurtUnit(battle, t, dmg, "normal", u, true);
         }
       }
@@ -1929,8 +2354,8 @@
         const foes = livingFront(battle, 1 - u.side);
         if (foes.length) {
           const t = foes[Math.floor(rnd(battle) * foes.length)];
-          hurtUnit(battle, t, powOf(u) * 0.7, "explosion", u, true);
-          splash(battle, u, t, powOf(u) * 0.35, 2, "skill");
+          hurtUnit(battle, t, powS(u) * 0.7, "explosion", u, true);
+          splash(battle, u, t, powS(u) * 0.35, 2, "skill");
           burst(battle, t.x, t.z, "explosion");
         }
       }
@@ -1941,7 +2366,7 @@
         const t = nearestFront(battle, u, 1 - u.side, skillReach(u, 0.5));
         if (t) {
           shoot(battle, u, t, 0, "fire");
-          hurtUnit(battle, t, powOf(u) * (u.level >= 3 ? 0.7 : 0.6), "fire", u, true);
+          hurtUnit(battle, t, powS(u) * (u.level >= 3 ? 0.7 : 0.6), "fire", u, true);
           applyBurnUnit(battle, t, u);
         }
       }
@@ -1951,7 +2376,7 @@
         u.chanGap = 0.6;
         const k = u.volleyIdx;
         u.volleyIdx += 1;
-        const dmg = powOf(u) * L(u.level, 0.7, 0.8, 0.9);
+        const dmg = powS(u) * L(u.level, 0.7, 0.8, 0.9);
         for (let lane = 0; lane < 3; lane++) {
           // One shell per lane per volley; successive volleys walk through the enemy fronts of that lane (highest HP first).
           const inLane = livingFront(battle, 1 - u.side).filter((o) => o.slot === lane).sort((a, b) => b.hp - a.hp);
@@ -1974,14 +2399,14 @@
         if (z.tick <= 0 && z.t > -0.001) {
           z.tick += 0.5;
           foes.forEach((o) => {
-            if (Math.abs(o.z - z.z) <= 1.1) { hurtUnit(battle, o, powOf(z.owner) * z.pct, "fire", z.owner, true); applyBurnUnit(battle, o, z.owner); }
+            if (Math.abs(o.z - z.z) <= 1.1) { hurtUnit(battle, o, powS(z.owner) * z.pct, "fire", z.owner, true); applyBurnUnit(battle, o, z.owner); }
           });
         }
       } else if (z.kind === "pillar") {
         z.tick -= dt;
         if (z.tick <= 0) {
           z.tick += 0.5;
-          areaDmg(battle, z.owner, z.x, z.z, z.r, powOf(z.owner) * z.pct, "fire", true);
+          areaDmg(battle, z.owner, z.x, z.z, z.r, powS(z.owner) * z.pct, "fire", true);
         }
       } else if (z.kind === "magnet") {
         foes.forEach((o) => {
@@ -2014,7 +2439,7 @@
         foes.forEach((o) => {
           if (Math.abs(o.z - z.z) <= 1.1 && o.x >= lo && o.x <= hi && set.indexOf(o.uid) < 0) {
             set.push(o.uid);
-            areaDmg(battle, z.owner, o.x, o.z, rad(z.owner, 1.8), powOf(z.owner) * mult, "explosion", false);
+            areaDmg(battle, z.owner, o.x, o.z, rad(z.owner, 1.8), powS(z.owner) * mult, "explosion", false);
             burst(battle, o.x, o.z, "explosion");
           }
         });
@@ -2119,7 +2544,9 @@
     target.burnSide = src.side;
     target.burnSrc = src;
     target.burnSlow = !!(src.battleRef && bagN(src.battleRef, src.side, "RL-2-06"));
-    target.burn = Math.min(cap, target.burn + add);
+    target.burnSlowK = src.battleRef && src.battleRef.arch ? src.battleRef.arch[src.side].res.burnSlow : 0;
+    const bp = src.battleRef && src.dtype === "fire" ? ((src.battleRef.mods[src.side] || {}).burnPlus || 0) : 0;
+    target.burn = Math.min(cap, target.burn + add * (1 + bp));
     if (src.id === "DG-205" && src.throttle > 0) { target.burnHold = battle.time + src.throttle; note(battle, "burn-hold"); }
   }
   function applyBurnBase(base, src) {
@@ -2128,7 +2555,9 @@
     base.burnCap = Math.max(base.burnCap, Math.max(1, Math.round(pow * 0.3)));
     base.burnSide = src.side;
     base.burnSlow = !!(src.battleRef && bagN(src.battleRef, src.side, "RL-2-06"));
-    base.burn = Math.min(base.burnCap, base.burn + add);
+    base.burnSlowK = src.battleRef && src.battleRef.arch ? src.battleRef.arch[src.side].res.burnSlow : 0;
+    const bp = src.battleRef && src.dtype === "fire" ? ((src.battleRef.mods[src.side] || {}).burnPlus || 0) : 0;
+    base.burn = Math.min(base.burnCap, base.burn + add * (1 + bp));
   }
   // Core Heat (DG-405): Burn damage dealt by that side +15% (one bonus per side, no stacking).
   function burnMult(battle, side) {
@@ -2136,12 +2565,13 @@
   }
   function applyPoison(target, stacks, src) {
     if (!target || !target.alive) return;
-    target.poison = Math.min(POISON_CAP, target.poison + stacks);
+    const pp = src.battleRef && src.dtype === "poison" ? ((src.battleRef.mods[src.side] || {}).poisonPlus || 0) : 0;
+    target.poison = Math.min(POISON_CAP, target.poison + stacks + pp);
     target.poisonPow = powOf(src);
     target.poisonFrom = src.id;
     target.poisonSrc = src;
     target.poisonFromLevel = src.level || 1;
-    target.poisonLife = 4 + (src.battleRef ? 1 * bagN(src.battleRef, src.side, "RL-2-07") : 0);
+    target.poisonLife = 4 + (src.battleRef ? 1 * bagN(src.battleRef, src.side, "RL-2-07") + (src.battleRef.arch ? src.battleRef.arch[src.side].res.poisonDur : 0) : 0);
     target.poisonSide = src.side;
     target.poisonT = 1;
   }
@@ -2174,6 +2604,7 @@
   // Heals go through here: heal-cut (strongest of the debuffs), RL-2-07 corrosion (-30%) and DG-604 re-poison.
   function healUnit(battle, u, amount, from) {
     let cut = u.healCut;
+    if (from && battle.curSm) amount *= battle.curSm;
     const gain = Math.max(0, Math.min(amount * (1 - cut), u.maxHp - u.hp));
     u.hp += gain;
     if (amount > 0 && u.poison > 0 && u.poisonFrom === "DG-604" && u.poisonHealT <= 0 && u.poisonSrc) {
@@ -2275,7 +2706,15 @@
     battle.floats.forEach((f) => { f.t += dt; f.y -= dt * 28; });
     battle.floats = battle.floats.filter((f) => f.t < 0.8);
   }
+  // v14: damage numbers of the same colour on the same unit within 0.3 s are merged into ONE number (burn / poison ticks and multi-hits no longer stack).
   function floatText(battle, x, z, text, color) {
+    const n = +text;
+    if (text !== "" && !isNaN(n)) {
+      for (let i = battle.floats.length - 1; i >= 0 && i >= battle.floats.length - 8; i--) {
+        const f = battle.floats[i];
+        if (Math.abs(f.x - x) < 0.4 && Math.abs(f.z - z) < 0.4 && f.color === color && f.t < 0.3 && !isNaN(+f.text)) { f.text = String(+f.text + n); return; }
+      }
+    }
     if (battle.floats.length > 60) return;
     battle.floats.push({ x, z, text, color, t: 0, y: 0 });
   }
@@ -2369,6 +2808,7 @@
     return r;
   }
 
+  const INTERNAL = { applyMaxHp, adjacentAllies, addShield, floatText, kill, powOf, applyBurnUnit, applyPoison, nearestFront, areaDmg, rad, burst, livingFront, shoot, hurtUnit, cast, reviveNow, healUnit, lowestBack, densestFront, respawn, note };
   global.DigiCombat = { GARRISON, GARRISON_CAP, DEATH_COST, COVER_R, NEAR_COVER, COVER_DR, DR_CAP, BASE_START, BASE_STEP, baseFor, FRONT_MULT, TIMEOUT, W, LANE_Z, BACK_X, BASE_X, FRONT_X,
-    MAX_UNITS, FUEL_CAP, DRONE_CAP, sideX, slotPos, createBattle, step, simulate, levelMult, ARENAS, getArena, RELIC_UNIQUE, relicCounts, mulberry, powOf, dmgReduction, hurtUnit, makeBase };
+    MAX_UNITS, FUEL_CAP, DRONE_CAP, HASTE_CAP, reviveNow, smOf, teamShield, CMB_K, get I() { return INTERNAL; }, sideX, slotPos, createBattle, step, simulate, levelMult, ARENAS, getArena, RELIC_UNIQUE, relicCounts, mulberry, powOf, dmgReduction, hurtUnit, makeBase };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,4 +1,4 @@
-/* Digigirl render v9 (status badges, prep effect pills, battle inspector). Was v6. Systems first: readable 2.5D board, back row behind the base, no overlapping text. */
+/* Digigirl render v14 (slot-staggered floating numbers, archetype highlight on prep cells). Was v13 (inspector card moved to the anchored DOM tooltip). Was v9 (status badges, prep effect pills, battle inspector). Was v6. Systems first: readable 2.5D board, back row behind the base, no overlapping text. */
 (function (global) {
   const images = {};
   const C = global.DigiCombat;
@@ -176,6 +176,7 @@
     const need = ctx.measureText(name + " แตกแล้ว").width + 24;
     const bw = Math.max(170, need);
     const x = clampX(lab.x, bw);
+    baseLabelRects[side] = { x: x - bw / 2 - 3, y: y - 3, w: bw + 6, h: 52 }; // floats / status pills keep out of the base panels
     ctx.fillStyle = "rgba(8, 12, 20, 0.92)";
     ctx.fillRect(x - bw / 2, y, bw, 46);
     ctx.strokeStyle = broken ? "#ff6b7d" : color;
@@ -211,6 +212,7 @@
     ctx.fillStyle = b && b.burn > 0 ? "#ffb15a" : "#b9d3e6";
     ctx.fillText(parts.join(" · "), x, y + 41);
   }
+  const baseLabelRects = [];
   function clampX(x, bw) { return Math.max(bw / 2 + 6, Math.min(cam.w - bw / 2 - 6, x)); }
 
   // Sprites are pre-scaled once per (unit, height bucket) into small canvases: drawing the 640 px portraits straight every frame is the slowest part of a frame.
@@ -277,10 +279,20 @@
     const label = "LV" + u.level;
     ctx.font = "700 12px Kanit, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = u.selected ? "#ffd98a" : "rgba(8, 12, 20, 0.85)";
-    ctx.fillRect(p.x - 18, p.y + 8, 36, 16);
-    ctx.fillStyle = u.selected ? "#1a1206" : "#e8f2fb";
-    ctx.fillText(label, p.x, p.y + 21);
+    const lv4 = u.level >= 4;
+    if (lv4) {
+      // LV4 badge: gold plate with a star, clearly different from LV1-3
+      const g = ctx.createLinearGradient(p.x - 24, 0, p.x + 24, 0);
+      g.addColorStop(0, "#ffb300"); g.addColorStop(0.5, "#fff0a0"); g.addColorStop(1, "#ffb300");
+      ctx.fillStyle = g; ctx.fillRect(p.x - 24, p.y + 8, 48, 16);
+      ctx.strokeStyle = "#fff6c8"; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - 24, p.y + 8, 48, 16);
+      ctx.fillStyle = "#2a1800"; ctx.fillText("★ LV4", p.x, p.y + 21);
+    } else {
+      ctx.fillStyle = u.selected ? "#ffd98a" : "rgba(8, 12, 20, 0.85)";
+      ctx.fillRect(p.x - 18, p.y + 8, 36, 16);
+      ctx.fillStyle = u.selected ? "#1a1206" : "#e8f2fb";
+      ctx.fillText(label, p.x, p.y + 21);
+    }
     // v12: prep board shows each unit's effective HP and POW under the LV tag.
     if (u.statHp !== undefined) {
       ctx.font = "700 11px Kanit, sans-serif";
@@ -499,31 +511,46 @@
   }
   function overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
-  // Floating numbers: newest first, skip any that would overlap another float.
+  // Floating numbers (v14): every float gets a persistent SLOT inside its unit's group (0 centre, 1 left, 2 right, 3 centre-up, ...) so numbers that
+  // appear together sit side by side instead of stacking; then any float that would still touch a bar / badge / another float is lifted.
+  const SLOT_DX = [0, -34, 34, 0, -34, 34, -68, 68];
+  const SLOT_DY = [0, -10, -10, -22, -32, -32, -20, -20];
   const floatRects = [];
   function drawFloats(ctx, battle) {
     const placed = [];
     floatRects.length = 0;
     ctx.font = "700 16px Kanit, sans-serif";
     ctx.textAlign = "center";
+    const groups = {};
+    battle.floats.forEach((f) => { const k = Math.round(f.x * 1.5) + "," + Math.round(f.z * 1.5); (groups[k] = groups[k] || []).push(f); });
+    Object.keys(groups).forEach((k) => {
+      const list = groups[k];
+      const used = {};
+      list.forEach((f) => { if (f.slot !== undefined) used[f.slot] = true; });
+      list.forEach((f) => { if (f.slot === undefined) { let n = 0; while (used[n]) n++; f.slot = n; used[n] = true; } });
+    });
     for (let i = battle.floats.length - 1; i >= 0; i--) {
       const f = battle.floats[i];
       const p = project(f.x, f.z);
-      const y = p.y - cam.unitH * 0.75 + f.y;
-      const w = ctx.measureText(f.text).width + 4;
-      let rect = { x: p.x - w / 2, y: y - 15, w, h: 18 };
+      const sl = f.slot % SLOT_DX.length;
+      const y = p.y - cam.unitH * 0.75 + f.y + SLOT_DY[sl] - Math.floor(f.slot / SLOT_DX.length) * 26;
+      const px = p.x + SLOT_DX[sl];
+      const w = ctx.measureText(f.text).width + 6;
+      let rect = { x: px - w / 2, y: y - 15, w, h: 19 };
       let fy = y;
-      // v12: lift a floating number off HP bars, CD bars, HP/POW labels and status pills instead of drawing over them.
       const blocked = (r) => placed.some((q) => overlap(q, r)) || barLabelRects.some((q) => overlap(q, r)) || badgeRects.some((q) => overlap(q, r));
-      for (let k = 0; k < 8 && blocked(rect); k++) { fy -= 9; rect = { x: rect.x, y: rect.y - 9, w, h: 18 }; }
+      for (let k = 0; k < 10 && blocked(rect); k++) {
+        const dy = baseLabelRects.some((q) => q && overlap(q, rect)) ? 12 : -10; // inside a base panel: move down out of it, otherwise lift
+        fy += dy; rect = { x: rect.x, y: rect.y + dy, w, h: 19 };
+      }
       if (blocked(rect)) continue;
       placed.push(rect);
       floatRects.push(rect);
       ctx.globalAlpha = Math.max(0, 1 - f.t / 0.8);
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillText(f.text, p.x + 1, fy + 1);
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillText(f.text, px + 1, fy + 1);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, p.x, fy);
+      ctx.fillText(f.text, px, fy);
       ctx.globalAlpha = 1;
     }
   }
@@ -561,6 +588,30 @@
       ctx.setLineDash(occupied ? [] : [5, 4]);
       ctx.strokeRect(r.x, r.y, r.w, r.h);
       ctx.setLineDash([]);
+      // v14 archetype highlight: green = receives from the hovered unit, blue = feeds the hovered unit, white = the hovered unit itself
+      const hl = extra && extra.hl ? extra.hl[r.index] : null;
+      const self = extra && extra.hlSelf === r.index;
+      if (hl || self) {
+        const col = self ? "#ffffff" : hl === "feeds" ? "#6dff9a" : hl === "fedBy" ? "#6db8ff" : "#ffd166";
+        ctx.save();
+        ctx.shadowColor = col; ctx.shadowBlur = 14;
+        ctx.strokeStyle = col; ctx.lineWidth = 3.5;
+        ctx.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+        ctx.restore();
+        ctx.fillStyle = col + "22";
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        if (!self) {
+          // compact corner chip (never over the unit name / HP): ▶ receives from the hovered unit, ◀ feeds it, ≈ same archetype
+          const txt = hl === "feeds" ? "▶" : hl === "fedBy" ? "◀" : "≈";
+          ctx.font = "700 11px Kanit, sans-serif";
+          ctx.fillStyle = "rgba(8,12,20,0.95)";
+          ctx.fillRect(r.x - 2, r.y - 8, 18, 16);
+          ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.strokeRect(r.x - 2, r.y - 8, 18, 16);
+          ctx.fillStyle = col;
+          if (txt === "≈") { ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, r.x + 7, r.y + 0.5); ctx.textBaseline = "alphabetic"; }
+          else { const d = txt === "▶" ? 1 : -1; ctx.beginPath(); ctx.moveTo(r.x + 7 - 4 * d, r.y - 4); ctx.lineTo(r.x + 7 + 4 * d, r.y); ctx.lineTo(r.x + 7 - 4 * d, r.y + 4); ctx.closePath(); ctx.fill(); }
+        }
+      }
     });
   }
   function drawShopLabels(ctx, extra) {
@@ -856,6 +907,11 @@
     if (u.hack > 0) out.push({ t: "โดนแฮ็ก", k: "debuff" });
     if (u.taunt > 0) out.push({ t: "โดนยั่ว", k: "debuff" });
     if (u.mark > 0) out.push({ t: "ถูกล็อกเป้า", k: "debuff" });
+    if (u.tmark > 0) out.push({ t: "มาร์กเป้า", k: "gold" });
+    if (u.cdSlowT > 0) out.push({ t: "ท่าช้าลง", k: "debuff" });
+    if (u.plagueT > 0) out.push({ t: "โรคระบาด", k: "poison" });
+    if (u.burnAmpT > 0) out.push({ t: "ไฟ x2", k: "burn" });
+    if (u.castAmpT > 0) out.push({ t: "ตามท่าเพื่อน", k: "mode" });
     if (u.inVent) out.push({ t: "ช่องลมไฟ", k: "burn" });
     return out;
   }
@@ -876,6 +932,7 @@
   const badgeRects = [];
   function drawStatusBadges(ctx, battle) {
     badgeRects.length = 0;
+    baseLabelRects.forEach((r) => { if (r) badgeRects.push(r); });
     const fs = 11, h = fs + 6;
     // HP bars and HP numbers under the feet are reserved
     battle.units.forEach((u) => {
@@ -892,32 +949,32 @@
       if (!u.alive) return;
       let st = unitStatuses(u, battle);
       if (!st.length) return;
-      if (st.length > 6) st = st.slice(0, 5).concat([{ t: "+" + (st.length - 5), k: "cover" }]);
+      if (st.length > 3) st = st.slice(0, 2).concat([{ t: "+" + (st.length - 2), k: "cover" }]);
       const p = project(u.x, u.z);
       const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.clone ? 0.75 : 1) * (u.drone ? 0.62 : 1);
       items.push({ u, st, x: p.x, y: p.y, top: p.y - tall, tall });
     });
     items.sort((a, b) => b.u.z - a.u.z || a.x - b.x);
     ctx.font = "700 " + fs + "px Kanit, sans-serif";
-    items.forEach((it) => {
-      const ws = it.st.map((b) => ctx.measureText(b.t).width + 10);
+    const planFor = (it, st, strict) => {
+      const ws = st.map((b) => ctx.measureText(b.t).width + 10);
       const gap = 2;
       const rowW = (idx) => idx.reduce((s, i) => s + ws[i] + gap, 0) - gap;
-      const all = it.st.map((_, i) => i);
+      const all = st.map((_, i) => i);
       // candidate layouts: one row, or two balanced rows
       const layouts = [all.map((_, i) => i)].map(() => [all]);
-      if (it.st.length >= 3) {
-        const half = Math.ceil(it.st.length / 2);
+      if (st.length >= 3) {
+        const half = Math.ceil(st.length / 2);
         layouts.push([all.slice(0, half), all.slice(half)]);
       }
-      if (it.st.length >= 5) layouts.push([all.slice(0, 3), all.slice(3)]);
+      if (st.length >= 5) layouts.push([all.slice(0, 3), all.slice(3)]);
       const cands = [];
       layouts.forEach((rows, li) => {
         const maxW = Math.max(...rows.map(rowW));
         const totalH = rows.length * (h + 2);
         const add = (x0, yTop, pri) => cands.push({ rows, maxW, totalH, x0, yTop, pri });
         // above the head (preferred): stays attached to its own unit
-        for (let k = 0; k < 3; k++) add(it.x - maxW / 2, it.top - 4 - totalH - k * 7, 0 + li * 0.15 + k * 0.25);
+        for (let k = 0; k < 6; k++) add(it.x - maxW / 2, it.top - 4 - totalH - k * 9, 0 + li * 0.15 + k * 0.25);
         // beside the upper body, right then left
         add(it.x + it.tall * 0.36 + 4, it.top - totalH - 2, 1.2 + li * 0.15);
         add(it.x - it.tall * 0.36 - 4 - maxW, it.top - totalH - 2, 1.3 + li * 0.15);
@@ -934,17 +991,25 @@
         if (box.x < 4 || box.x + box.w > cam.w - 4) continue;
         if (!badgeRects.some((r) => overlap(r, box))) { spot = c; break; }
       }
+      if (!spot && strict) return null;
       if (!spot) {
         // nothing free: stay attached above the owner's head (never drift to another lane)
         spot = cands.find((c) => c.yTop < it.top && Math.abs(c.x0 + c.maxW / 2 - it.x) < 1) || cands[0];
       }
+      return { spot, ws, rowW, gap, st };
+    };
+    items.forEach((it) => {
+      // declutter: full list -> first pill + "+k" -> only "+n"; each step only if the previous found no free spot
+      const n = it.st.length;
+      const plan = planFor(it, it.st, true) || (n > 2 ? planFor(it, [it.st[0], { t: "+" + (n - 1), k: "cover" }], true) : null) || (n > 1 ? planFor(it, [{ t: "+" + n, k: "cover" }], true) : null) || planFor(it, it.st, false);
+      const { spot, ws, rowW, gap } = plan; const stDraw = plan.st;
       badgeRects.push({ x: spot.x0 - 1, y: spot.yTop - 1, w: spot.maxW + 2, h: spot.totalH + 2 });
       spot.rows.forEach((idx, ri) => {
         const rw = rowW(idx);
         let x = spot.x0 + (spot.maxW - rw) / 2;
         const cy = spot.yTop + (ri + 1) * (h + 2) - 2;
         idx.forEach((i) => {
-          pill(ctx, it.st[i].t, x + ws[i] / 2, cy, BADGE_STYLE[it.st[i].k] || BADGE_STYLE.buff, fs);
+          pill(ctx, stDraw[i].t, x + ws[i] / 2, cy, BADGE_STYLE[stDraw[i].k] || BADGE_STYLE.buff, fs);
           x += ws[i] + gap;
         });
       });
@@ -965,6 +1030,7 @@
       placed.push({ x: p.x - 19, y: p.y + 7, w: 38, h: 18 });
       if (u.statHp !== undefined) placed.push({ x: p.x - 40, y: p.y + 25, w: 80, h: 15 });
       placed.push({ x: p.x - tall * 0.28, y: p.y - tall, w: tall * 0.56, h: tall * 0.95 });
+      if (u.relic) placed.push({ x: p.x + tall * 0.2, y: p.y - tall - 4, w: 22, h: 20 });
     });
     const order = figs.slice().sort((a, b) => b.z - a.z || a.x - b.x);
     order.forEach((u) => {
@@ -976,6 +1042,16 @@
         ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
         ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.ellipse(p.x, p.y - tall * 0.5, tall * 0.42, tall * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      // one compact relic badge per unit (numbers are in the tooltip), never a text stack
+      if (u.relic) {
+        const bx = p.x + tall * 0.2 + 11, by = p.y - tall + 6;
+        ctx.save();
+        ctx.fillStyle = "rgba(40,28,6,0.92)"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath(); ctx.moveTo(bx, by - 5); ctx.lineTo(bx + 4, by); ctx.lineTo(bx, by + 5); ctx.lineTo(bx - 4, by); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
       if (!pills.length) return;
@@ -1023,41 +1099,10 @@
   }
   // Battle inspector: click/hover a unit during battle to read every active effect and its current stats.
   function drawInspector(ctx, battle, uid) {
+    // v13: the details card is the DOM tooltip anchored next to the unit (game.js); the canvas only draws the highlight ring.
     const u = battle.units.find((o) => o.uid === uid);
     if (!u) return;
-    const st = unitStatuses(u, battle);
-    const lines = [];
-    const name = u.drone ? "โดรนไวรัส" : u.def.th;
-    lines.push({ t: name + " LV" + u.level + (u.side === 0 ? " · ฝั่งเรา" : " · ฝั่งศัตรู") + (u.row === "front" ? " · แนวหน้า" : " · หลังฐาน"), c: "#ffd98a", b: true });
-    if (!u.alive) lines.push({ t: "ตาย · CD เกิด เหลือ " + Math.max(0, Math.ceil(u.respawn)) + " วิ", c: "#9ad8ff" });
-    else if (!u.drone && !u.pilot && u.skillCd < 900) lines.push({ t: "CD ท่า " + u.cd + " วิ · ชาร์จแล้ว " + Math.round(100 * Math.max(0, Math.min(1, 1 - u.skillCd / u.cd))) + "%", c: "#38bdf8" });
-    if (u.row !== u.def.row_key && !u.clone) lines.push({ t: u.row === "back" ? "อยู่นอกแถวแนะนำ: ยิงและใช้ท่าข้ามสนามจากหลังฐานได้" : "อยู่นอกแถวแนะนำ: ได้โบนัส POW แนวหน้า และใช้ท่าได้ตามปกติ", c: "#c9a6ff" });
-    const pow = C.powOf(u);
-    lines.push({ t: "HP " + Math.round(Math.max(0, u.hp)) + "/" + Math.round(u.maxHp) + "   POW " + Math.round(pow) + "   FR " + u.fr.toFixed(2), c: "#f4f7fb" });
-    if (st.length) st.forEach((s) => lines.push({ t: "• " + s.t, c: (BADGE_STYLE[s.k] || BADGE_STYLE.buff).fg, k: s.k }));
-    else lines.push({ t: "• ไม่มีบัฟ/ดีบัฟตอนนี้", c: "#9fb3c6" });
     const p = project(u.alive ? u.x : u.homeX, u.alive ? u.z : u.homeZ);
-    ctx.font = "600 13px Kanit, sans-serif";
-    let w = 0;
-    lines.forEach((l) => { ctx.font = (l.b ? "700" : "600") + " 13px Kanit, sans-serif"; w = Math.max(w, ctx.measureText(l.t).width); });
-    w += 20;
-    const h = lines.length * 18 + 12;
-    // Dock the battle inspector in the empty band under the board so it never covers units or status badges.
-    let x = Math.round((cam.w - w) / 2);
-    x = Math.max(270, Math.min(x, cam.w - w - 270));
-    let y = cam.h - 96 - h;
-    if (y < 124) y = 124;
-    ctx.fillStyle = "rgba(6, 10, 18, 0.95)";
-    ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8); else ctx.rect(x, y, w, h);
-    ctx.fill(); ctx.stroke();
-    ctx.textAlign = "left";
-    lines.forEach((l, i) => {
-      ctx.font = (l.b ? "700" : "600") + " 13px Kanit, sans-serif";
-      ctx.fillStyle = l.c;
-      ctx.fillText(l.t, x + 10, y + 22 + i * 18);
-    });
     // highlight ring
     ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 26, 10, 0, 0, Math.PI * 2); ctx.stroke();
