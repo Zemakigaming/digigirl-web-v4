@@ -36,6 +36,8 @@
   let arena = C.ARENAS[0];
   let arenaAi = null;
   let aiBoard = null;
+  let arenaPool = null; // v15: pool of 11 equal-gold Arena AIs (js/arena.js); the opponent is picked from it every round
+  let losses = 0;
   let paused = false;
   let board = emptyBoard();
   let bench = [];
@@ -79,6 +81,7 @@
     canvas.height = window.innerHeight;
   }
   window.addEventListener("resize", resize);
+  window.addEventListener("resize", () => { if (screen === "battle") drawRelicBag(); }); // v15: re-fit the one-row enemy relic strip
   resize();
 
   function income() { return Run.income(S); }
@@ -233,7 +236,7 @@
   }
 
   function setShopUi(on) {
-    ["shopPanel", "comboStrip", "bench", "info", "btnReroll", "btnLock", "btnSell", "btnFight"].forEach((id) => show(id, on));
+    ["shopPanel", "bench", "btnReroll", "btnLock", "btnSell", "btnFight"].forEach((id) => show(id, on)); // v15: team archetype panel + combo strip removed (Batomon has no team synergy panel)
     show("btnSpeed", !on);
     show("btnPause", !on);
     show("odds", on);
@@ -258,7 +261,7 @@
     pickArena();
     const rs = Run.roundStart(S, Math.random); // income, interest, relic gold, unit/commander gold, eggs (same code the Arena AI uses)
     roundGoldInfo = rs;
-    if (mode === "room") aiShop(); else aiBoard = E.aiTurn(arenaAi, round, Math.random);
+    if (mode === "room") aiShop(); else { DigiArena.advance(arenaPool, round, Math.random); arenaAi = null; aiBoard = null; } // v15: every pool AI shops; the opponent is matched at fight start
     Run.rollShop(S, Math.random);
     noteMythicSeen();
     hint = "รอบ " + round + " · ได้ทอง +" + rs.total + " (รายได้ " + rs.income + (rs.interest ? " · ดอกเบี้ย " + rs.interest : "") + (rs.relic ? " · Relic " + rs.relic : "") + (rs.extra ? " · ผบ. " + rs.extra : "") + ")" + (rs.notes.length ? " · " + rs.notes.join(" · ") : "");
@@ -351,8 +354,28 @@
     if (bagEl) bagEl.classList.toggle("battleBag", screen === "battle");
     const foe = document.getElementById("foeRelics");
     if (foe) {
-      if (screen === "battle" && battle && battle.enemyRelicsShown && battle.enemyRelicsShown.length) foe.innerHTML = "<span class='rbLabel'>Relic คู่แข่ง</span>" + relicBagHtml(battle.enemyRelicsShown, battle.enemyPermShown);
-      else foe.innerHTML = "";
+      // v15: enemy relics sit under the top-right HUD in ONE row (never over the enemy base panel); extra chips fold into a "+N" chip.
+      const show = screen === "battle" && battle && battle.enemyRelicsShown && battle.enemyRelicsShown.length;
+      const key = show ? battle.enemyRelicsShown.join(",") + "|" + innerWidth + "x" + innerHeight : "";
+      if (foe.dataset.key !== key) {
+        foe.dataset.key = key;
+        if (!show) foe.innerHTML = "";
+        else {
+          const hr = document.getElementById("hudRight");
+          foe.style.top = Math.round((hr ? hr.getBoundingClientRect().bottom : 56) + 6) + "px";
+          foe.innerHTML = "<span class='rbLabel'>Relic คู่แข่ง</span>" + relicBagHtml(battle.enemyRelicsShown, battle.enemyPermShown);
+          const chips = [...foe.querySelectorAll(".rbChip")];
+          const rowTop = (foe.querySelector(".rbLabel") || chips[0]).offsetTop;
+          const over = () => chips.filter((c) => c.isConnected && c.offsetTop > rowTop + 10);
+          if (over().length) {
+            const more = document.createElement("span"); more.className = "rbChip s1 rbMore"; more.innerHTML = "<span class='rbName'>+99</span>"; foe.appendChild(more); // sized like the final chip while measuring
+            const hidden = [];
+            for (let i = chips.length - 1; i >= 0 && (over().length || more.offsetTop > rowTop + 10); i--) { hidden.unshift(chips[i].querySelector(".rbName").textContent + (chips[i].querySelector(".rbN") ? " " + chips[i].querySelector(".rbN").textContent : "")); chips[i].remove(); }
+            more.innerHTML = "<span class='rbName'>+" + hidden.length + "</span><span class='rbTip'><b>Relic คู่แข่งอื่น ๆ</b><br>" + hidden.join(" · ") + "</span>";
+            more.tabIndex = 0;
+          }
+        }
+      }
     }
   }
   function drawShop() {
@@ -503,6 +526,7 @@
   }
   function drawComboPanel() {
     const body = document.getElementById("infoBody");
+    if (!body) return; // v15: the left team archetype panel is removed (hover highlights and unit tags stay)
     const rc = A.roleCounts(board.filter(Boolean).map((u) => ({ id: u.id, tags: u.tags })));
     const keys = Object.keys(rc).filter((k) => k !== "myth").sort((a, b) => (rc[b].E + rc[b].F + rc[b].P) - (rc[a].E + rc[a].F + rc[a].P) || (a < b ? -1 : 1));
     const mythOn = board.filter(Boolean).some((u) => byId[u.id].tier === 7);
@@ -845,12 +869,18 @@
   }
 
   // Merge rule (v5): 3 x LV1 -> LV2, 2 x LV2 -> LV3. LV2 opens a stage-1 relic pick, LV3 a stage-2 pick (queued when merges chain).
+  // v15: every level-up (merge, event LV up, LV4 source) queues a pick-1-of-3 gift. Gifts queued by Run (events) are drained here.
+  function drainGifts() {
+    (S.pendingGifts || []).forEach((g) => relicQueue.push({ unit: g.unit, stage: g.stage, lvl: g.lvl }));
+    S.pendingGifts = [];
+  }
   function tryMerge() {
+    drainGifts();
     Run.mergeAll(S, Math.random, (merged, lvl) => {
-      const stage = E.relicStageFor(byId[merged.id].tier, lvl);
-      relicQueue.push({ unit: merged, stage });
+      const stage = Run.giftStage(byId[merged.id].tier, lvl);
+      relicQueue.push({ unit: merged, stage, lvl });
       selected = null;
-      hint = "รวม " + byId[merged.id].th + " เป็น LV" + lvl + " · เลือก Relic ขั้น " + stage + " (" + E.RELIC_TIER_TH[stage] + ")";
+      hint = "รวม " + byId[merged.id].th + " เป็น LV" + lvl + " · ของขวัญเลเวลอัป: เลือก Relic 1 จาก " + Run.offerCount(S);
     });
     pumpRelics();
   }
@@ -863,7 +893,7 @@
       const q = relicQueue.shift();
       if (!validQueued(q)) continue;
       const def = byId[q.unit.id];
-      relicOffer = { unit: q.unit, stage: q.stage, ids: E.offerRelics(q.stage, def, bag.relics, Math.random, Run.offerCount(S)) };
+      relicOffer = { unit: q.unit, stage: q.stage, lvl: q.lvl || q.unit.level, ids: E.offerRelics(q.stage, def, bag.relics, Math.random, Run.offerCount(S)) };
       renderRelicModal();
       return;
     }
@@ -874,9 +904,9 @@
   function renderRelicModal() {
     const o = relicOffer;
     const def = byId[o.unit.id];
-    document.getElementById("relicTitle").textContent = "เลือก Relic " + tierBadge(o.stage) + " · จากการรวม " + def.th + " (T" + def.tier + ") LV" + o.unit.level;
+    document.getElementById("relicTitle").textContent = "ของขวัญเลเวลอัป · " + def.th + " (T" + def.tier + ") ขึ้น LV" + o.lvl + " · Relic " + tierBadge(o.stage);
     document.getElementById("relicTitle").className = "rt" + o.stage;
-    document.getElementById("relicSub").textContent = "เลือก 1 จาก " + o.ids.length + " · Relic จะเข้ากระเป๋า Relic ของคุณ (อยู่ทั้งรัน ไม่หายเมื่อขายตัว)";
+    document.getElementById("relicSub").textContent = "เลือก 1 จาก " + o.ids.length + " · เข้ากระเป๋า Relic อยู่ทั้งรัน (ไม่หายเมื่อขายตัว)" + (relicQueue.length ? " · ยังมีของขวัญรออีก " + relicQueue.length : "");
     document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Relic แบบ Unique มีได้ชิ้นเดียวและจะไม่ถูกเสนอซ้ำ · แบบซ้อนได้ สะสมได้หลายชิ้น · ในกระเป๋าตอนนี้ " + bag.relics.length + " ชิ้น";
     const box = document.getElementById("relicCards");
     box.innerHTML = "";
@@ -919,14 +949,16 @@
     let enemyBoard;
     let enemyRelics = [], enemyPerm = 0, enemyAiRef = null;
     if (mode === "arena") {
-      const ghost = loadGhost();
-      const use = ghost && ghost.round === round && ghost.board && ghost.board.length === CELLS;
-      // Default opponent: the equal-gold AI (it shopped at the start of this round). A saved v7 ghost board replaces it when it exists for this round.
-      enemyBoard = use ? ghost.board : aiBoard;
+      // v15: opponent = one AI of the pool (different archetype + commander from last round, matched by board strength and record).
+      // The v7 "own saved board" ghost no longer replaces it (it made you fight your own previous-run board).
+      const use = false;
+      arenaAi = DigiArena.choose(arenaPool, { round, wins, losses, power: DigiArena.power(S) }, Math.random);
+      aiBoard = arenaAi.board.slice();
+      enemyBoard = aiBoard;
       enemyRelics = use ? (ghost.relics || []) : ((arenaAi && arenaAi.relics) || []);
       enemyPerm = use ? (ghost.permPow || 0) : ((arenaAi && arenaAi.permPow) || 0);
       enemyAiRef = use ? null : arenaAi;
-      enemyName = use ? "บอร์ดที่บันทึก" : "คู่แข่ง ผบ." + cmdrName(arenaAi.commander);
+      enemyName = "คู่แข่ง ผบ." + cmdrName(arenaAi.commander) + " · " + A.archInfo(arenaAi.arch).th;
       localStorage.setItem(GHOST, JSON.stringify({ round, board, relics: bag.relics.slice(), permPow: bag.permPow }));
     } else {
       const foe = nextFoe();
@@ -973,7 +1005,7 @@
     let lost = 0;
     lastWon = result.winner === 0;
     if (result.winner === 0) wins += 1;
-    else if (result.winner === 1) { lost = lossCost(round); lives = Math.max(0, lives - lost); }
+    else if (result.winner === 1) { lost = lossCost(round); lives = Math.max(0, lives - lost); losses += 1; }
     if (mode === "arena" && arenaAi) arenaAi.lastWon = result.winner === 1;
     relicNotes = [];
     if (result.winner === 0) { const g = E.onWin(bag); if (g) relicNotes.push("นวมชัยชนะ: ทีมได้ POW ถาวรรวม +" + Math.round(bag.permPow * 100) + "%"); }
@@ -986,12 +1018,13 @@
     Run.afterBattle(S, result.winner === 0, battle, Math.random).forEach((n) => relicNotes.push(n));
     if (result.winner === 0) { Meta.onBattleWon(meta, board); saveMeta(); }
     if (eai) Run.afterBattleAi(eai, result.winner === 1, battle, Math.random);
+    if (mode === "arena" && arenaPool && arenaAi) DigiArena.afterRound(arenaPool, arenaAi, result.winner === 1, battle, Math.random); // v15: the rest of the pool gets its own results
     if (mode === "room") resolveRoom(result, lost);
     const title = result.winner === 0 ? "ชนะรอบนี้" : result.winner < 0 ? "เสมอ" : "แพ้รอบนี้";
     const how = result.enemyHp <= 0 && result.winner === 0 ? "ฐานศัตรูแตก" : result.playerHp <= 0 && result.winner === 1 ? "ฐานคุณแตก" : "หมดเวลา ตัดสินจาก HP ฐานที่เหลือเป็น %";
     const body = how + "\nฐานคุณ " + Math.round(result.playerHp) + "/" + Math.round(battle.bases[0].max) +
       " · ฐานศัตรู " + Math.round(result.enemyHp) + "/" + Math.round(battle.bases[1].max) +
-      "\nเวลา " + result.time.toFixed(0) + " วิ" + (lost ? " · เสีย " + lost + " ชีวิต" : "") + "\n" + hudRun() +
+      "\nใช้เวลา " + result.time.toFixed(0) + " วิ" + (lost ? " · เสีย " + lost + " ชีวิต" : "") + "\n" + hudRun() +
       (relicNotes.length ? "\n" + relicNotes.join(" · ") : "") + "\nทองสะสม " + gold + " · ดอกเบี้ยรอบหน้า +" + interestNow() + (teamHas("RL-1-03") && lastWon ? " · ถ้วยทอง +" + Math.min(3, E.bagCount(bag.relics, "RL-1-03")) : "");
     openModal(title, body, afterResult, recapHtml());
   }
@@ -1059,6 +1092,7 @@
     round = 1;
     lives = START_LIVES;
     wins = 0;
+    losses = 0;
     gold = 0;
     lastWon = false;
     board = emptyBoard();
@@ -1081,7 +1115,8 @@
       room.commanders[0].board = board;
       hint = "ห้องในเครื่อง รหัส " + room.code + " (ยังไม่เชื่อมต่อออนไลน์) · คนสุดท้ายที่เหลือหรือชนะครบ 10 คือผู้ชนะ";
     } else {
-      arenaAi = E.newAi(undefined, Math.random);
+      arenaAi = null;
+      arenaPool = DigiArena.create(Math.random, { playerCommander: S.commander });
       hint = "ลากยูนิตลงช่องแนวหน้าหรือหลังฐาน วางได้รวม 6 ตัว แบ่งหน้าหลังได้อิสระ";
     }
     if (startNotes.length) hint = startNotes.join(" · ") + " · " + hint;
@@ -1421,7 +1456,7 @@
     const b0 = battle.bases[0], b1 = battle.bases[1];
     const left = Math.max(0, C.TIMEOUT - battle.time);
     document.getElementById("hudLeft").innerHTML = "<b>ฐานคุณ</b> " + Math.round(b0.hp) + "/" + Math.round(b0.max) + "<br>" + hudRun();
-    document.getElementById("hudMid").innerHTML = (battle.time < C.TIMEOUT ? "เวลา " + Math.ceil(left) + " วิ" : "หมดเวลา ฐานทั้งสองฝั่งลดลง") + "<br>รอบ " + round + " · แพ้เสีย " + lossCost(round) + " ชีวิต";
+    document.getElementById("hudMid").innerHTML = (battle.time < C.TIMEOUT ? "เหลือเวลา " + Math.ceil(left) + " วิ" /* v15: header counts DOWN (time left); the summary shows time used */ : "หมดเวลา ฐานทั้งสองฝั่งลดลง") + "<br>รอบ " + round + " · แพ้เสีย " + lossCost(round) + " ชีวิต";
     document.getElementById("hudRight").innerHTML = "<b>ฐาน" + enemyName + "</b> " + Math.round(b1.hp) + "/" + Math.round(b1.max) + "<br>" + (mode === "room" ? "ห้อง " + room.code : "Arena");
     document.getElementById("hint").textContent = battle.log ? "ล่าสุด: " + battle.log : "แนวหน้ากำลังเข้าปะทะ";
   }
@@ -1518,7 +1553,8 @@
       relicOffer: relicOffer ? { stage: relicOffer.stage, ids: relicOffer.ids.slice(), unit: relicOffer.unit.id } : null,
       relics: bag.relics.slice(), permPow: bag.permPow, bargainUsed: bag.bargainUsed,
       commander, streak: S.streak, tickets: S.tickets, rank: Run.rank(S), odds: Run.oddsRow(S), events: S.events, eventLog: S.eventLog, flags: S.flags, extended: S.extended,
-      ai: aiState(), rerollCost: rerollCost(),
+      ai: aiState(), rerollCost: rerollCost(), losses,
+      opponent: arenaAi ? { commander: arenaAi.commander, arch: arenaAi.arch } : null, poolHistory: arenaPool ? arenaPool.history.slice() : [],
     }),
   };
 

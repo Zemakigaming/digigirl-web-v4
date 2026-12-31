@@ -18,8 +18,9 @@
     const shop = mode === "shop";
     const x0 = -0.8;
     const x1 = shop ? 10.2 : C.W + 0.8;
-    const L = shop ? 292 : 24;
-    const R = shop ? w - 292 : w - 24;
+    // v15: in the shop the shop panel + bench sit on the LEFT next to the player's half (css #shopPanel / #leftCol), the right side is free.
+    const L = shop ? (w <= 1100 ? 454 : 498) : 24;
+    const R = shop ? w - 24 : w - 24;
     const ppm = (R - L) / (x1 - x0);
     const laneGap = shop ? Math.max(60, Math.min(130, h * 0.15)) : Math.max(56, Math.min(125, h * 0.14));
     const cy = h * (shop ? 0.47 : 0.5);
@@ -72,6 +73,9 @@
       if (extra && extra.inspectUid) drawInspector(ctx, battle, extra.inspectUid);
     }
     if (mode === "shop") {
+      // v15: the shop camera crops the enemy half at x=10.2 (same window as v14); fade the right edge so cut arena props read as off-screen, not broken.
+      const fw = Math.min(120, w * 0.08); const fg = ctx.createLinearGradient(w - fw, 0, w, 0);
+      fg.addColorStop(0, "rgba(14,20,31,0)"); fg.addColorStop(1, "rgba(14,20,31,0.94)"); ctx.fillStyle = fg; ctx.fillRect(w - fw, 0, fw, h);
       drawShopLabels(ctx, extra);
       drawPrepPills(ctx, shopUnits);
     }

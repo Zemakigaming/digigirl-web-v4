@@ -210,10 +210,18 @@
     const pool = global.DigiRunData.COMMANDERS.filter((c) => c.id !== "C14");
     return pool[Math.floor(rng() * pool.length)].id;
   }
-  function newAi(commander, rng) {
+  // v15: every Arena AI commits to ONE archetype for the whole run (its commander's build unless opts.arch says otherwise)
+  // and plays it with full roles: enabler (เปิดสาย) -> feeder (ป้อน) -> payoff (เก็บผล).
+  const PLAY_ARCHS = ["relic", "cd", "rev", "lux", "lv3", "fire", "poison", "boom", "shield", "eco", "streak"];
+  function aiArchFor(commander, rng) {
+    const c = global.DigiRunData.COMMANDERS.find((x) => x.id === commander);
+    return c && PLAY_ARCHS.indexOf(c.build) >= 0 ? c.build : PLAY_ARCHS[Math.floor(rng() * PLAY_ARCHS.length)];
+  }
+  function newAi(commander, rng, opts) {
     const Run = global.DigiRun;
     const ai = Run.newState(typeof commander === "string" ? commander : pickAiCommander(rng));
     ai.earned = 0; ai.spent = 0; ai.refunds = 0; ai.round = 0; ai.history = []; ai.relicPicks = 0; ai.isAi = true;
+    ai.arch = (opts && opts.arch) || aiArchFor(ai.commander, rng);
     Run.start(ai, rng);
     Run.planEvents(ai, 6, rng); // the Arena AI also gets one event before rounds 3 / 6 / 9 (random power / engine / gold policy)
     return ai;
@@ -223,11 +231,17 @@
     "RL-3-01": 5, "RL-3-02": 4.5, "RL-3-03": 4.5, "RL-3-04": 5, "RL-3-05": 4.5, "RL-3-06": 4.5, "RL-3-07": 4.5, "RL-3-08": 5,
     "RL-4-01": 6.5, "RL-4-02": 6, "RL-4-03": 6.5, "RL-4-04": 6, "RL-4-05": 6, "RL-4-06": 6, "RL-4-07": 6.5, "RL-4-08": 6,
     "RL-1-11": 3, "RL-1-12": 2, "RL-2-11": 5.5, "RL-2-12": 4, "RL-2-13": 2.5, "RL-2-14": 3.5, "RL-3-09": 6.5, "RL-3-10": 2, "RL-3-11": 3, "RL-4-09": 8 };
+  // v15: relics that feed each archetype (the AI's level-up gift and event picks prefer these).
+  const ARCH_RELIC = { relic: ["RL-1-11", "RL-2-02", "RL-1-02", "RL-1-03"], cd: ["RL-3-01", "RL-2-12", "RL-3-04", "RL-2-04", "RL-4-01", "RL-3-06", "RL-4-04"],
+    rev: ["RL-2-10", "RL-4-08", "RL-5-05", "RL-2-09"], lux: ["RL-3-10", "RL-2-13", "RL-1-03"], lv3: ["RL-3-11", "RL-5-04", "RL-2-03"],
+    fire: ["RL-2-06", "RL-4-05", "RL-3-03"], poison: ["RL-2-07", "RL-3-06", "RL-4-07"], boom: ["RL-2-08", "RL-4-02", "RL-3-08"],
+    shield: ["RL-2-05", "RL-4-03", "RL-1-05", "RL-1-10"], eco: ["RL-1-12", "RL-1-03", "RL-2-01"], streak: ["RL-2-14", "RL-1-02", "RL-1-03"] };
   function aiPickRelic(offer, ai, rng) {
     let best = offer[0], bs = -99;
     const mt = aiMainType(ai);
     offer.forEach((id) => {
       let s = (RELIC_SCORE[id] || 1) + rng() * 0.8;
+      if (ai && ai.arch && (ARCH_RELIC[ai.arch] || []).indexOf(id) >= 0) s += 2.5;
       if (id === "RL-1-08" && mt === "normal") s += 1.5;
       if (id === "RL-2-06" && mt === "fire") s += 1.5;
       if (id === "RL-2-07" && mt === "poison") s += 1.5;
@@ -249,10 +263,11 @@
   const TIER_CURVE = { 1: 1, 2: 1.3, 3: 1.65, 4: 2.15, 5: 3.0, 6: 3.7, 7: 6.0 };
   function aiPower(id, level) {
     const d = DATA.byId[id];
-    const lm = level >= 3 ? 2.4 : level === 2 ? 1.6 : 1;
+    const lm = level >= 4 ? 3.4 : level >= 3 ? 2.4 : level === 2 ? 1.6 : 1;
     const tierBonus = Math.sqrt(TIER_CURVE[d.tier] || 1);
     return (d.hp / 250 + (d.pow * d.fr) / 14) * lm * tierBonus * (d.row_key === "front" ? 1.1 : 1);
   }
+  function archVal(ai, id, level) { return aiPower(id, level) * (ai && ai.arch && global.DigiArch.archOf(id) === ai.arch ? 1.6 : 1); }
   function aiSellValue(ai, u) {
     return sellValue(DATA.byId[u.id].cost, u.level, false, u.paid);
   }
@@ -279,6 +294,14 @@
     const A = global.DigiArch;
     const ar = A.archOf(id), role = A.roleOf(id);
     if (!ar || ar === "myth") return 0;
+    // v15: committed archetype. Enablers first, feeders always welcome, payoffs strongly once an enabler/feeder is owned.
+    if (ai && ai.arch && !ai.focus) {
+      if (ar !== ai.arch) return 0;
+      const opened = list.filter((it) => A.archOf(it.u.id) === ar && A.roleOf(it.u.id) !== "P").length;
+      if (role === "E") return 9 + (opened ? 0 : 5);
+      if (role === "F") return 8;
+      return opened ? 11 : 4;
+    }
     const cnt = {};
     list.forEach((it) => { const a = A.archOf(it.u.id); if (a) { cnt[a] = (cnt[a] || 0) + 1; } });
     const mine = cnt[ar] || 0;
@@ -315,16 +338,18 @@
     const evId = ai.events && ai.events[round];
     if (evId && ai.eventsDone.indexOf(round) < 0) {
       const ev = global.DigiRunData.EVENTS.find((e) => e.id === evId);
-      const r = rng(), k = r < 0.45 ? "power" : r < 0.8 ? "engine" : "gold";
-      let ci = ev.choices.findIndex((c) => c.k === k); if (ci < 0) ci = 0;
+      // v15: the AI scores each event choice for its archetype and board (was a blind 45/35/20 power/engine/gold roll).
+      let ci = 0, cs = -1e9;
+      ev.choices.forEach((c, i) => { const s = fxScore(ai, c.fx, round) + rng() * 1.5; if (s > cs) { cs = s; ci = i; } });
       Run.applyEvent(ai, ev, ci, rng);
+      aiTakeGifts(ai, rng);
     }
     const rg = Run.roundStart(ai, rng); // income, interest, relic gold, commander + unit gold (same code as the player)
     ai.earned += rg.total;
     rec.interest = rg.interest; rec.income = rg.income; rec.relic = rg.relic; rec.earned = rg.total;
     const plan = aiPlan(round);
-    let shop = [];
-    for (let i = 0; i < 5; i++) shop.push(Run.rollId(ai, rng, i));
+    ai.shopLock = false;
+    let shop = Run.rollShop(ai, rng).slice(); // v15: same roll as the player (Mythic Incense slots included)
     const focusShop = () => { if (ai.focus) focusSlots(ai, shop, rng); };
     focusShop();
     let rerolls = 0;
@@ -359,15 +384,19 @@
         if (full && !merges) {
           // sell the weakest owned unit (by combat value) when the new unit is clearly better or completes a pair toward LV3
           const pool = slotsFull ? list : list.filter((it) => it.where === "board");
-          const cand = pool.filter((it) => it.u.id !== id).sort((a, b) => aiPower(a.u.id, a.u.level) - aiPower(b.u.id, b.u.level))[0];
+          // v15: archetype units are protected (valued x1.6) when the AI picks what to sell, and a new archetype unit counts x1.6 too.
+          const others = pool.filter((it) => it.u.id !== id), offArch = others.filter((it) => !(ai.arch && global.DigiArch.archOf(it.u.id) === ai.arch));
+          const cand = (offArch.length ? offArch : others).sort((a, b) => archVal(ai, a.u.id, a.u.level) - archVal(ai, b.u.id, b.u.level))[0];
           if (!cand) return;
-          const wp = aiPower(cand.u.id, cand.u.level);
-          const np = aiPower(id, 1, "");
+          const wp = archVal(ai, cand.u.id, cand.u.level);
+          const np = archVal(ai, id, 1);
           if (!(np >= wp + plan.replaceGap || towardLv3)) return;
           sell = cand;
         }
         const after = ai.gold - price + (sell ? aiSellValue(ai, sell.u) : 0);
-        const mustHave = merges || list.length < plan.minUnits;
+        // v15: the AI keeps collecting its archetype (up to 5 different species) even when it is saving gold or prefers higher tiers.
+        const archWant = !!(ai.arch && global.DigiArch.archOf(id) === ai.arch && !own.length && list.filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).length < 5 && after >= Math.min(plan.floor, 10));
+        const mustHave = merges || list.length < plan.minUnits || archWant;
         if (!mustHave && after < plan.floor) return;
         if (!mustHave && def.tier < plan.upTier && list.length >= 6 && !l1 && !l2 && !sell) return;
         if (plan.maxUnits && list.length >= plan.maxUnits && !merges) return; // v12: R1 stops at 2 bodies, R2 at 4
@@ -393,7 +422,11 @@
         continue;
       }
       // reroll (1 gold) while the plan allows and gold stays above the roll floor
-      if (rerolls < plan.maxRerolls && ai.gold >= 1 && ai.gold - 1 >= plan.rollFloor) {
+      // v15: while its archetype has fewer than 3 species (rounds 2-9) the AI may roll up to 2 extra times to find them.
+      const archN = ai.arch ? new Set(ownedList(ai).filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).map((it) => it.u.id)).size : 9;
+      const archNeed = round >= 2 && round <= 9 && archN < 3;
+      const maxR = plan.maxRerolls + (archNeed ? 2 : 0), rollF = archNeed ? Math.min(plan.rollFloor, plan.floor) : plan.rollFloor;
+      if (rerolls < maxR && ai.gold >= 1 && ai.gold - 1 >= rollF) {
         ai.gold -= 1; ai.spent += 1; rec.spent += 1; rec.rerolls += 1; rerolls += 1;
         shop = [];
         for (let i = 0; i < 5; i++) shop.push(Run.rollId(ai, rng, i));
@@ -402,12 +435,60 @@
       }
       break;
     }
+    // v15: Crimson Ticket (events) -> the AI turns its next shop Mythic and buys one when it can pay.
+    const mc = global.DigiRunData.MYTHIC_COST || 12;
+    if ((ai.tickets || 0) > 0 && ai.gold >= mc) {
+      Run.useTicket(ai, rng);
+      const sid = (ai.shop || []).find((id) => DATA.byId[id] && DATA.byId[id].tier === 7);
+      if (sid && Run.giveUnit(ai, sid, 1, mc)) { ai.gold -= mc; ai.spent += mc; rec.buys.push(sid); Run.mergeAll(ai, rng, onMerge); }
+    }
+    aiTakeGifts(ai, rng);
     aiArrange(ai);
     rec.endGold = ai.gold;
     rec.board = ai.board.map((u) => (u ? u.id + ":" + u.level + "" : null));
     ai.history.push(rec);
     ai.lastBoardRelics = (ai.relics || []).slice();
     return ai.board.slice(); // the real unit objects (they carry permanent growth between battles)
+  }
+
+  // v15 event scoring for the AI (gold value falls as the run goes on; LV4 only when an LV3 exists; archetype fits score extra).
+  const STAGE_V = [0, 3, 5, 8, 12, 18];
+  function fxScore(ai, fx, round) {
+    const A = global.DigiArch;
+    const own = ownedList(ai);
+    let s = 0;
+    (fx || []).forEach((f) => {
+      if (f.gold !== undefined) s += f.gold * (round <= 3 ? 0.55 : round <= 6 ? 0.45 : 0.35);
+      else if (f.relic) s += STAGE_V[f.relic] || 3;
+      else if (f.relicId) { const r = DATA.relicById[f.relicId]; s += (STAGE_V[r ? r.stage : 1] || 3) + (ai.arch && (ARCH_RELIC[ai.arch] || []).indexOf(f.relicId) >= 0 ? 4 : 0); }
+      else if (f.unitTier) s += [0, 3, 5, 7, 10, 14, 18][f.unitTier] * (f.level || 1) * 0.9;
+      else if (f.unitId) s += A.archOf(f.unitId) === ai.arch ? 9 : 3;
+      else if (f.lvUp) s += own.length ? 8 : 2;
+      else if (f.lv4) s += own.some((it) => it.u.level === 3) ? 22 : own.some((it) => it.u.level === 2) ? 9 : 2;
+      else if (f.teamPerm) s += f.teamPerm * 120;
+      else if (f.teamHaste) s += f.teamHaste * 80 * (ai.arch === "cd" ? 1.5 : 1);
+      else if (f.flag === "phoenix") s += ai.arch === "rev" ? 14 : 7;
+      else if (f.retype) s += 4;
+      else if (f.gamble !== undefined) s += f.gamble * fxScore(ai, f.win, round) + (1 - f.gamble) * fxScore(ai, f.lose, round);
+      else if (f.mythic) s += 14;
+      else if (f.rank) s += ai.arch === "lux" ? 12 : 6;
+      else if (f.ticket) s += 6;
+      else if (f.dupRelics) s += ai.arch === "relic" ? 16 : 9;
+      else if (f.recomb) s += 8;
+      else if (f.nextLossGold) s += 9;
+      else s += 3;
+    });
+    return s;
+  }
+  // v15: level-up gifts queued by events / LV4 sources (st.pendingGifts) are picked by the AI here (the player picks them in the 3-card modal).
+  function aiTakeGifts(ai, rng) {
+    const Run = global.DigiRun;
+    const q = ai.pendingGifts || [];
+    ai.pendingGifts = [];
+    q.forEach((g) => {
+      const offer = offerRelics(g.stage, DATA.byId[g.id], ai.relics || [], rng, Run.offerCount(ai));
+      if (offer.length) { Run.giveRelic(ai, aiPickRelic(offer, ai, rng), rng); ai.relicPicks += 1; }
+    });
   }
 
   const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209"];
@@ -417,7 +498,12 @@
   function aiArrange(ai) {
     const all = ownedList(ai).map((it) => it.u);
     const pw = (u) => aiPower(u.id, u.level, u.relic);
-    const sorted = all.slice().sort((a, b) => pw(b) - pw(a));
+    // v15: units of the committed archetype are worth more on the board (x1.45 once enabler/feeder + payoff are owned, x1.15 before).
+    const A = global.DigiArch;
+    const mineA = ai.arch ? all.filter((u) => A.archOf(u.id) === ai.arch) : [];
+    const live = mineA.some((u) => A.roleOf(u.id) !== "P") && mineA.some((u) => A.roleOf(u.id) === "P");
+    const pwSel = (u) => pw(u) * (ai.arch && A.archOf(u.id) === ai.arch ? (live ? 1.45 : 1.15) : 1);
+    const sorted = all.slice().sort((a, b) => pwSel(b) - pwSel(a));
     const chosen = sorted.slice(0, MAX_ON_BOARD);
     const isFront = (u) => DATA.byId[u.id].row_key === "front";
     let fronts = chosen.filter(isFront).length;
@@ -485,5 +571,6 @@
   }
 
   global.DigiEco = { fastNeed, CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, INTEREST_CAP, RELIC_GOLD_CAP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
-    ownedList, teamOwned, bagCount, addRelic, onLoss, onWin, buyCost, noteBuy, offerRelics, relicUsable, relicStageFor, RELIC_TIER_TH, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA };
+    ownedList, teamOwned, bagCount, addRelic, onLoss, onWin, buyCost, noteBuy, offerRelics, relicUsable, relicStageFor, RELIC_TIER_TH, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA,
+    aiPower, aiPickRelic, fxScore, aiTakeGifts, PLAY_ARCHS, ARCH_RELIC, aiArchFor };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -607,3 +607,25 @@ button.locked { opacity: 0.5; cursor: not-allowed; }
 #unitTip .tLv4 b { color: #ffd84a; }
 .cxAb4 i { color: #b8860b; font-style: normal; font-weight: 700; } .cxAb4 em { font-size: 12px; color: #6b5a2a; }
 #shopCards .card[data-hl]::after { top: auto; right: auto; left: 5px; bottom: 24px; }
+
+/* ---------------- v15 shop dock (Thongchai t119u "ลากยาวเกิน"): shop on the LEFT, bench right beside it, next to the player's
+   half of the board, so shop -> bench -> board drags are short. The team archetype panel (#info) and combo strip are removed. */
+#shopPanel { left: 12px; right: auto; }
+#leftCol { left: 296px; width: 190px; }
+#leftCol #bench { padding: 8px 8px; }
+#benchCards .card { padding: 3px 26px 3px 4px; }
+#benchCards .card .name { font-size: 12.5px; }
+#benchCards .card .cstats { font-size: 10.5px; gap: 4px; }
+.hlLegend { margin-top: 6px; font-size: 10.5px; line-height: 1.35; color: #9fb3c6; }
+.hlLegend .hlg { color: #6dffb0; } .hlLegend .hlb { color: #7ec8ff; }
+#arenaInfo:not(.battle) { left: auto; right: 12px; top: 112px; width: min(380px, calc(100vw - 540px)); }
+#fxLegend { left: 498px; max-width: calc(100vw - 522px); }
+#foeRelics { left: auto; right: 12px; transform: none; justify-content: flex-end; flex-wrap: wrap; max-width: calc(50vw - 240px); } /* v15: one row under the top-right HUD; top set in game.js drawRelicBag */
+#foeRelics .rbTip { left: auto; right: 0; }
+@media (max-width: 1100px) {
+  #shopPanel { width: 252px; }
+  #leftCol { left: 272px; width: 170px; }
+  #arenaInfo:not(.battle) { left: auto; right: 12px; top: 112px; width: min(340px, calc(100vw - 470px)); }
+  #fxLegend { left: 454px; max-width: calc(100vw - 470px); }
+}
+

@@ -119,7 +119,7 @@
     let g = RD.BASE_INCOME;
     if (st.commander === "C04") g += 0;
     if (st.commander === "C10") g += 2;
-    if (st.commander === "C12") g -= 1;
+    // v15 balance: C12 income penalty (-1) removed
     return g;
   };
   Run.addUnitGold = function (st, n) {
@@ -162,7 +162,7 @@
     let relicG = st.round <= 1 ? 0 : base.relic;
     st.gold += interest + income + relicG;
     let extra = 0;
-    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 8; if (st.commander === "C15") extra += 6; if (st.commander === "C13") extra += 4; }
+    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 8; if (st.commander === "C15") extra += 6; if (st.commander === "C13") extra += 2; /* v15 balance: +4 -> +2 */ }
     if (st.commander === "C11" && (st.streak || 0) >= 2) { extra += 3; notes.push("นักล่าสตรีค: ได้ทอง +3"); }
     if (st.commander === "C14" && st.round === 8) {
       extra += 30;
@@ -176,7 +176,7 @@
       const g = Run.addUnitGold(st, h.gold);
       if (g) notes.push("ยูนิตสายเศรษฐกิจ: ทอง +" + g);
     }
-    if (st.commander === "C13" && st.round > 1 && st.round % 2 === 0 && st.flags.rangerId) { if (Run.giveUnit(st, st.flags.rangerId, 1, 0, true)) notes.push("เรนเจอร์: ได้ " + D().byId[st.flags.rangerId].th + " เพิ่ม 1 ตัว"); }
+    if (st.commander === "C13" && st.round > 1 && st.round % 3 === 0 /* v15 final: every 2 -> every 3 rounds */ && st.flags.rangerId) { if (Run.giveUnit(st, st.flags.rangerId, 1, 0, true)) notes.push("เรนเจอร์: ได้ " + D().byId[st.flags.rangerId].th + " เพิ่ม 1 ตัว"); }
     // eggs hatch
     st.eggs = (st.eggs || []).filter((e) => { e.t -= 1; if (e.t > 0) return true; Run.giveUnit(st, e.id, 1, 0); notes.push("ไข่ฟัก: " + D().byId[e.id].th); return false; });
     const due = Run.eventDue(st);
@@ -232,7 +232,7 @@
     const ev = E.addRelic(st, id);
     A.runHook(st, "RG", { rng, gainedRelics: ev.indexOf("duplicated") >= 0 ? 2 : 1 });
     if (id === "RL-5-04") { Run.applyFx(st, [{ lv4: true }], rng); st.relics.splice(st.relics.indexOf(id), 1); }
-    if (id === "RL-5-03") { st.flags.mythicSlots = 2; st.relics.splice(st.relics.indexOf(id), 1); }
+    if (id === "RL-5-03") { st.flags.mythicSlots = 1; /* v15: 2 -> 1 slot (Mythic stays rare) */ st.relics.splice(st.relics.indexOf(id), 1); }
     return id;
   };
   Run.giveRandomRelic = function (st, stage, rng) {
@@ -241,16 +241,23 @@
     return Run.giveRelic(st, pool[Math.floor(rng() * pool.length)], rng);
   };
   Run.offerCount = (st) => (st.commander === "C01" ? 4 : 3);
+  // v15 level-up gift (Batomon-style): EVERY unit level-up (merge LV2/LV3, event LV up, LV4 sources) opens a pick-1-of-3 relic gift.
+  // Stage follows the v12 merge table; LV4 is one stage above the LV3 stage (max 4).
+  Run.giftStage = (unitTier, lvl) => (lvl >= 4 ? Math.min(4, E.relicStageFor(unitTier, 3) + 1) : E.relicStageFor(unitTier, lvl));
+  Run.queueGift = function (st, unit, lvl) {
+    (st.pendingGifts = st.pendingGifts || []).push({ id: unit.id, unit, lvl, stage: Run.giftStage(D().byId[unit.id].tier, lvl) });
+  };
 
   // ------------------------------------------------------------------ merging
   Run.mergeAll = function (st, rng, onNewLevel) {
     const got = [];
     E.mergeAll(st, (merged, lvl) => {
       st.levelUps = (st.levelUps || 0) + 1;
-      if (st.commander === "C05" && lvl >= 2 && (st.flags.twinCopies || 0) < 2) { st.flags.twinCopies = (st.flags.twinCopies || 0) + 1; const u = Run.giveUnit(st, merged.id, 1, 0, true); if (u) u.paid = 0; }
+      if (st.commander === "C05" && lvl >= 3 && (st.flags.twinCopies || 0) < 1) /* v15 outlier pass: only on a LV3 merge (was LV2 or LV3) */ /* v15 balance: 2 -> 1 copy per run */ { st.flags.twinCopies = (st.flags.twinCopies || 0) + 1; const u = Run.giveUnit(st, merged.id, 1, 0, true); if (u) u.paid = 0; }
       const h = A.runHook(st, "M", { rng, giveRelic: (stage) => !!Run.giveRandomRelic(st, stage, rng) });
       got.push({ merged, lvl });
       if (onNewLevel) onNewLevel(merged, lvl);
+      else Run.queueGift(st, merged, lvl); // v15: merges caused by events / gifts still give the level-up gift
     });
     return got;
   };
@@ -264,17 +271,19 @@
     m.haste += 0.10 * Math.min(3, bagN(st, "RL-2-12"));
     m.pow += Math.min(0.4, 0.04 * streak) * bagN(st, "RL-2-14");
     if (c === "C01") m.pow += Math.min(0.35, 0.025 * relicN);
-    if (c === "C02") { m.haste += Math.min(0.5, 0.15 + 0.04 * st.wins); m.pow += 0.06; }
-    if (c === "C03") { m.respawnMult = 0.85; m.respawnShield = 0.10; m.firstDeath = 0.8; }
-    if (c === "C06") { m.pow += 0.04; m.burnPlus = 1.5; m.typePow.fire = 0.20 + Math.min(0.18, 0.03 * st.wins); }
-    if (c === "C07") { m.poisonPlus = 1 + Math.min(2, Math.floor((st.levelUps || 0) / 3)); m.typePow.poison = 0.25; m.rowHp.front = 0.10; m.rowHp.back = 0.10; }
+    if (c === "C02") { m.haste += Math.min(0.5, 0.15 + 0.04 * st.wins); m.pow += 0.10; } // v15 balance: POW 6% -> 10%
+    if (c === "C03") { m.respawnMult = 0.9; /* v15 balance: 15% -> 10% */ m.respawnShield = 0.10; m.firstDeath = 0.8; }
+    if (c === "C06") { m.pow += 0.04; m.burnPlus = 1.5; m.typePow.fire = 0.16 + Math.min(0.18, 0.03 * st.wins); } // v15 balance: fire POW 20% -> 16%
+    if (c === "C07") { m.poisonPlus = 1 + Math.min(2, Math.floor((st.levelUps || 0) / 3)); m.typePow.poison = 0.18; /* v15 balance: 25% -> 18% */ m.rowHp.front = 0.10; m.rowHp.back = 0.10; }
     if (c === "C08") { m.boomR = 0.25; m.boomPow = 0.20; m.typePow.explosion = 0.08; }
-    if (c === "C09") { m.shieldMult = 0.4; m.startShield = 0.12; m.baseShield = 0.08; m.hp += 0.10; }
-    if (c === "C10") m.pow += Math.min(0.04, 0.01 * Math.floor(st.gold / 10));
-    if (c === "C11") m.pow += Math.min(1.0, 0.10 * streak);
-    if (c === "C15") m.pow += 0.05;
-    if (c === "C13") m.pow += 0.06;
-    if (c === "C16") { m.baseHp = 1.3; m.garrisonMult = 1.6; m.rowPow.back = 0.12; m.rowHp.front = 0.08; }
+    if (c === "C09") { m.shieldMult = 0.4; m.startShield = 0.16; m.baseShield = 0.08; m.hp += 0.15; } // v15 balance: HP 10% -> 15%, start shield 12% -> 16%
+    if (c === "C10") m.pow += 0.05 + Math.min(0.08, 0.02 * Math.floor(st.gold / 10)); // v15 balance: +5% base, 1%/10 gold (max 4%) -> 2% (max 8%)
+    if (c === "C11") m.pow += 0.05 + Math.min(0.8, 0.08 * streak); // v15 balance: +5% base, 10%/streak (max 100%) -> 8% (max 80%)
+    if (c === "C15") m.pow += 0.20; // v15 balance: 5% -> 20%
+    if (c === "C04") m.pow += 0.14; // v15 balance: new team POW +14%
+    if (c === "C12") m.pow += 0.05; // v15 balance: new team POW +5%
+    // v15 final: C13 team POW bonus removed (was +6%; it ramps late through Ranger copies)
+    if (c === "C16") { m.pow += 0.10; /* v15 outlier pass: new team POW +10% */ m.baseHp = 1.5; /* v15 balance: 1.3 -> 1.5 */ m.garrisonMult = 1.6; m.rowPow.back = 0.16; /* v15: 12% -> 16% */ m.rowHp.front = 0.08; }
     if (st.flags && st.flags.phoenix) m.phoenix = 0.4;
     if (bagN(st, "RL-5-05")) { m.goldenFeather = true; m.respawnMult = (m.respawnMult || 1) * 0.2; }
     return m;
@@ -329,12 +338,12 @@
       else if (f.mythic) { const id = Run.randomMythic(rng); Run.giveUnit(st, id, 1, 0); notes.push("ยูนิตมิธิก " + D().byId[id].th); }
       else if (f.lvUp) {
         const own = E.ownedList(st).filter((it) => it.u.level < 3).sort((a, b) => a.u.level - b.u.level || D().byId[b.u.id].tier - D().byId[a.u.id].tier)[0];
-        if (own) { own.u.level += 1; notes.push(D().byId[own.u.id].th + " LV" + own.u.level); }
+        if (own) { own.u.level += 1; notes.push(D().byId[own.u.id].th + " LV" + own.u.level); Run.queueGift(st, own.u, own.u.level); }
       }
       else if (f.lv4) {
         const l = E.ownedList(st).filter((it) => it.u.level === 3).sort((a, b) => D().byId[b.u.id].tier - D().byId[a.u.id].tier)[0]
           || E.ownedList(st).filter((it) => it.u.level < 3).sort((a, b) => b.u.level - a.u.level || D().byId[b.u.id].tier - D().byId[a.u.id].tier)[0];
-        if (l) { l.u.level += 1; notes.push(D().byId[l.u.id].th + " LV" + l.u.level); }
+        if (l) { l.u.level += 1; notes.push(D().byId[l.u.id].th + " LV" + l.u.level); Run.queueGift(st, l.u, l.u.level); }
       }
       else if (f.teamPerm) { E.ownedList(st).forEach((it) => A.permAdd(it.u, "pow", f.teamPerm, "ev" + notes.length)); notes.push("POW ถาวร +" + Math.round(f.teamPerm * 100) + "%"); }
       else if (f.teamHaste) { E.ownedList(st).forEach((it) => A.permAdd(it.u, "haste", f.teamHaste, "evh" + notes.length)); notes.push("CD ท่าเร็ว +" + Math.round(f.teamHaste * 100) + "%"); }
@@ -355,7 +364,7 @@
         all.forEach((it) => {
           const t = D().byId[it.u.id].tier;
           let nid;
-          if (t >= 6 && rng() < 0.15) nid = Run.randomMythic(rng);
+          if (t >= 6 && rng() < 0.08) nid = Run.randomMythic(rng); // v15: 15% -> 8%
           else nid = randUnitTier(st, Math.min(6, t + 1), rng);
           const nu = Run.makeUnit(nid, it.u.level, 0);
           if (it.where === "board") st.board[it.i] = nu; else st.bench[it.i] = nu;

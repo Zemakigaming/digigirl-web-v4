@@ -23,8 +23,8 @@
   const BASE_DR_CAP = 0.5;
   const SHIELD_CAP = 0.5;
   const FR_BUFF_CAP = 1;
-  const POISON_CAP = 8;
-  const POISON_TICK = 0.06;
+  const POISON_CAP = 30; // v15: poison is permanent, so stacks build up through the fight (v14: 8 stacks, 4 s life)
+  const POISON_TICK = 0.035; // v15: per-stack tick cut 0.06 -> 0.035 so permanent stacking stays balanced (poison archetype 64.9% vs random, v14 64.4%)
   const FUEL_CAP = 8;
   const DRONE_CAP = 3;
   const DEATH_COST = 0;
@@ -511,12 +511,13 @@
       } else u.ventT = 1;
       if (u.poison > 0) {
         u.poisonT -= dt;
-        u.poisonLife -= dt;
         if (u.poisonT <= 0) {
           u.poisonT = 1;
-          hurtUnit(battle, u, u.poison * POISON_TICK * u.poisonPow, "poison", null, true);
+          const pDmg = u.poison * POISON_TICK * u.poisonPow * poisonMult(battle, u.poisonSide);
+          hurtUnit(battle, u, pDmg, "poison", null, true);
+          const pb = battle.bases[u.poisonSide]; if (pb) { pb.poisonDealt = (pb.poisonDealt || 0) + pDmg; pb.poisonPeak = Math.max(pb.poisonPeak || 0, u.poison); } // v15 stats (poison report)
         }
-        if (u.poisonLife <= 0) u.poison = 0;
+        // v15: poison is permanent for the whole fight (Batomon rule, verified in play 2026-12-31). Only death/respawn or a cleanse clears it.
         // DG-309 Corrosion: shield of a unit poisoned by Venomix melts 5% of the current shield per second.
         if (u.poisonFrom === "DG-309" && (u.shield > 0 || u.shield2 > 0)) {
           const k = 1 - 0.05 * dt;
@@ -914,6 +915,8 @@
     // Damage taken up: strongest of Venoma amp / Mirror Lane / RL-2-07 corrosion (no stacking).
     let up = u.vulnV;
     if (up > 0) amount *= 1 + up;
+    // v15 RL-2-07 Corrosive Venom: an enemy carrying >= 6 poison stacks from our side takes +8% damage per copy (max 2) from our direct hits.
+    if (src && src.battleRef && u.poison >= 6 && u.poisonSide === src.side) { const nC = bagN(src.battleRef, src.side, "RL-2-07"); if (nC) amount *= 1 + 0.08 * nC; }
     // RL-1-08 Normal Lens: Normal-type attackers deal +8% damage per copy.
     if (src && src.dtype === "normal" && src.battleRef) amount *= 1 + 0.08 * bagN(src.battleRef, src.side, "RL-1-08");
     if (src && dtype === "explosion" && src.battleRef) amount *= 1 + ((src.battleRef.mods[src.side] || {}).boomPow || 0);
@@ -2560,6 +2563,10 @@
     base.burn = Math.min(base.burnCap, base.burn + add * (1 + bp));
   }
   // Core Heat (DG-405): Burn damage dealt by that side +15% (one bonus per side, no stacking).
+  // v15 Mythic DG-705 Toxaria: while she lives, her side's poison ticks deal +50% (replaces the old "poison never expires" bonus: poison is permanent for everyone in v15).
+  function poisonMult(battle, side) {
+    return battle.units.some((u) => u.alive && !u.clone && u.side === side && u.id === "DG-705") ? 1.5 : 1;
+  }
   function burnMult(battle, side) {
     return battle.units.some((u) => u.alive && !u.clone && u.side === side && u.id === "DG-405") ? 1.15 : 1;
   }
@@ -2571,7 +2578,7 @@
     target.poisonFrom = src.id;
     target.poisonSrc = src;
     target.poisonFromLevel = src.level || 1;
-    target.poisonLife = 4 + (src.battleRef ? 1 * bagN(src.battleRef, src.side, "RL-2-07") + (src.battleRef.arch ? src.battleRef.arch[src.side].res.poisonDur : 0) : 0);
+    target.poisonLife = 999; // v15: no expiry (field kept for old hooks)
     target.poisonSide = src.side;
     target.poisonT = 1;
   }

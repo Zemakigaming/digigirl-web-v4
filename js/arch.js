@@ -153,7 +153,7 @@
         const ahead = [];
         cells.forEach((o, c2) => { if (o && c2 !== c && c2 % 3 === s && A.cellGcol(c2) < g) ahead.push({ c2, g: A.cellGcol(c2) }); });
         ahead.sort((a, b) => b.g - a.g);
-        ahead.slice(0, n).forEach((x) => { if (lvl[x.c2] < 3) lvl[x.c2] = Math.min(3, lvl[x.c2] + 1); });
+        ahead.slice(0, n).forEach((x) => { if (lvl[x.c2] < 2) lvl[x.c2] = 2; }); // v15 outlier pass: temporary level-up now stops at LV2 (was LV3: a free LV3 every fight was the main cause of the lv3 archetype outlier, notes/audit_v15/lv3_ablate/)
       });
     });
     const out = [];
@@ -232,6 +232,8 @@
         const v = t.v ? val(t, u.level) : 0;
         const S = battle.arch[u.side];
         switch (t.e) {
+          // v15 DG-201: battle start, every living enemy FRONT unit gets {v} poison stacks (poison is permanent in v15, so this opens the poison engine).
+          case "startPoison": { const ts = livingFoes(battle, u).filter((o) => o.row === "front"); ts.forEach((o) => I().applyPoison(o, v, u)); if (ts.length) fire(battle, u.side, k); break; }
           case "powPer": { const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n); if (n > 0) { u.archPow += x / 100; fire(battle, u.side, k); } break; }
           case "frPer": { const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n); if (n > 0) { u.archFr += x / 100; fire(battle, u.side, k); } break; }
           case "hpPer": {
@@ -247,7 +249,7 @@
           case "shieldSelfAdj": { [u].concat(adjOf(battle, u)).forEach((o) => I().addShield(o, o.maxHp * v / 100, 0, true)); fire(battle, u.side, k); break; }
           case "permHaste": { const ts = t.w === "adj" ? adjOf(battle, u) : [u]; ts.forEach((o) => applyPerm(o, "haste", v / 100, k)); if (ts.length) fire(battle, u.side, k); break; }
           case "permLv3": {
-            const ts = team(battle, u.side).filter((o) => o.level >= 3 || (o.tempLv));
+            const ts = team(battle, u.side).filter((o) => o.level >= 3); // v15 fix: was "|| o.tempLv" - any temporary level-up (even LV1->LV2 from DG-307) earned PERMANENT LV3 stats
             ts.forEach((o) => { applyPerm(o, "pow", v / 100, k, t.cap / 100); applyPerm(o, "hp", v / 100, k + "h", t.cap / 100); });
             if (ts.length) fire(battle, u.side, k);
             break;
@@ -460,7 +462,7 @@
             if (dead) { I().reviveNow(battle, dead, v); fire(battle, u.side, k); }
           } else if (t.e === "poisonAll" || t.e === "mythPoison") {
             const ts = livingFoes(battle, u).filter((o) => t.e === "mythPoison" || o.poison > 0);
-            ts.forEach((o) => { I().applyPoison(o, v, u); if (t.e === "mythPoison") o.poisonLife = Math.max(o.poisonLife, 6); });
+            ts.forEach((o) => { I().applyPoison(o, v, u); });
             if (ts.length) fire(battle, u.side, k);
           }
         });
@@ -476,7 +478,7 @@
         u.archPowLive = pw; u.archFrLive = fr;
       }
       // Mythic 705: poison never expires while she lives
-      if (u.id === "DG-705" && doLive) livingFoes(battle, u).forEach((o) => { if (o.poison > 0) o.poisonLife = Math.max(o.poisonLife, 3); });
+      // v15: DG-705's poison-damage bonus lives in combat.js poisonMult (poison never expires for anyone now).
     });
   };
 
