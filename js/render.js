@@ -14,19 +14,34 @@
     })));
   }
 
-  // Camera: shop shows the player's half between the side panels, battle shows the whole arena.
+  // C4: the shop camera frames the 12 cells (+ heads above, HP / LV plates + row labels below) between the REAL top bar and dock rectangles.
+  // game.js syncInsets() reports them (ResizeObserver on #hud and #shopPanel); the fallback covers headless/logic callers.
+  let insets = { top: 0, bottom: 0 };
+  function setInsets(i) { insets = { top: i.top || 0, bottom: i.bottom || 0 }; }
+  const SHOP_BELOW = 96; // px under the lowest lane's feet: LV tag, HP/POW plate, relic tag, row label
   function camera(w, h, mode) {
     const shop = mode === "shop";
     const x0 = -0.8;
-    const x1 = shop ? 10.2 : C.W + 0.8;
-    // v15: in the shop the shop panel + bench sit on the LEFT next to the player's half (css #shopPanel / #leftCol), the right side is free.
-    const L = shop ? (w <= 1100 ? 454 : 498) : 24;
-    const R = shop ? w - 24 : w - 24;
+    const x1 = shop ? 6.8 : C.W + 0.8; // shop: 7.6 m window (base wall .. front column), the enemy half stays off-screen
+    const L = 24;
+    const R = w - 24;
     const ppm = (R - L) / (x1 - x0);
-    const laneGap = shop ? Math.max(60, Math.min(130, h * 0.15)) : Math.max(56, Math.min(125, h * 0.14));
-    const cy = h * (shop ? 0.47 : 0.5);
-    const unitH = Math.max(70, Math.min(h * 0.155, ppm * 1.55));
-    return { mode, w, h, x0, x1, L, R, ppm, laneGap, cy, unitH };
+    if (!shop) {
+      const unitH0 = Math.max(70, Math.min(h * 0.155, ppm * 1.55));
+      if (mode === "title") return { mode, w, h, x0, x1, L, R, ppm, laneGap: Math.max(56, Math.min(125, h * 0.14)), cy: h * 0.5, unitH: unitH0 * 1.45 }; // title: bigger hero line-up
+      // S2 (v17 final): battle arena uses the screen height (was ~36-44%): deeper lanes, centre kept so the base label panels stay under the top bar
+      const laneGap = Math.max(56, Math.min(210, h * 0.19));
+      const cy = Math.max(h * 0.5, 84 + 64 + unitH0 + laneGap);
+      return { mode, w, h, x0, x1, L, R, ppm, laneGap, cy, unitH: unitH0 };
+    }
+    const top = (insets.top || h * 0.08) + 6, bottom = (insets.bottom || h * 0.72) - 6;
+    const band = Math.max(200, bottom - top);
+    // heads: 0.92 u above the top lane; lanes: 2 x laneGap (= 0.78 u); plates: SHOP_BELOW
+    const unitH = Math.max(64, Math.min((band - SHOP_BELOW - 6) / (0.92 + 1.56), ppm * 1.3, h * 0.24));
+    const laneGap = unitH * 0.78;
+    const used = 0.92 * unitH + 2 * laneGap + SHOP_BELOW;
+    const cy = top + Math.max(0, (band - used) / 2) + 0.92 * unitH + laneGap;
+    return { mode, w, h, x0, x1, L, R, ppm, laneGap, cy, unitH, top, bottom };
   }
   function project(x, z) {
     const t = (x - cam.x0) / (cam.x1 - cam.x0);
@@ -37,11 +52,28 @@
     };
   }
 
+  // v17b: sky + floor are static for a given size / mode / arena / camera, so they are painted once into an
+  // offscreen canvas and blitted each frame (same pixels; avoids re-rasterising gradients + textures every frame).
+  let bgCache = null;
+  function drawStaticBg(ctx, w, h, battle, theme, arena) {
+    const key = [w, h, cam.mode, (arena && arena.id) || "bunkers", cam.laneGap, cam.cy, cam.unitH, cam.x0, cam.x1, cam.L, cam.R, cam.ppm, insets.top, insets.bottom].join("|");
+    if (!bgCache || bgCache.key !== key) {
+      const c = (bgCache && bgCache.c) || document.createElement("canvas");
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      drawSky(g, w, h, theme);
+      drawFloor(g, battle, theme);
+      bgCache = { key, c };
+    }
+    ctx.drawImage(bgCache.c, 0, 0);
+  }
   function drawArena(ctx, w, h, battle, shopUnits, mode, extra) {
     cam = camera(w, h, mode);
-    drawSky(ctx, w, h);
-    drawFloor(ctx, battle);
     const arena = battle ? battle.arena : extra && extra.arena;
+    const theme = THEMES[(arena && arena.id) || "bunkers"] || THEMES.bunkers;
+    drawStaticBg(ctx, w, h, battle, theme, arena);
     const spots = battle ? battle.spots : arena ? arena.spots : null;
     lastSpots = spots;
     drawSpots(ctx, spots);
@@ -76,7 +108,7 @@
     if (mode === "shop") {
       // v15: the shop camera crops the enemy half at x=10.2 (same window as v14); fade the right edge so cut arena props read as off-screen, not broken.
       const fw = Math.min(120, w * 0.08); const fg = ctx.createLinearGradient(w - fw, 0, w, 0);
-      fg.addColorStop(0, "rgba(14,20,31,0)"); fg.addColorStop(1, "rgba(14,20,31,0.94)"); ctx.fillStyle = fg; ctx.fillRect(w - fw, 0, fw, h);
+      fg.addColorStop(0, "rgba(255,236,200,0)"); fg.addColorStop(1, "rgba(255,236,200,0.92)"); ctx.fillStyle = fg; ctx.fillRect(w - fw, 0, fw, h);
       drawShopLabels(ctx, extra);
       drawPrepPills(ctx, shopUnits);
     }
@@ -88,13 +120,53 @@
     return f.m.z * 10 - 1;
   }
 
-  function drawSky(ctx, w, h) {
+  // v17 Phase C: each arena has its own bright environment (sky, ground, edge props). Visual only; gameplay spots are unchanged.
+  const THEMES = {
+    bunkers: { sky: ["#7cc4f5", "#bfe4fb", "#e6f5ff"], sun: [0.86, 0.12], ground: ["#d9c49a", "#c9b184"], tile: "rgba(120, 90, 50, 0.10)", lane: "rgba(255, 255, 255, 0.16)", edge: "#8a6a3e", props: "bunkers" },
+    flank:   { sky: ["#8fd3ff", "#c9ecff", "#eaf8ff"], sun: [0.12, 0.10], ground: ["#8fd06a", "#74b954"], tile: "rgba(40, 110, 40, 0.10)", lane: "rgba(255, 255, 255, 0.14)", edge: "#4f8a36", props: "flank" },
+    repair:  { sky: ["#ffc98a", "#ffe1b8", "#fff1dc"], sun: [0.80, 0.16], ground: ["#b9c3cf", "#a3aebb"], tile: "rgba(60, 70, 90, 0.12)", lane: "rgba(255, 255, 255, 0.18)", edge: "#6c7888", props: "repair" },
+    vent:    { sky: ["#ffb27a", "#ffd2a8", "#ffe9d2"], sun: [0.18, 0.14], ground: ["#c98a6a", "#b2745a"], tile: "rgba(90, 40, 20, 0.12)", lane: "rgba(255, 230, 200, 0.16)", edge: "#7a4430", props: "vent" },
+    open:    { sky: ["#6fd0f0", "#b8ecf6", "#fdf3d0"], sun: [0.88, 0.10], ground: ["#f2dfa8", "#e6cf90"], tile: "rgba(170, 130, 60, 0.10)", lane: "rgba(255, 255, 255, 0.20)", edge: "#c9a85e", props: "open" },
+  };
+  function drawSky(ctx, w, h, th) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#162238");
-    g.addColorStop(0.5, "#1d2c46");
-    g.addColorStop(1, "#0e141f");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
+    g.addColorStop(0, th.sky[0]); g.addColorStop(0.55, th.sky[1]); g.addColorStop(1, th.sky[2]);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // sun glow
+    const sx = w * th.sun[0], sy = h * th.sun[1], sr = Math.max(w, h) * 0.22;
+    const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    sg.addColorStop(0, "rgba(255, 250, 220, 0.85)"); sg.addColorStop(0.25, "rgba(255, 245, 200, 0.35)"); sg.addColorStop(1, "rgba(255, 245, 200, 0)");
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+    // soft clouds
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    [[0.18, 0.09, 1], [0.46, 0.06, 0.8], [0.68, 0.11, 1.1], [0.34, 0.14, 0.6]].forEach(([cx, cy, k]) => {
+      const x = w * cx, y = h * cy, r = h * 0.035 * k;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.arc(x + r * 1.1, y + r * 0.2, r * 0.8, 0, Math.PI * 2); ctx.arc(x - r * 1.1, y + r * 0.25, r * 0.7, 0, Math.PI * 2); ctx.fill();
+    });
+    drawBackdrop(ctx, w, h, th);
+  }
+  // distant scenery along the horizon, different per arena
+  function drawBackdrop(ctx, w, h, th) {
+    const hy = h * 0.2;
+    if (th.props === "bunkers") { // city skyline
+      ctx.fillStyle = "rgba(90, 130, 180, 0.35)";
+      for (let i = 0; i < 22; i++) { const bw = w / 22, bh = h * (0.04 + ((i * 37) % 7) * 0.012); ctx.fillRect(i * bw + 3, hy - bh + h * 0.05, bw - 6, bh + h * 0.1); }
+    } else if (th.props === "flank") { // rolling hills
+      ctx.fillStyle = "rgba(70, 160, 90, 0.35)";
+      ctx.beginPath(); ctx.moveTo(0, hy + h * 0.08);
+      for (let x = 0; x <= w; x += 20) ctx.lineTo(x, hy + h * 0.05 - Math.sin(x / w * Math.PI * 3) * h * 0.05 - Math.sin(x / 90) * h * 0.012);
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    } else if (th.props === "repair") { // factory sheds and chimneys
+      ctx.fillStyle = "rgba(150, 110, 80, 0.32)";
+      for (let i = 0; i < 8; i++) { const x = i * w / 8; ctx.fillRect(x + 10, hy - h * 0.02, w / 8 - 30, h * 0.14); ctx.fillRect(x + w / 16, hy - h * 0.09, 12, h * 0.1); }
+    } else if (th.props === "vent") { // volcano cones
+      ctx.fillStyle = "rgba(140, 70, 50, 0.35)";
+      [[0.15, 0.16], [0.5, 0.2], [0.82, 0.14]].forEach(([cx, k]) => { ctx.beginPath(); ctx.moveTo(w * cx - w * k * 0.6, hy + h * 0.1); ctx.lineTo(w * cx, hy - h * k * 0.45); ctx.lineTo(w * cx + w * k * 0.6, hy + h * 0.1); ctx.closePath(); ctx.fill(); });
+    } else { // sea horizon with sailboats
+      ctx.fillStyle = "rgba(40, 150, 200, 0.28)"; ctx.fillRect(0, hy + h * 0.02, w, h * 0.08);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+      [0.2, 0.55, 0.75].forEach((cx) => { const x = w * cx, y = hy + h * 0.06; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h * 0.05); ctx.lineTo(x + h * 0.035, y); ctx.closePath(); ctx.fill(); });
+    }
   }
 
   function floorPoly(ctx, xa, xb, za, zb) {
@@ -104,44 +176,145 @@
     ctx.closePath();
   }
 
-  function drawFloor(ctx, battle) {
+  function drawFloor(ctx, battle, th) {
+    th = th || THEMES.bunkers;
     const zt = -3.4, zb = 3.4;
+    // ground slab with a thick front lip (depth)
+    const lip = Math.max(8, cam.laneGap * 0.12);
     floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, zt, zb);
-    ctx.fillStyle = "#1c2a3f";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(120, 190, 220, 0.35)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.save(); ctx.translate(0, lip);
+    ctx.fillStyle = th.edge; ctx.fill();
+    ctx.restore();
+    floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, zt, zb);
+    const a0 = project(cam.x0, zt), a1 = project(cam.x1, zb);
+    const fg = ctx.createLinearGradient(0, a0.y, 0, a1.y);
+    fg.addColorStop(0, th.ground[0]); fg.addColorStop(1, th.ground[1]);
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.save();
+    floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, zt, zb); ctx.clip();
+    drawGroundTexture(ctx, th);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+    ctx.lineWidth = 2.5;
+    floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, zt, zb); ctx.stroke();
     // lane strips
     C.LANE_Z.forEach((z) => {
       floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, z - 0.85, z + 0.85);
-      ctx.fillStyle = "rgba(90, 150, 200, 0.07)";
+      ctx.fillStyle = th.lane;
       ctx.fill();
+    });
+    // lane divider lines
+    [-1.1, 1.1].forEach((z) => {
+      const a = project(cam.x0 + 0.2, z), b = project(cam.x1 - 0.2, z);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     });
     // back zones behind each base
     [0, 1].forEach((side) => {
       if (cam.mode === "shop" && side === 1) return;
       const xa = C.sideX(side, -0.4), xb = C.sideX(side, C.BASE_X - 0.45);
       floorPoly(ctx, Math.min(xa, xb), Math.max(xa, xb), zt + 0.1, zb - 0.1);
-      ctx.fillStyle = side === 0 ? "rgba(62, 198, 255, 0.10)" : "rgba(255, 93, 143, 0.10)";
+      ctx.fillStyle = side === 0 ? "rgba(40, 170, 255, 0.20)" : "rgba(255, 80, 130, 0.20)";
       ctx.fill();
     });
     // field midline
     if (cam.mode !== "shop") {
       const a = project(C.W / 2, zt), b = project(C.W / 2, zb);
-      ctx.strokeStyle = "rgba(160, 210, 240, 0.25)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
       ctx.setLineDash([8, 8]);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       ctx.setLineDash([]);
     }
+    drawEdgeProps(ctx, th);
+  }
+  function drawGroundTexture(ctx, th) {
+    const zt = -3.4, zb = 3.4;
+    ctx.strokeStyle = th.tile; ctx.lineWidth = 1.2;
+    if (th.props === "flank") { // grass tufts
+      ctx.fillStyle = th.tile;
+      for (let x = cam.x0; x < cam.x1; x += 0.9) for (let z = zt + 0.3; z < zb; z += 0.7) {
+        const p = project(x + ((Math.round(z * 10) % 2) ? 0.4 : 0), z);
+        ctx.beginPath(); ctx.moveTo(p.x - 4, p.y); ctx.lineTo(p.x - 1, p.y - 7); ctx.lineTo(p.x + 1, p.y); ctx.lineTo(p.x + 3, p.y - 6); ctx.lineTo(p.x + 5, p.y); ctx.closePath(); ctx.fill();
+      }
+    } else if (th.props === "open") { // sand ripples
+      for (let z = zt + 0.4; z < zb; z += 0.55) {
+        ctx.beginPath();
+        for (let x = cam.x0; x <= cam.x1; x += 0.4) { const p = project(x, z + Math.sin(x * 1.3) * 0.08); if (x === cam.x0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+        ctx.stroke();
+      }
+    } else { // paving tiles
+      const step = th.props === "repair" ? 1.2 : 1.6;
+      for (let x = Math.floor(cam.x0); x <= cam.x1; x += step) { const a = project(x, zt), b = project(x, zb); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      for (let z = zt + step * 0.6; z < zb; z += step * 0.6) { const a = project(cam.x0, z), b = project(cam.x1, z); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      if (th.props === "vent") { // glowing cracks
+        ctx.strokeStyle = "rgba(255, 140, 60, 0.45)"; ctx.lineWidth = 2;
+        [[2, -3, 3.2, -2.6], [14.5, 2.8, 16, 3.2], [5, 3.1, 6.4, 2.6], [12, -3.2, 13.4, -2.7]].forEach(([x1, z1, x2, z2]) => { const a = project(x1, z1), b = project((x1 + x2) / 2, (z1 + z2) / 2 + 0.15), c = project(x2, z2); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.stroke(); });
+      }
+    }
+  }
+  // decorative props sit on the outer strips of the floor (z beyond the lanes), never on unit cells
+  function drawEdgeProps(ctx, th) {
+    const xs = [];
+    for (let x = cam.x0 + 1.2; x < cam.x1 - 0.6; x += 2.6) xs.push(x);
+    xs.forEach((x, i) => {
+      [ -3.05, 3.12 ].forEach((z, k) => {
+        if (cam.mode === "shop" && x > 9.6) return;
+        const p = project(x + k * 1.1, z);
+        const sc = cam.ppm / 90;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sc, sc);
+        ctx.fillStyle = "rgba(60, 40, 20, 0.18)"; ctx.beginPath(); ctx.ellipse(2, 2, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+        const kind = th.props;
+        if (kind === "flank") { // round trees
+          ctx.fillStyle = "#8a5a32"; ctx.fillRect(-3, -18, 6, 18);
+          ctx.fillStyle = (i + k) % 2 ? "#4fae4a" : "#3f9a45";
+          ctx.beginPath(); ctx.arc(0, -28, 15, 0, Math.PI * 2); ctx.arc(-10, -20, 10, 0, Math.PI * 2); ctx.arc(10, -20, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.25)"; ctx.beginPath(); ctx.arc(-5, -33, 5, 0, Math.PI * 2); ctx.fill();
+        } else if (kind === "bunkers") { // striped barricades + lamps alternate
+          if ((i + k) % 2 === 0) {
+            ctx.fillStyle = "#f4f1ea"; ctx.fillRect(-18, -16, 36, 12); ctx.fillStyle = "#ff8a3d";
+            for (let q = 0; q < 3; q++) ctx.fillRect(-16 + q * 12, -16, 6, 12);
+            ctx.fillStyle = "#6b6b70"; ctx.fillRect(-16, -4, 4, 5); ctx.fillRect(12, -4, 4, 5);
+          } else {
+            ctx.fillStyle = "#5b6b80"; ctx.fillRect(-2, -40, 4, 40);
+            ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(0, -42, 6, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (kind === "repair") { // crates and pipes
+          if ((i + k) % 2 === 0) {
+            ctx.fillStyle = "#c98b4a"; ctx.fillRect(-14, -24, 26, 24); ctx.strokeStyle = "#8a5a2a"; ctx.lineWidth = 2; ctx.strokeRect(-14, -24, 26, 24);
+            ctx.beginPath(); ctx.moveTo(-14, -24); ctx.lineTo(12, 0); ctx.moveTo(12, -24); ctx.lineTo(-14, 0); ctx.stroke();
+          } else {
+            ctx.fillStyle = "#8d99a8"; ctx.fillRect(-18, -12, 36, 10); ctx.fillStyle = "#b7c1cc"; ctx.fillRect(-18, -12, 36, 3);
+            ctx.fillStyle = "#6f7b8a"; ctx.fillRect(-12, -2, 5, 3); ctx.fillRect(8, -2, 5, 3);
+          }
+        } else if (kind === "vent") { // rocks with ember glow
+          ctx.fillStyle = "#6e4436"; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-10, -18); ctx.lineTo(2, -24); ctx.lineTo(14, -12); ctx.lineTo(16, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#8a5844"; ctx.beginPath(); ctx.moveTo(-10, -18); ctx.lineTo(2, -24); ctx.lineTo(4, -14); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(255, 150, 50, 0.8)"; ctx.beginPath(); ctx.ellipse(0, -2, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        } else { // beach umbrellas and palms alternate
+          if ((i + k) % 2 === 0) {
+            ctx.fillStyle = "#a0703a"; ctx.fillRect(-1.5, -34, 3, 34);
+            ctx.fillStyle = (i % 4 < 2) ? "#ff6f61" : "#3fb6d8";
+            ctx.beginPath(); ctx.arc(0, -32, 20, Math.PI, 0); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fff6e0"; ctx.beginPath(); ctx.moveTo(-7, -32); ctx.arc(0, -32, 20, Math.PI * 1.15, Math.PI * 1.35); ctx.closePath(); ctx.fill();
+          } else {
+            ctx.strokeStyle = "#9a6a3a"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(4, -20, -2, -36); ctx.stroke();
+            ctx.fillStyle = "#3fae55";
+            [[-18, -40], [14, -42], [-4, -50], [8, -30]].forEach(([ex, ey]) => { ctx.beginPath(); ctx.moveTo(-2, -36); ctx.quadraticCurveTo(ex / 2, ey - 6, ex, ey); ctx.quadraticCurveTo(ex / 2, ey + 6, -2, -36); ctx.fill(); });
+          }
+        }
+        ctx.restore();
+      });
+    });
   }
 
-  function garrisonPct(n) { return Math.round(100 * Math.min(C.GARRISON_CAP, C.GARRISON * n)); }
+  function garrisonPct(n) { return Math.round(100 * C.GARRISON * n); }
 
   function drawBase(ctx, side, battle, extra) {
     const bx = C.sideX(side, C.BASE_X);
     const color = side === 0 ? "#3ec6ff" : "#ff5d8f";
     const b = battle ? battle.bases[side] : null;
+    const shk = battle && battle.baseShake ? battle.baseShake[side] : 0; // v17 Sledgia hammer impact: base shakes and flashes for 0.45 s
+    if (shk > 0) { ctx.save(); ctx.translate(Math.sin(shk * 70) * 6 * Math.min(1, shk / 0.2), Math.cos(shk * 55) * 3); }
     const broken = b && b.hp <= 0;
     const top = project(bx, -3.2), bot = project(bx, 3.2);
     const half = 0.28 * cam.ppm;
@@ -151,16 +324,16 @@
     ctx.moveTo(top.x - half, top.y); ctx.lineTo(top.x + half, top.y);
     ctx.lineTo(bot.x + half, bot.y); ctx.lineTo(bot.x - half, bot.y);
     ctx.closePath();
-    ctx.fillStyle = broken ? "#2a2a2e" : side === 0 ? "#173a52" : "#4a1c30";
+    ctx.fillStyle = broken ? "#6b6b72" : side === 0 ? "#3b78b4" : "#b24468"; // C4: brighter base walls (palette), units and plates stay on top
     ctx.fill();
-    ctx.strokeStyle = broken ? "#555" : color;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = broken ? "#555" : "#ffffff";
+    ctx.lineWidth = 3;
     ctx.stroke();
     // towers per lane
     C.LANE_Z.forEach((z, i) => {
       const p = project(bx, z);
       const th = broken ? wallH * 0.3 : wallH;
-      ctx.fillStyle = broken ? "#3a3a40" : side === 0 ? "#1f5574" : "#6a2643";
+      ctx.fillStyle = broken ? "#8a8a92" : side === 0 ? "#5a9ad8" : "#d4668b";
       ctx.fillRect(p.x - half * 0.8, p.y - th, half * 1.6, th);
       ctx.fillStyle = broken ? "#666" : color;
       ctx.fillRect(p.x - half * 0.8, p.y - th, half * 1.6, 5);
@@ -173,6 +346,12 @@
         ctx.beginPath(); ctx.arc(p.x + (i - 1) * 4, p.y - th - 6, 7, 0, Math.PI * 2); ctx.fill();
       }
     });
+    if (shk > 0) { // impact flash over the slab, then leave the shaken frame (the label panel below stays still so it remains readable)
+      ctx.fillStyle = "rgba(255, 240, 200, " + Math.min(0.55, shk * 1.6).toFixed(2) + ")";
+      ctx.beginPath(); ctx.moveTo(top.x - half, top.y); ctx.lineTo(top.x + half, top.y); ctx.lineTo(bot.x + half, bot.y); ctx.lineTo(bot.x - half, bot.y); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    if (cam.mode === "title") return; // C4: no HP plate behind the title menu
     // label block above the top lane
     const lab = project(bx, -2.2);
     const y = Math.max(78, lab.y - cam.unitH - 64);
@@ -182,13 +361,13 @@
     const bw = Math.max(170, need);
     const x = clampX(lab.x, bw);
     baseLabelRects[side] = { x: x - bw / 2 - 3, y: y - 3, w: bw + 6, h: 52 }; // floats / status pills keep out of the base panels
-    ctx.fillStyle = "rgba(8, 12, 20, 0.92)";
-    ctx.fillRect(x - bw / 2, y, bw, 46);
-    ctx.strokeStyle = broken ? "#ff6b7d" : color;
-    ctx.strokeRect(x - bw / 2, y, bw, 46);
+    ctx.fillStyle = "rgba(255, 251, 243, 0.97)";
+    ctx.beginPath(); ctx.roundRect(x - bw / 2, y, bw, 46, 12); ctx.fill();
+    ctx.strokeStyle = broken ? "#E5484D" : side === 0 ? "#4A9BFF" : "#E5484D";
+    ctx.lineWidth = 3; ctx.stroke();
     ctx.font = "600 13px Kanit, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#e8f2fb";
+    ctx.fillStyle = "#3a2a4d";
     let gar = 0;
     if (battle) gar = battle.units.filter((o) => o.alive && !o.clone && o.side === side && o.row === "back").length;
     else if (extra && extra.backCount !== undefined) gar = extra.backCount;
@@ -205,16 +384,16 @@
     const max = b ? b.max : extra && extra.baseMax;
     ctx.fillText(name + " " + Math.round(hp || 0) + "/" + Math.round(max || 0), x, y + 16);
     const pct = max ? Math.max(0, hp / max) : 1;
-    ctx.fillStyle = "#1a2433";
-    ctx.fillRect(x - bw / 2 + 8, y + 22, bw - 16, 7);
-    ctx.fillStyle = color;
-    ctx.fillRect(x - bw / 2 + 8, y + 22, (bw - 16) * pct, 7);
+    ctx.fillStyle = "#E9DFD0";
+    ctx.beginPath(); ctx.roundRect(x - bw / 2 + 8, y + 22, bw - 16, 7, 3.5); ctx.fill();
+    ctx.fillStyle = side === 0 ? "#4A9BFF" : "#E5484D";
+    if (pct > 0) { ctx.beginPath(); ctx.roundRect(x - bw / 2 + 8, y + 22, Math.max(7, (bw - 16) * pct), 7, 3.5); ctx.fill(); }
     ctx.font = "600 11px Kanit, sans-serif";
     const parts = [];
     parts.push("กันดาเมจ -" + garrisonPct(gar) + "%");
-    if (b && b.burn > 0) parts.push("ไหม้ " + b.burn);
+    if (b && b.burn > 0) parts.push("ไหม้ " + Math.round(b.burn)); // v17: Burn is fractional (proportional decay), show whole stacks
     if (b && b.healed > 0) parts.push("ซ่อม +" + Math.round(b.healed));
-    ctx.fillStyle = b && b.burn > 0 ? "#ffb15a" : "#b9d3e6";
+    ctx.fillStyle = b && b.burn > 0 ? "#c2410c" : "#5d4a70";
     ctx.fillText(parts.join(" · "), x, y + 41);
   }
   const baseLabelRects = [];
@@ -243,6 +422,7 @@
     return c;
   }
 
+  const SIEGE_SWING_T = 0.55; // = combat.js SIEGE_SWING
   function drawUnit(ctx, u) {
     const home = !u.alive && !u.clone;
     const px = home ? u.homeX : u.x;
@@ -253,10 +433,16 @@
     const wide = spr ? spr.width * (tall / spr.height) : tall * 0.45;
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.fillStyle = u.side === 0 ? "rgba(62, 198, 255, 0.4)" : "rgba(255, 93, 143, 0.4)";
+    ctx.fillStyle = "rgba(50, 35, 20, 0.28)"; // v17 Phase C: soft ground shadow so units pop on the bright floor
+    ctx.beginPath();
+    ctx.ellipse(3, 5, Math.max(16, wide * 0.42), 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = u.side === 0 ? "rgba(30, 150, 235, 0.55)" : "rgba(235, 60, 115, 0.55)";
     ctx.beginPath();
     ctx.ellipse(0, 4, Math.max(14, wide * 0.36), 7, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = u.side === 0 ? "rgba(255, 255, 255, 0.8)" : "rgba(255, 255, 255, 0.8)";
+    ctx.lineWidth = 1.5; ctx.stroke();
     if (!u.alive) ctx.globalAlpha = 0.28;
     else if (u.clone) ctx.globalAlpha = 0.7;
     if (u.shield > 0 || u.shield2 > 0) {
@@ -269,6 +455,12 @@
       let fx = (u.faceVis != null ? u.faceVis : (u.facing != null ? u.facing : (u.side === 1 ? -1 : 1))) * (NATIVE_FACE[u.id] || 1);
       fx = (fx < 0 ? -1 : 1) * Math.max(0.18, Math.abs(fx));
       ctx.scale(fx, 1);
+      if (u.siege && u.alive) { // v17 Sledgia: plodding walk bob, hammer wind-up (lean back) and strike (lean forward) around her feet
+        const sw = u.swing > 0 ? SIEGE_SWING_T - u.swing : -1;
+        if (sw < 0) ctx.translate(0, -Math.abs(Math.sin(u.x * 3.2)) * tall * 0.025);
+        else if (sw < 0.4) ctx.rotate(-0.42 * Math.sin((sw / 0.4) * Math.PI / 2));
+        else ctx.rotate(-0.42 + 0.95 * Math.min(1, (sw - 0.4) / 0.08));
+      }
       ctx.drawImage(spr, -wide / 2, -tall, wide, tall);
       if (u.hitFlash > 0) {
         // hit flash: draw the sprite again additively (cheaper than ctx.filter)
@@ -286,7 +478,7 @@
   // level tag under the feet, drawn after every unit so no sprite covers it. A relic tag sits right under it.
   function drawLevelTag(ctx, u) {
     const p = project(u.x, u.z);
-    const label = "LV" + u.level;
+    const label = "LV" + u.level + (u.lvBonus > 0.004 ? "+" + (Math.round(u.lvBonus * 100) / 100) : ""); // v17: LV5, LV1+0.8 (DG-101 / 201 / 202 have no level cap)
     ctx.font = "700 12px Kanit, sans-serif";
     ctx.textAlign = "center";
     const lv4 = u.level >= 4;
@@ -296,24 +488,29 @@
       g.addColorStop(0, "#ffb300"); g.addColorStop(0.5, "#fff0a0"); g.addColorStop(1, "#ffb300");
       ctx.fillStyle = g; ctx.fillRect(p.x - 24, p.y + 8, 48, 16);
       ctx.strokeStyle = "#fff6c8"; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - 24, p.y + 8, 48, 16);
-      ctx.fillStyle = "#2a1800"; ctx.fillText("★ LV4", p.x, p.y + 21);
+      ctx.fillStyle = "#2a1800"; ctx.fillText("★ " + label, p.x, p.y + 21);
     } else {
-      ctx.fillStyle = u.selected ? "#ffd98a" : "rgba(8, 12, 20, 0.85)";
-      ctx.fillRect(p.x - 18, p.y + 8, 36, 16);
-      ctx.fillStyle = u.selected ? "#1a1206" : "#e8f2fb";
+      const lw = Math.max(38, ctx.measureText(label).width + 14);
+      ctx.fillStyle = u.selected ? "#FFC53D" : "rgba(43, 33, 64, 0.94)";
+      ctx.beginPath(); ctx.roundRect(p.x - lw / 2, p.y + 8, lw, 17, 8); ctx.fill();
+      ctx.fillStyle = u.selected ? "#2B2140" : "#FFFFFF";
       ctx.fillText(label, p.x, p.y + 21);
     }
     // v12: prep board shows each unit's effective HP and POW under the LV tag.
     if (u.statHp !== undefined) {
       ctx.font = "700 11px Kanit, sans-serif";
-      const a = "HP " + u.statHp, b = " ⚔" + u.statPow;
-      const wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
-      const w = wa + wb + 10;
-      ctx.fillStyle = "rgba(8, 12, 20, 0.88)";
-      ctx.fillRect(p.x - w / 2, p.y + 25, w, 15);
+      // v17: 12 units -> neighbouring columns are ~1.1 m apart; if the HP / POW line is wider than that gap (small screens) drop the "HP " word, then shrink the font
+      const gapPx = Math.max(56, (cam ? cam.ppm : 100) * 1.1 - 3);
+      let a = "HP " + u.statHp, b = " ⚔" + u.statPow;
+      let wa = ctx.measureText(a).width, wb = ctx.measureText(b).width, w = wa + wb + 10;
+      if (w > gapPx) { a = String(u.statHp); wa = ctx.measureText(a).width; wb = ctx.measureText(b).width; w = wa + wb + 10; }
+      if (w > gapPx) { ctx.font = "700 10px Kanit, sans-serif"; wa = ctx.measureText(a).width; wb = ctx.measureText(b).width; w = wa + wb + 8; }
+      ctx.fillStyle = "rgba(255, 251, 243, 0.97)";
+      ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y + 27, w, 16, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(217, 154, 78, 0.9)"; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.textAlign = "left";
-      ctx.fillStyle = "#6ee7a0"; ctx.fillText(a, p.x - w / 2 + 5, p.y + 37);
-      ctx.fillStyle = "#ffb347"; ctx.fillText(b, p.x - w / 2 + 5 + wa, p.y + 37);
+      ctx.fillStyle = "#1C7A42"; ctx.fillText(a, p.x - w / 2 + 5, p.y + 39);
+      ctx.fillStyle = "#A8500A"; ctx.fillText(b, p.x - w / 2 + 5 + wa, p.y + 39);
       ctx.textAlign = "center";
     }
     if (u.relicName) {
@@ -322,7 +519,7 @@
       while (name.length > 3 && ctx.measureText(name).width > 84) name = name.slice(0, -1);
       const tw = ctx.measureText(name).width + 20;
       // relic name sits under the HP / POW line (which occupies p.y+25..40) so the two never overlap
-      const ry = u.statHp !== undefined ? 42 : 26;
+      const ry = u.statHp !== undefined ? 45 : 28;
       ctx.fillStyle = "rgba(44, 30, 6, 0.94)";
       ctx.fillRect(p.x - tw / 2, p.y + ry, tw, 14);
       ctx.strokeStyle = "#ffd98a";
@@ -489,6 +686,7 @@
       // status pips sit above the HP bar so they never cover the HP / POW line under the CD bar
       if (u.alive && u.burn > 0) { ctx.fillStyle = "#ff8a3c"; ctx.fillRect(sx, bar.y - 4, Math.min(bw / 2, 4 + u.burn), 3); sx += bw / 2; }
       if (u.alive && u.poison > 0) { ctx.fillStyle = "#7dff62"; ctx.fillRect(sx, bar.y - 4, Math.min(bw / 2, u.poison * 4), 3); }
+      drawLifeTags(ctx, u, bar, bw);
       // v12: every living unit shows live HP and live effective POW (buffs, front-row bonus, relics) under the HP + CD bars.
       const label = u.alive ? "HP " + Math.round(u.hp) : "CD เกิด " + Math.max(1, Math.ceil(u.respawn)) + "วิ";
       const powTxt = u.alive && C.powOf ? "⚔" + Math.round(C.powOf(u)) : "";
@@ -518,6 +716,42 @@
         }
       }
     });
+  }
+  // v17 B2 in-battle indicators (one small row above the HP bar): gold star = first life still running, "-29%" = first-life decay after respawns,
+  // pips + bonus text = respawn-growing units (one pip per respawn), LV5+ = unit with no level cap, "ปิดความสามารถ" = DG-603 jam, "ค้อน" = Sledgia.
+  function drawLifeTags(ctx, u, bar, bw) {
+    if (u.clone || u.drone) return;
+    const items = []; // {t, bg, fg}
+    const FL = C.FIRST_LIFE && C.FIRST_LIFE[u.id], RG = C.RESPAWN_GROW && C.RESPAWN_GROW[u.id];
+    const li = Math.max(1, Math.min(4, u.level || 1)) - 1;
+    if (FL) {
+      if (u.firstLife) items.push({ t: "★ ชีวิตแรก", bg: "#ffcc33", fg: "#2a1800" });
+      else if (u.respN > 0) items.push({ t: "-" + Math.round((1 - u.hpScale) * 100) + "%", bg: "#5a4a78", fg: "#f1e8ff" });
+      else items.push({ t: "☆", bg: "#4a4f5a", fg: "#cfd6e2" });
+    }
+    if (RG && u.respN > 0) {
+      const n = u.respN;
+      const txt = RG.fr ? "FR+" + Math.round(RG.fr[li] * n * 100) + "%" : RG.haste ? "CD+" + Math.round(RG.haste[li] * n * 100) + "%" : "รับ-" + Math.round(u.respDR * 100) + "%";
+      items.push({ t: "●".repeat(Math.min(n, 4)) + (n > 4 ? "+" : "") + " " + txt, bg: RG.fr ? "#c9731f" : RG.haste ? "#1f7f9c" : "#2f6fb3", fg: "#fff" });
+    }
+    if (u.traitOffT > 0 && u.battleRef && u.traitOffT > u.battleRef.time) items.push({ t: "ถูกรบกวน", bg: "#7a2f9c", fg: "#fff" });
+    if (u.siege && u.alive) items.push({ t: "ค้อน", bg: "#d9691c", fg: "#fff" });
+    if (u.repMeter + u.repBattle > 0.001 && !u.clone) items.push({ t: "ซ้ำ " + Math.round((u.repMeter + u.repBattle) * 100) + "%", bg: "#8b3aa8", fg: "#fff" });
+    if ((u.effLv || 0) >= 4.5 || u.level >= 5) items.push({ t: "LV" + (u.level >= 5 ? u.level : Math.round(u.effLv)), bg: "#ffb300", fg: "#2a1800" });
+    if (!items.length) return;
+    ctx.font = "700 9px Kanit, sans-serif";
+    ctx.textAlign = "left";
+    let tot = -2;
+    items.forEach((it) => { it.w = Math.ceil(ctx.measureText(it.t).width) + 6; tot += it.w + 2; });
+    let x = bar.x - tot / 2;
+    const y = bar.y - 16;
+    barLabelRects.push({ x: x - 1, y: y - 1, w: tot + 2, h: 12 });
+    items.forEach((it) => {
+      ctx.fillStyle = it.bg; ctx.fillRect(x, y, it.w, 11);
+      ctx.fillStyle = it.fg; ctx.fillText(it.t, x + 3, y + 9);
+      x += it.w + 2;
+    });
+    ctx.textAlign = "center";
   }
   function overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
@@ -565,7 +799,7 @@
     }
   }
 
-  // Shop cells: 6 front cells (2 columns x 3 lanes) and 6 back cells behind the base. Max 6 units in total.
+  // Shop cells: 6 front cells (2 columns x 3 lanes) and 6 back cells behind the base. Max 12 units in total (C.MAX_UNITS).
   function cellPos(i) {
     const row = i < 6 ? "front" : "back";
     const col = Math.floor((i % 6) / 3);
@@ -579,7 +813,7 @@
     for (let i = 0; i < 12; i++) {
       const c = cellPos(i);
       const p = project(c.x, c.z);
-      const cw = Math.min(cam.ppm * 1.0, 110);
+      const cw = Math.min(cam.ppm * 0.9, cam.unitH * 0.95);
       const ch = cam.laneGap * 0.92;
       out.push({ index: i, row: c.row, x: p.x - cw / 2, y: p.y - ch * 0.62, w: cw, h: ch });
     }
@@ -590,12 +824,12 @@
     cellRects(cam.w, cam.h).forEach((r) => {
       const occupied = extra && extra.occupied && extra.occupied[r.index];
       const hot = extra && extra.hover === r.index;
-      ctx.fillStyle = r.row === "front" ? "rgba(120, 220, 255, 0.07)" : "rgba(255, 210, 120, 0.07)";
+      ctx.fillStyle = r.row === "front" ? "rgba(20, 167, 184, 0.10)" : "rgba(255, 176, 60, 0.12)";
       ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = hot ? "#ffffff" : r.row === "front" ? "rgba(120, 220, 255, 0.6)" : "rgba(255, 210, 120, 0.6)";
+      ctx.strokeStyle = hot ? "#FF6A3D" : r.row === "front" ? "rgba(11, 124, 138, 0.75)" : "rgba(201, 138, 10, 0.8)";
       if (!occupied && full) ctx.strokeStyle = "rgba(140, 150, 160, 0.3)";
-      ctx.lineWidth = hot ? 3 : 1.5;
-      ctx.setLineDash(occupied ? [] : [5, 4]);
+      ctx.lineWidth = hot ? 4 : 2;
+      ctx.setLineDash(occupied ? [] : [6, 5]);
       ctx.strokeRect(r.x, r.y, r.w, r.h);
       ctx.setLineDash([]);
       // v14 archetype highlight: green = receives from the hovered unit, blue = feeds the hovered unit, white = the hovered unit itself
@@ -624,33 +858,37 @@
       }
     });
   }
+  // C4: one-line row pills under the lowest lane (below the LV / HP plates): "แนวหน้า 6 · POW x1.45", "หลังฐาน 6 · ไม่โดนตีปกติ · ฐาน -48%"
   function drawShopLabels(ctx, extra) {
     const rects = cellRects(cam.w, cam.h);
     const block = (row) => {
       const rs = rects.filter((r) => r.row === row);
       const x0 = Math.min(...rs.map((r) => r.x)), x1 = Math.max(...rs.map((r) => r.x + r.w));
-      const y1 = Math.max(...rs.map((r) => r.y + r.h));
-      return { x: (x0 + x1) / 2, y: y1 };
+      return { x: (x0 + x1) / 2, feet: Math.max(...rs.map((r) => r.y)) + rs[0].h * 0.62 }; // cellRects: rect.y = feet - 0.62 * rect.h
     };
     ctx.textAlign = "center";
     const f = block("front"), b = block("back");
     const counts = extra || { front: 0, back: 0 };
     const label = (x, y, title, sub, color) => {
       ctx.font = "700 14px Kanit, sans-serif";
-      const w = Math.max(ctx.measureText(title).width, 10) + 20;
-      ctx.font = "600 11px Kanit, sans-serif";
-      const w2 = ctx.measureText(sub).width + 20;
-      const bw = Math.max(w, w2);
-      ctx.fillStyle = "rgba(8, 12, 20, 0.9)";
-      ctx.fillRect(x - bw / 2, y + 12, bw, 38);
-      ctx.strokeStyle = color; ctx.strokeRect(x - bw / 2, y + 12, bw, 38);
-      ctx.fillStyle = color; ctx.font = "700 14px Kanit, sans-serif";
-      ctx.fillText(title, x, y + 28);
-      ctx.fillStyle = "#c9d8e6"; ctx.font = "600 11px Kanit, sans-serif";
-      ctx.fillText(sub, x, y + 44);
+      const w1 = ctx.measureText(title).width;
+      ctx.font = "600 12px Kanit, sans-serif";
+      const w2 = ctx.measureText(sub).width;
+      const bw = w1 + w2 + 34, bh = 26;
+      let lx = Math.max(cam.L + bw / 2, Math.min(cam.R - bw / 2, x));
+      ctx.fillStyle = "rgba(255, 251, 243, 0.96)";
+      ctx.beginPath(); ctx.roundRect(lx - bw / 2, y, bw, bh, 13); ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = color; ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2B2140"; ctx.font = "700 14px Kanit, sans-serif";
+      ctx.fillText(title, lx - bw / 2 + 14, y + 18.5);
+      ctx.fillStyle = "#5E4F74"; ctx.font = "600 12px Kanit, sans-serif";
+      ctx.fillText(sub, lx - bw / 2 + 20 + w1, y + 18);
+      ctx.textAlign = "center";
     };
-    label(f.x, f.y, "แนวหน้า " + counts.front, "วิ่งออกไปสู้ · POW x" + C.FRONT_MULT, "#78dcff");
-    label(b.x, b.y, "หลังฐาน " + counts.back, "ไม่โดนตีปกติ · ฐาน -" + garrisonPct(counts.back) + "%", "#ffd278");
+    const ly = Math.max(f.feet, b.feet) + 58;
+    label(f.x, ly, "แนวหน้า " + counts.front, "POW x" + C.FRONT_MULT, "#14A7B8");
+    label(b.x, ly, "หลังฐาน " + counts.back, "ไม่โดนตีปกติ · ฐาน -" + garrisonPct(counts.back) + "%", "#D99A4E");
   }
 
   // ---------------------------------------------------------------- arena spots and zones
@@ -904,8 +1142,8 @@
     if (u.wallT > 0) out.push({ t: "กำแพง -15%", k: "cover" });
     if (u.drGuard) out.push({ t: "บอดี้การ์ด -8%", k: "cover" });
     if (u.bounceT > 0) out.push({ t: "สะท้อน", k: "shield" });
-    if (u.burn > 0) out.push({ t: "ไฟ " + u.burn, k: "burn" });
-    if (u.poison > 0) out.push({ t: "พิษ x" + u.poison, k: "poison" });
+    if (u.burn > 0) out.push({ t: "ไฟ " + Math.round(u.burn), k: "burn" });
+    if (u.poison > 0) out.push({ t: "พิษ x" + Math.round(u.poison), k: "poison" });
     const fu = fuelTotal(u);
     if (fu > 0) out.push({ t: "เชื้อไฟ x" + fu, k: "fuel" });
     if (u.viralT > 0) out.push({ t: "ไวรัส", k: "viral" });
@@ -940,18 +1178,25 @@
     return { x, y, w, h };
   }
   const badgeRects = [];
+  const chipReport = { chips: [], hard: [] }; // C4: rects of the chips drawn this frame (tools/chipcheck_c4.mjs intersects them with plates / heads)
   function drawStatusBadges(ctx, battle) {
     badgeRects.length = 0;
-    baseLabelRects.forEach((r) => { if (r) badgeRects.push(r); });
+    chipReport.chips.length = 0; chipReport.hard.length = 0;
+    // C4: obstacles are 'hard' (base panels, HP bars / HP-POW plates / life tags, unit heads: a chip may NEVER cover these) or soft (rest of a body)
+    baseLabelRects.forEach((r) => { if (r) badgeRects.push({ x: r.x, y: r.y, w: r.w, h: r.h, hard: true }); });
+    barLabelRects.forEach((r) => badgeRects.push({ x: r.x, y: r.y, w: r.w, h: r.h, hard: true })); // B3b: HP bars, HP/POW plates and life tags are obstacles too
     const fs = 11, h = fs + 6;
     // HP bars and HP numbers under the feet are reserved
     battle.units.forEach((u) => {
       if (u.clone && !u.alive) return;
       const p = project(u.alive ? u.x : u.homeX, u.alive ? u.z : u.homeZ);
-      badgeRects.push({ x: p.x - 34, y: p.y + 8, w: 68, h: 29, own: u.uid });
+      badgeRects.push({ x: p.x - 50, y: p.y + 4, w: 100, h: 34, own: u.uid, hard: true, kind: "plate" }); // B3b: full HP bar + HP/POW plate
       if (u.alive) {
         const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.drone ? 0.62 : 1);
-        badgeRects.push({ x: p.x - tall * 0.26, y: p.y - tall, w: tall * 0.52, h: tall * 0.92 });
+        const sprB = sprite(u.id, tall); const wideB = sprB ? sprB.width * (tall / sprB.height) : tall * 0.45;
+        const halfB = Math.max(tall * 0.5, wideB * 0.5 + 16, (u.shield > 0 || u.shield2 > 0) ? wideB * 0.55 + 4 : 0);
+        badgeRects.push({ x: p.x - halfB, y: p.y - tall - 2, w: halfB * 2, h: tall + 4 }); // B3b: full sprite width (arms, guns, hair, shield bubble) so chips prefer not to sit on a unit (soft)
+        const hw = Math.max(16, wideB * 0.26); badgeRects.push({ x: p.x - hw, y: p.y - tall - 2, w: hw * 2, h: tall * 0.27 + 2, hard: true, kind: "head" }); chipReport.hard.push({ kind: "head", uid: u.uid, x: p.x - hw, y: p.y - tall - 2, w: hw * 2, h: tall * 0.27 + 2 }); // C4: the head is never covered
       }
     });
     const items = [];
@@ -960,14 +1205,17 @@
       let st = unitStatuses(u, battle);
       if (!st.length) return;
       if (st.length > 3) st = st.slice(0, 2).concat([{ t: "+" + (st.length - 2), k: "cover" }]);
+      const stFull = st; // C3: keep the full list; compact forms are tried when nothing is free
+      if (st.length > 1) st = [st[0], { t: "+" + (st.length - 1), k: "cover" }]; // C3: one compact chip per unit on the dense 12v12 board
       const p = project(u.x, u.z);
       const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s * (u.clone ? 0.75 : 1) * (u.drone ? 0.62 : 1);
       items.push({ u, st, x: p.x, y: p.y, top: p.y - tall, tall });
     });
     items.sort((a, b) => b.u.z - a.u.z || a.x - b.x);
     ctx.font = "700 " + fs + "px Kanit, sans-serif";
-    const planFor = (it, st, strict) => {
-      const ws = st.map((b) => ctx.measureText(b.t).width + 10);
+    const planFor = (it, st, mode) => { // mode: true = no overlap at all · "hard" = may touch soft body rects but never plates / tags / heads / panels / other chips · false = least overlap (last resort)
+      const strict = mode !== false;
+      const ws = st.map((b) => ctx.measureText(b.t).width + 10 + (/[\u2600-\u27BF\u2B00-\u2BFF]/.test(b.t) ? 8 : 0)); // C2: emoji glyphs draw wider than measured
       const gap = 2;
       const rowW = (idx) => idx.reduce((s, i) => s + ws[i] + gap, 0) - gap;
       const all = st.map((_, i) => i);
@@ -979,19 +1227,42 @@
       }
       if (st.length >= 5) layouts.push([all.slice(0, 3), all.slice(3)]);
       const cands = [];
+      // C2: dense search ring around the owner. Chips stay attached to their own unit; overlap area is the main cost,
+      // distance from the owner and a mild preference for below/beside the plate break ties.
+      const tallB = it.tall;
       layouts.forEach((rows, li) => {
         const maxW = Math.max(...rows.map(rowW));
         const totalH = rows.length * (h + 2);
         const add = (x0, yTop, pri) => cands.push({ rows, maxW, totalH, x0, yTop, pri });
-        // above the head (preferred): stays attached to its own unit
-        for (let k = 0; k < 6; k++) add(it.x - maxW / 2, it.top - 4 - totalH - k * 9, 0 + li * 0.15 + k * 0.25);
-        // beside the upper body, right then left
-        add(it.x + it.tall * 0.36 + 4, it.top - totalH - 2, 1.2 + li * 0.15);
-        add(it.x - it.tall * 0.36 - 4 - maxW, it.top - totalH - 2, 1.3 + li * 0.15);
-        // above the head, shifted sideways a little
-        for (const dx of [maxW * 0.4, -maxW * 0.4]) add(it.x - maxW / 2 + dx, it.top - 4 - totalH, 1.6 + li * 0.15);
-        // last resort: just under own HP number
-        add(it.x - maxW / 2, it.y + 38, 2.4 + li * 0.15);
+        const anchors = [
+          [it.x, it.y + 39 + totalH],            // below own plate
+          [it.x + 50 + maxW / 2, it.y + 22 + totalH], // right of plate
+          [it.x - 50 - maxW / 2, it.y + 22 + totalH], // left of plate
+          [it.x, it.top - 4],                    // above head
+        ];
+        // C3: back-row units stand behind the base, so "below the plate" walks onto the front row in front of them.
+        // Back row: above the head first, then beside the body at head height, then beside the plate. Never below the plate.
+        if (it.u.row === "back" && !it.u.clone) {
+          const midY = (it.top + it.y) / 2;
+          anchors.length = 0;
+          anchors.push([it.x, it.top - 4]);
+          anchors.push([it.x + 50 + maxW / 2, midY + totalH / 2]);
+          anchors.push([it.x - 50 - maxW / 2, midY + totalH / 2]);
+          anchors.push([it.x + 50 + maxW / 2, it.y + 22 + totalH]);
+          anchors.push([it.x - 50 - maxW / 2, it.y + 22 + totalH]);
+        }
+        anchors.forEach((a, ai) => {
+          for (let ring = 0; ring < 7; ring++) {
+            const rad = ring * 11;
+            const steps = ring === 0 ? 1 : 16;
+            for (let k = 0; k < steps; k++) {
+              const ang = (k / steps) * Math.PI * 2;
+              const cx = a[0] + Math.cos(ang) * rad * 1.35, cyB = a[1] + Math.sin(ang) * rad;
+              const d = Math.hypot((cx - it.x) / 1.6, cyB - totalH / 2 - (it.y + 30));
+              add(cx - maxW / 2, cyB - totalH, ai * 0.4 + li * 0.1 + d / 60);
+            }
+          }
+        });
       });
       cands.sort((a, b) => a.pri - b.pri);
       let spot = null;
@@ -999,21 +1270,27 @@
         const box = { x: c.x0, y: c.yTop, w: c.maxW, h: c.totalH };
         if (box.y + box.h > cam.h - 98 || box.y < 100) continue;
         if (box.x < 4 || box.x + box.w > cam.w - 4) continue;
-        if (!badgeRects.some((r) => overlap(r, box))) { spot = c; break; }
+        if (!badgeRects.some((r) => (mode === "hard" ? r.hard : true) && overlap(r, box))) { spot = c; break; }
       }
       if (!spot && strict) return null;
       if (!spot) {
         // nothing free: stay attached above the owner's head (never drift to another lane)
-        spot = cands.find((c) => c.yTop < it.top && Math.abs(c.x0 + c.maxW / 2 - it.x) < 1) || cands[0];
+        // B3b: nothing free -> the candidate that covers the least obstacle area (ties: lowest priority)
+        const cost = (c) => { const box = { x: c.x0, y: c.yTop, w: c.maxW, h: c.totalH }; let o = 0; badgeRects.forEach((r) => { const w = Math.min(box.x + box.w, r.x + r.w) - Math.max(box.x, r.x), hh = Math.min(box.y + box.h, r.y + r.h) - Math.max(box.y, r.y); if (w > 0 && hh > 0) o += w * hh * (r.hard ? 20 : 1); }); return o * 1000 + c.pri; };
+        spot = cands.filter((c) => c.yTop >= 100 && c.yTop + c.totalH <= cam.h - 98 && c.x0 >= 4 && c.x0 + c.maxW <= cam.w - 4).sort((p, q) => cost(p) - cost(q) || p.pri - q.pri)[0] || cands[0];
       }
       return { spot, ws, rowW, gap, st };
     };
     items.forEach((it) => {
       // declutter: full list -> first pill + "+k" -> only "+n"; each step only if the previous found no free spot
       const n = it.st.length;
-      const plan = planFor(it, it.st, true) || (n > 2 ? planFor(it, [it.st[0], { t: "+" + (n - 1), k: "cover" }], true) : null) || (n > 1 ? planFor(it, [{ t: "+" + n, k: "cover" }], true) : null) || planFor(it, it.st, false);
+      // C3: compact first; if no free spot, a single "+n" badge; only then the least-overlap fallback
+      const plus = [{ t: "+" + n, k: "cover" }];
+      const plan = planFor(it, it.st, true) || (n > 1 ? planFor(it, plus, true) : null) || planFor(it, it.st, "hard") || (n > 1 ? planFor(it, plus, "hard") : null) || planFor(it, it.st, false);
       const { spot, ws, rowW, gap } = plan; const stDraw = plan.st;
-      badgeRects.push({ x: spot.x0 - 1, y: spot.yTop - 1, w: spot.maxW + 2, h: spot.totalH + 2 });
+      badgeRects.push({ x: spot.x0 - 1, y: spot.yTop - 1, w: spot.maxW + 2, h: spot.totalH + 2, hard: true, kind: "chip" });
+      chipReport.chips.push({ x: spot.x0, y: spot.yTop, w: spot.maxW, h: spot.totalH, uid: it.u.uid });
+      if (typeof window !== 'undefined' && window.__chipDbg) { (window.__chipLog = window.__chipLog || []).push({ obs: badgeRects.map((r) => [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)].join(",")).join(" "), id: it.u.id, side: it.u.side, x: Math.round(it.x), y: Math.round(it.y), top: Math.round(it.top), chip: [Math.round(spot.x0), Math.round(spot.yTop), Math.round(spot.maxW), Math.round(spot.totalH)], t: stDraw.map((q) => q.t).join('|') }); }
       spot.rows.forEach((idx, ri) => {
         const rw = rowW(idx);
         let x = spot.x0 + (spot.maxW - rw) / 2;
@@ -1037,8 +1314,9 @@
     figs.forEach((u) => {
       const p = project(u.x, u.z);
       const tall = cam.unitH * (u.row === "back" ? 0.86 : 1) * p.s;
-      placed.push({ x: p.x - 19, y: p.y + 7, w: 38, h: 18 });
-      if (u.statHp !== undefined) placed.push({ x: p.x - 40, y: p.y + 25, w: 80, h: 15 });
+      placed.push({ x: p.x - 24, y: p.y + 7, w: 48, h: 19 });
+      if (u.statHp !== undefined) placed.push({ x: p.x - 48, y: p.y + 26, w: 96, h: 19 });
+      if (u.relicName) placed.push({ x: p.x - 48, y: p.y + 45, w: 96, h: 16 });
       placed.push({ x: p.x - tall * 0.28, y: p.y - tall, w: tall * 0.56, h: tall * 0.95 });
       if (u.relic) placed.push({ x: p.x + tall * 0.2, y: p.y - tall - 4, w: 22, h: 20 });
     });
@@ -1073,7 +1351,7 @@
       const totalH = pills.length * (h + 2);
       const fits = (x0, yTop) => {
         const box = { x: x0, y: yTop, w: maxW, h: totalH };
-        if (box.x < cam.L - 20 || box.x + box.w > cam.R + 20 || box.y < 104) return false;
+        if (box.x < cam.L - 20 || box.x + box.w > cam.R + 20 || box.y < (cam.top || 104)) return false;
         if (arenaPanel && overlap(arenaPanel, box)) return false;
         return !placed.some((q) => overlap(q, box));
       };
@@ -1091,7 +1369,7 @@
       for (const c of cands) {
         const box = { x: c.x, y: c.y, w: maxW, h: totalH };
         let bad = 0;
-        if (box.x < 278 || box.x + box.w > 998 || box.y < 128 || box.y + box.h > 690) bad += 1000;
+        if (box.x < cam.L || box.x + box.w > cam.R || box.y < (cam.top || 104) + 2 || box.y + box.h > (cam.bottom || cam.h) - 2) bad += 1000; // C4: bounds from the real board band (was fixed px for the old side-column layout)
         if (arenaPanel && overlap(arenaPanel, box)) bad += 1000;
         placed.forEach((q) => { if (overlap(q, box)) bad += 40; });
         const score = bad + c.pri;
@@ -1133,5 +1411,5 @@
     return best ? best.uid : null;
   }
 
-  global.DigiRender = { unitStatuses, hitUnitAt, loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
+  global.DigiRender = { setInsets, chipReport: () => ({ chips: chipReport.chips.slice(), heads: chipReport.hard.slice(), bars: barLabelRects.slice() }), unitStatuses, hitUnitAt, loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
 })(window);

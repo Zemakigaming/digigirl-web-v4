@@ -4,79 +4,102 @@
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Digigirl v16</title>
-  <link rel="stylesheet" href="css/game.css" />
+  <title>Digigirl v17</title>
+  <link rel="stylesheet" href="css/ui17.css" />
+  <link rel="stylesheet" href="css/codex17.css" />
 </head>
 <body>
   <div id="game">
     <canvas id="arena"></canvas>
     <div id="title" class="screen">
-      <div class="titleBox">
-        <h1>DIGIGIRL <span class="ver">v16</span></h1>
-        <p>ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ · วางได้ 6 ตัว แบ่งแนวหน้า / หลังฐานได้อิสระ</p>
-        <p class="news"><b>ใหม่ใน v16:</b> ยูนิตหันหน้าตามทางเดิน · ภาพยูนิตชุดใหม่ · LV2 แรงกว่า LV1 สองตัว, สกิลแรงขึ้น 2 เท่าทุกเลเวล · คูลดาวน์แบบ Batomon ไม่มีเพดาน (ต่ำสุด 0.1 วิ) · Relic 6 ระดับ ของขวัญ = ระดับยูนิต (LV2 = LV3) · แผนที่สมบัติ / นักล่าสมบัติ +1 ระดับ · กล่องของขวัญ ม่วง / ทอง / แดง ในร้าน · สองฝั่งยุติธรรมเท่ากัน</p>
-        <p class="news dim"><b>จาก v15:</b> คู่แข่ง Arena 11 สาย สลับหน้าทุกรอบ (ไม่เจอสายเดิมติดกัน) และแข็งขึ้นทั้งเกม · พิษสะสมทั้งไฟต์ไม่หมดเวลา · เลเวลอัปทุกครั้งได้เลือกของขวัญ Relic 1 จาก 3 · ร้านค้ากับม้านั่งอยู่ติดกันข้างกระดาน ลากสั้นลง</p>
-        <div id="profileBrief"></div>
-        <div class="row" id="modeRow"></div>
-        <p id="levelNote" class="dim"></p>
-        <div class="row">
-          <button class="primary" id="btnArena">เล่น Arena</button>
-          <button id="btnRoom">ตั้งห้องเล่น</button>
-          <button id="btnCodex">โคเด็กซ์ยูนิต</button>
-          <button id="btnProfile">โปรไฟล์ & สติกเกอร์</button>
+      <div class="titleWrap">
+        <div class="titleHero">
+          <div class="logo"><span class="logoMain">DIGIGIRL</span><span class="ver">v17</span></div>
+          <p class="tagline">ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ · วางได้ 12 ตัว แบ่งแนวหน้า / หลังฐานได้อิสระ</p>
+          <div id="profileBrief"></div>
         </div>
-        <p class="dim">Arena สู้กับคู่แข่งเอไอ 11 สายที่ได้ทองเท่ากับคุณและซื้อของจริงทุกรอบ จับคู่ตามผลงานแบบบอร์ดผู้เล่นใน Batomon ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้ · ความก้าวหน้าถาวรไม่ให้พลังเพิ่มในเกม</p>
+        <div class="titleMenu">
+          <div class="modeBox"><div class="row" id="modeRow"></div><p id="levelNote" class="dim"></p></div>
+          <button class="primary playBtn" id="btnArena"><span class="playIcon">▶</span> เล่น Arena</button>
+          <div class="tileRow">
+            <button class="tile" id="btnRoom"><span class="tIc">🏠</span><span>ตั้งห้องเล่น</span></button>
+            <button class="tile" id="btnCodex"><span class="tIc">📖</span><span>โคเด็กซ์ยูนิต</span></button>
+            <button class="tile" id="btnProfile"><span class="tIc">🏅</span><span>โปรไฟล์ &amp; สติกเกอร์</span></button>
+          </div>
+          <p class="dim menuNote">Arena สู้กับคู่แข่งเอไอ 11 สายที่ได้ทองเท่ากับคุณและซื้อของจริงทุกรอบ จับคู่ตามผลงานแบบบอร์ดผู้เล่นใน Batomon ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้ · ความก้าวหน้าถาวรไม่ให้พลังเพิ่มในเกม</p>
+        </div>
+        <aside class="newsCard">
+          <h3><span class="newsDot"></span>ใหม่ใน v17</h3>
+          <ul class="newsScroll">
+            <li class="newsItem"><b>กระดาน 12 ช่อง:</b> วางได้ 12 ตัว (หน้า 6 · หลัง 6) · ไม่มีเพดานจำกัดพลัง · ชาร์จสกิลเป็น % ของคูลดาวน์เป้าหมาย</li>
+            <li class="newsItem"><b>ความสามารถใหม่ 37 ตัว:</b> ทีม KO · ชีวิตแรกแรงแต่เกิดใหม่อ่อนลง · เกิดใหม่แล้วแรงขึ้น · เลเวลไม่จำกัด · ตีเลนฝั่งตรงข้าม</li>
+            <li class="newsItem"><b>ยูนิตใหม่ สเลดเจีย:</b> สาวค้อนเดินช้าที่สุด ไม่สนยูนิต เดินไปทุบฐานอย่างเดียว</li>
+            <li class="newsItem"><b>ปรับสมดุล + หน้าตาใหม่:</b> ทุกตัวมีโอกาสชนะใกล้กัน · ออกแบบหน้าจอใหม่ทั้งหมด ร้านค้าอยู่ล่าง กระดานเต็มจอ</li>
+          </ul>
+        </aside>
       </div>
     </div>
 
     <div id="pick" class="screen hidden">
       <div class="pickBox">
+        <div class="stepTag">ขั้นที่ 1 · เริ่มรัน</div>
         <h2>เลือกผู้บัญชาการ 1 จาก 3</h2>
-        <p class="dim">ผู้บัญชาการอยู่ด้วยตลอดรัน แต่ละคนผลักดันสายการเล่นต่างกัน ทุกคนชนะได้</p>
+        <p class="dim">ผู้บัญชาการอยู่ด้วยตลอดรัน แต่ละคนมีความสามารถต่างกัน ทุกคนชนะได้</p>
         <div id="pickCards"></div>
-        <p class="dim" id="pickNote"></p>
+        <div class="pickFoot"><p class="dim" id="pickNote"></p><button class="primary" id="btnPickGo" disabled>ยืนยันผู้บัญชาการ</button></div>
       </div>
     </div>
 
-    <div id="play" class="screen hidden">
+    <div id="play" class="screen hidden mode-shop">
       <div id="hud">
-        <div class="pill" id="hudLeft"></div>
-        <div class="pill" id="hudMid"></div>
-        <div class="pill" id="hudRight"></div>
+        <div class="hudG" id="hudLeft"></div>
+        <div class="hudG" id="hudMid"></div>
+        <div class="hudG" id="hudRight"></div>
+      </div>
+      <div id="sysBtns">
+        <button id="btnPause" class="hidden iconBtn">หยุดชั่วคราว</button>
+        <button id="btnSpeed" class="hidden iconBtn">ความเร็ว x1</button>
+        <button id="btnLegend" class="iconBtn" aria-label="ป้ายสถานะ" title="ป้ายสถานะ">?</button>
+        <button id="btnMenu" class="iconBtn">เมนู</button>
       </div>
       <div id="foeRelics"></div>
-      <div id="fxLegend" class="hidden"><b>ป้ายสถานะ:</b> <span class="lg buff">POW+</span><span class="lg fr">FR+</span><span class="lg shield">โล่</span><span class="lg cover">กำบัง</span><span class="lg burn">ไฟ xN</span><span class="lg poison">พิษ xN</span><span class="lg fuel">เชื้อไฟ xN</span><span class="lg viral">ไวรัส</span><span class="lg debuff">ดีบัฟ</span><span class="lg cdbar">หลอดฟ้า = คูลดาวน์ท่า (CD ท่า)</span><span class="lg hp">HP</span><span class="lg pow">⚔ พลังโจมตี</span><span class="lgHint">ชี้/คลิกยูนิตเพื่อดูรายละเอียด</span></div>
+      <div id="fxLegend"><b>ป้ายสถานะ</b><div class="lgRow"><span class="lg buff">POW+</span><span class="lg fr">FR+</span><span class="lg shield">โล่</span><span class="lg cover">กำบัง</span><span class="lg burn">ไฟ xN</span><span class="lg poison">พิษ xN</span><span class="lg fuel">เชื้อไฟ xN</span><span class="lg viral">ไวรัส</span><span class="lg debuff">ดีบัฟ</span><span class="lg cdbar">หลอดฟ้า = คูลดาวน์ท่า (CD ท่า)</span><span class="lg hp">HP</span><span class="lg pow">⚔ พลังโจมตี</span></div><span class="lgHint">ชี้/คลิกยูนิตเพื่อดูรายละเอียด</span></div>
       <div id="roomStatus" class="hidden"></div>
       <div id="arenaInfo" class="hidden"></div>
-      <div id="leftCol">
-        <div id="bench"><h2>ม้านั่ง (4)</h2><div id="benchCards"></div><div class="hlLegend">ชี้ยูนิต: <b class="hlg">▶ เขียว</b> รับจากตัวที่ชี้ · <b class="hlb">◀ ฟ้า</b> ป้อนตัวที่ชี้ · ◆ บัฟ Relic</div></div>
-        <div id="relicBag"><span class="rbLabel">กระเป๋า Relic</span><div id="relicBagChips"></div></div>
-        <div id="giftShop" class="hidden"></div>
+      <div id="shopPanel">
+        <div id="dockTop">
+          <div id="bench"><h2>ม้านั่ง <span class="benchN">(4)</span></h2><div id="benchCards"></div></div>
+          <div id="relicBag"><span class="rbLabel">กระเป๋า Relic</span><div id="relicBagChips"></div></div>
+          <div id="giftShop" class="hidden"></div>
+          <div id="odds"></div>
+        </div>
+        <div id="dockRow">
+          <div id="shopTools">
+            <button id="btnReroll">รีโรล</button>
+            <button id="btnLock">ล็อคร้าน</button>
+            <button id="btnTicket" class="hidden">ตั๋วแดง</button>
+            <button id="btnSell" class="smallBtn">ขายตัวที่เลือก</button>
+          </div>
+          <div id="shopCards"></div>
+          <button class="primary" id="btnFight">เริ่มรบ</button>
+        </div>
+        <div id="sellDrop"><span class="sdIc">💰</span><span id="sellDropTxt">ปล่อยเพื่อขาย</span></div>
       </div>
-      <div id="shopPanel"><h2>ร้านค้า · ลากตัวมาที่นี่เพื่อขาย</h2><div id="odds"></div><div id="shopCards"></div></div>
-      <div id="actions">
-        <button id="btnReroll">รีโรล</button>
-        <button id="btnLock">ล็อคร้าน</button>
-        <button id="btnTicket" class="hidden">ตั๋วแดง</button>
-        <button id="btnSell">ขายตัวที่เลือก</button>
-        <button class="primary" id="btnFight">เริ่มรบ</button>
-        <button id="btnPause" class="hidden">หยุดชั่วคราว</button>
-        <button id="btnSpeed" class="hidden">ความเร็ว x1</button>
-        <button id="btnMenu">เมนู</button>
-        <div id="hint"></div>
-      </div>
+      <div id="actions"><div id="hint"></div></div>
     </div>
 
     <div id="modal">
-      <div class="dialog">
-        <h2 id="modalTitle"></h2>
+      <div class="dialog" id="modalDialog">
+        <div class="ribbon" id="modalRibbon"><h2 id="modalTitle"></h2></div>
         <p id="modalBody"></p>
+        <div id="modalTiles"></div>
         <div id="modalExtra"></div>
         <button class="primary" id="modalOk">ต่อไป</button>
       </div>
     </div>
     <div id="relicModal">
       <div class="dialog relicDialog">
+        <div class="stepTag">ของขวัญเลเวลอัป</div>
         <h2 id="relicTitle">เลือก Relic</h2>
         <p id="relicSub"></p>
         <div id="relicCards"></div>
@@ -106,6 +129,7 @@
   <script src="js/run.js"></script>
   <script src="js/arena.js"></script>
   <script src="js/meta.js"></script>
+  <script src="js/relicicons.js"></script>
   <script src="js/render.js"></script>
   <script src="js/codex.js"></script>
   <script src="js/game.js"></script>

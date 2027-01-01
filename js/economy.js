@@ -3,11 +3,10 @@
 (function (global) {
   const C = global.DigiCombat;
   const CELLS = 12;
-  const MAX_ON_BOARD = 6;
+  const MAX_ON_BOARD = 12; // v17 (Thongchai): 12 units on the board (6 front + 6 back cells); was 6
   const BENCH_MAX = 4;
   const INTEREST_STEP = 10;
-  const INTEREST_CAP = 5;
-  const RELIC_GOLD_CAP = 3;
+  // v17: INTEREST_CAP (5) and RELIC_GOLD_CAP (3) removed: no gameplay caps.
   // v14: odds come from DigiRunData.RANK_ODDS (rank = round + bonuses). This export keeps the old name for tools.
   const ODDS = global.DigiRunData.RANK_ODDS.map((row, i) => [i + 1, row]);
   // v8 player-bag relics: Unique relics are never offered again while owned; stackable relics may be offered again.
@@ -41,11 +40,11 @@
     addRelic(st, id);
     return id;
   }
-  // Boxing Glove (RL-1-02): +3% permanent team POW per win per copy, capped at +30%.
+  // Boxing Glove (RL-1-02): +3% permanent team POW per win per copy (v17: no cap).
   function onWin(st) {
-    const n = Math.min(5, bagCount(st.relics, "RL-1-02"));
+    const n = bagCount(st.relics, "RL-1-02"); // v17: no 5-copy cap
     if (!n) return 0;
-    st.permPow = Math.min(0.3, (st.permPow || 0) + 0.03 * n);
+    st.permPow = (st.permPow || 0) + 0.03 * n; // v17: no +30% cap
     return 0.03 * n;
   }
   // Bargain Bin (RL-1-01): the first tier-1 unit bought each round is free.
@@ -53,7 +52,15 @@
     if (bagCount(st.relics, "RL-1-01") && def.tier === 1 && !st.bargainUsed) return 0;
     return def.cost;
   }
-  function noteBuy(st, def) { if (def.tier === 1 && bagCount(st.relics, "RL-1-01")) st.bargainUsed = true; }
+  // v17 B2: one buy hook for the player and the Arena AI (game.js and aiTurn both call it): DG-307 (same-type buy) and DG-402 (buy per lost life) grow here.
+  // Lives lost: the player's real count; an Arena AI deck has no lives, so it uses floor(round / 2) (an AI that loses about half its rounds).
+  function noteBuy(st, def) {
+    if (def.tier === 1 && bagCount(st.relics, "RL-1-01")) st.bargainUsed = true;
+    if (global.DigiArch) {
+      const lost = st.isAi ? Math.floor((st.round || 0) / 2) : Math.max(0, ((global.DigiRunData && global.DigiRunData.START_LIVES) || 3) - (st.lives === undefined ? ((global.DigiRunData && global.DigiRunData.START_LIVES) || 3) : st.lives));
+      global.DigiArch.runHook(st, "BY", { def, byId: DATA.byId, lost });
+    }
+  }
   let DATA = { units: [], byId: {}, relics: [], relicById: {} };
 
   function setData(units, relics) {
@@ -66,14 +73,14 @@
   }
 
   // ------------------------------------------------------------ gold
-  function interest(gold) { return Math.min(INTEREST_CAP, Math.floor(Math.max(0, gold) / INTEREST_STEP)); }
+  function interest(gold) { return Math.floor(Math.max(0, gold) / INTEREST_STEP); } // v17: no interest cap (was 5)
   function income(commander) { return commander === 3 ? 12 : commander === 2 ? 11 : 10; }
-  // Relic gold v8: Gold Trophy RL-1-03 +1 per copy after a win. Capped at +3, paid AFTER interest.
+  // Relic gold v8: Gold Trophy RL-1-03 +1 per copy after a win. Uncapped (v17), paid AFTER interest.
   function relicGold(owned, interestGot, lastWon) {
     let g = 0;
     const bag = Array.isArray(owned) ? owned : Object.keys(owned || {}).filter((k) => owned[k]);
-    if (lastWon) g += Math.min(3, bagCount(bag, "RL-1-03"));
-    return Math.min(RELIC_GOLD_CAP, g);
+    if (lastWon) g += bagCount(bag, "RL-1-03"); // v17: no +3 cap
+    return g;
   }
   // Round 1 pays income only. Later rounds: interest on the gold saved, then base income, then relic gold.
   function roundGold(o) {
@@ -84,7 +91,7 @@
     return { interest: i, income: inc, relic: rel, total: i + inc + rel };
   }
   function sellValue(cost, level, fullRefund, paid) {
-    const copies = level === 1 ? 1 : level === 2 ? 3 : 6;
+    const copies = level === 1 ? 1 : level === 2 ? 3 : level === 3 ? 6 : 6 * Math.pow(2, level - 3); // v17: LV4+ (DG-101 only) doubles per level
     // RL-2-02: LV2+ units refund what was really paid (cost x copies), never more.
     let v = (fullRefund && level >= 2) ? cost * copies : Math.max(1, Math.floor(cost * copies * 0.5));
     // v8 Bargain Bin: a unit bought for 0 must not be sold for gold (no free-buy then sell profit).
@@ -173,15 +180,17 @@
       (groups[item.u.id] = groups[item.u.id] || []).push(item);
     });
     for (const id of Object.keys(groups)) {
+      if (level >= 3 && !(global.DigiArch && global.DigiArch.fastMergeSpecies(id))) continue; // v17 B2: only DG-101 levels past LV3 (2 copies per level, no limit)
       const list = groups[id];
       const needN = level === 1 ? fastNeed(st, id) : need;
       if (list.length < needN) continue;
       need = needN;
       const used = list.slice(0, need);
       const keep = used.find((item) => item.where === "board") || used[0];
-      const merged = { id, level: level + 1, perm: { pow: 0, hp: 0, haste: 0, fr: 0, sell: 0, k: {} } };
+      const merged = { id, level: level + 1, perm: { pow: 0, hp: 0, haste: 0, fr: 0, sell: 0, poison: 0, burn: 0, repeat: 0, k: {} } };
+      merged.lvBonus = used.reduce((a, item) => Math.max(a, item.u.lvBonus || 0), 0); // v17: bonus levels are not summed (no merge exploit)
       // v14: the merged unit keeps the strongest permanent bonus of each stat among the merged copies (not the sum), and any retype.
-      used.forEach((item) => { const pm = item.u.perm; if (!pm) return; ["pow", "hp", "haste", "fr", "sell"].forEach((f) => { if ((pm[f] || 0) > merged.perm[f]) merged.perm[f] = pm[f]; }); if (item.u.typeKey) merged.typeKey = item.u.typeKey; if (item.u.tags) merged.tags = item.u.tags; });
+      used.forEach((item) => { const pm = item.u.perm; if (!pm) return; ["pow", "hp", "haste", "fr", "sell", "poison", "burn", "repeat"].forEach((f) => { if ((pm[f] || 0) > (merged.perm[f] || 0)) merged.perm[f] = pm[f]; }); if (item.u.typeKey) merged.typeKey = item.u.typeKey; if (item.u.tags) merged.tags = item.u.tags; });
       if (used.some((item) => typeof item.u.paid === "number")) merged.paid = used.reduce((a, item) => a + (typeof item.u.paid === "number" ? item.u.paid : DATA.byId[id].cost * (item.u.level === 1 ? 1 : item.u.level === 2 ? 3 : 6)), 0);
       used.forEach((item) => { if (item.where === "board") st.board[item.i] = null; });
       for (let k = st.bench.length - 1; k >= 0; k--) if (used.some((item) => item.where === "bench" && item.u === st.bench[k])) st.bench.splice(k, 1);
@@ -196,7 +205,7 @@
   function mergeAll(st, onMerge) {
     let changed = true;
     let n = 0;
-    while (changed && n < 20) { changed = mergeLevel(st, 2, 2, onMerge) || mergeLevel(st, 1, 3, onMerge); n += 1; }
+    while (changed && n < 40) { changed = false; for (let lv = 12; lv >= 2 && !changed; lv--) changed = mergeLevel(st, lv, 2, onMerge); if (!changed) changed = mergeLevel(st, 1, 3, onMerge); n += 1; }
   }
   function wouldMerge(st, id) {
     return ownedList(st).filter((it) => it.u.id === id && it.u.level === 1).length >= fastNeed(st, id) - 1;
@@ -259,25 +268,25 @@
   }
   function unitScore(u) {
     const d = DATA.byId[u.id];
-    return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : 6);
+    return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : u.level === 3 ? 6 : 6 * Math.pow(2.05, u.level - 3)) * (1 + 0.5 * (u.lvBonus || 0));
   }
   // Combat value: real HP and POW scaled by the level multiplier (combat.js levelMult), front units get the front-slot POW bonus.
   // v12 combat value: HP + real DPS (POW x FR), level multiplier, and the v11 tier power curve, so the AI upgrades into higher tiers.
   const TIER_CURVE = { 1: 1, 2: 1.3, 3: 1.65, 4: 2.15, 5: 3.0, 6: 3.7, 7: 6.0 };
   function aiPower(id, level) {
     const d = DATA.byId[id];
-    const lm = global.DigiCombat.levelMult(level || 1); // v16: same table as combat (LV2 x2.2 · LV3 x4.8 · LV4 x6.0)
+    const lm = global.DigiCombat.unitMult(id, level || 1, 0); // v16: same table as combat (LV2 x2.2 · LV3 x4.8 · LV4 x6.0); v17 DG-101/201/202 ulv
     const tierBonus = Math.sqrt(TIER_CURVE[d.tier] || 1);
     return (d.hp / 250 + (d.pow * d.fr) / 14) * lm * tierBonus * (d.row_key === "front" ? 1.1 : 1);
   }
-  function archVal(ai, id, level) { return aiPower(id, level) * (ai && ai.arch && global.DigiArch.archOf(id) === ai.arch ? 1.6 : 1); }
+  function archVal(ai, id, level) { return aiPower(id, level) * (ai && ai.pick ? (ai.pick[id] ? 2.2 : 1) : ai && ai.arch && global.DigiArch.archOf(id) === ai.arch ? 1.6 : 1); }
   function aiSellValue(ai, u) {
     return sellValue(DATA.byId[u.id].cost, u.level, false, u.paid);
   }
   // Standard curve per round: floor = gold the AI tries to keep (interest breakpoint), minUnits = bodies it wants before saving,
   // maxRerolls / rollFloor = how hard it searches, upTier = tier it starts preferring, replaceGap = power gain needed to swap a unit.
   // v12 pacing: R1 buys 2 bodies, R2 fields 3-4, from R3 the AI keeps a modest interest bank while upgrading the board,
-  // and replaces its weakest BOARD unit as soon as the board holds 6 (it no longer waits for board + bench = 10).
+  // and replaces its weakest BOARD unit as soon as the board is full (12) (it no longer waits for board + bench = 10).
   const AI_PLAN = {
     1: { floor: 0, minUnits: 2, maxUnits: 2, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 2 },
     2: { floor: 0, minUnits: 3, maxUnits: 4, maxRerolls: 0, rollFloor: 99, upTier: 1, replaceGap: 2 },
@@ -296,6 +305,7 @@
   function archBonus(list, id, ai) {
     const A = global.DigiArch;
     const ar = A.archOf(id), role = A.roleOf(id);
+    if (ai && ai.pick) { const w = ai.pick[id]; return w ? (w >= 2 ? 16 : 9) : 0; } // B3 test hook: a bot that builds around one core unit (w 2) + partners (w 1); the live game never sets ai.pick
     if (!ar || ar === "myth") return 0;
     // v15: committed archetype. Enablers first, feeders always welcome, payoffs strongly once an enabler/feeder is owned.
     if (ai && ai.arch && !ai.focus) {
@@ -366,7 +376,7 @@
       const list = ownedList(ai);
       const boardN = boardCount(ai.board);
       const slotsFull = list.length >= MAX_ON_BOARD + BENCH_MAX;
-      // v12: from round 3, a full board (6) may swap out its weakest board unit for a clearly stronger shop unit.
+      // v12: from round 3, a full board (12) may swap out its weakest board unit for a clearly stronger shop unit.
       const full = slotsFull || (plan.swap && boardN >= MAX_ON_BOARD);
       const mt = round >= 3 ? aiMainType(ai) : null;
       let bestI = -1, bestS = 0, bestSell = null;
@@ -399,7 +409,7 @@
         }
         const after = ai.gold - price + (sell ? aiSellValue(ai, sell.u) : 0);
         // v15: the AI keeps collecting its archetype (up to 5 different species) even when it is saving gold or prefers higher tiers.
-        const archWant = !!(ai.arch && global.DigiArch.archOf(id) === ai.arch && !own.length && list.filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).length < 5 && after >= Math.min(plan.floor, 10));
+        const archWant = ai.pick ? !!(ai.pick[id] && (ai.pick[id] >= 2 || !own.length) && list.filter((it) => ai.pick[it.u.id]).length < 6 && after >= Math.min(plan.floor, 10)) : !!(ai.arch && global.DigiArch.archOf(id) === ai.arch && !own.length && list.filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).length < 5 && after >= Math.min(plan.floor, 10));
         const mustHave = merges || list.length < plan.minUnits || archWant;
         if (!mustHave && after < plan.floor) return;
         if (!mustHave && def.tier < plan.upTier && list.length >= 6 && !l1 && !l2 && !sell) return;
@@ -427,7 +437,7 @@
       }
       // reroll (1 gold) while the plan allows and gold stays above the roll floor
       // v15: while its archetype has fewer than 3 species (rounds 2-9) the AI may roll up to 2 extra times to find them.
-      const archN = ai.arch ? new Set(ownedList(ai).filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).map((it) => it.u.id)).size : 9;
+      const archN = ai.pick ? 9 : ai.arch ? new Set(ownedList(ai).filter((it) => global.DigiArch.archOf(it.u.id) === ai.arch).map((it) => it.u.id)).size : 9;
       const archNeed = round >= 2 && round <= 9 && archN < 3;
       const maxR = plan.maxRerolls + (archNeed ? 2 : 0), rollF = archNeed ? Math.min(plan.rollFloor, plan.floor) : plan.rollFloor;
       if (rerolls < maxR && ai.gold >= 1 && ai.gold - 1 >= rollF) {
@@ -504,7 +514,7 @@
 
   const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209"];
   const SOLO = ["DG-210", "DG-510"];
-  // Picks the best 6 of board + bench by combat value, keeps 3-4 front-role / 2-3 back-role when available, and places them:
+  // Picks the best 12 (MAX_ON_BOARD) of board + bench by combat value, keeps 3-4 front-role / 2-3 back-role when available, and places them:
   // front-preferring units in front, back units behind, positional units where their bonus works.
   function aiArrange(ai) {
     const all = ownedList(ai).map((it) => it.u);
@@ -513,22 +523,24 @@
     const A = global.DigiArch;
     const mineA = ai.arch ? all.filter((u) => A.archOf(u.id) === ai.arch) : [];
     const live = mineA.some((u) => A.roleOf(u.id) !== "P") && mineA.some((u) => A.roleOf(u.id) === "P");
-    const pwSel = (u) => pw(u) * (ai.arch && A.archOf(u.id) === ai.arch ? (live ? 1.45 : 1.15) : 1);
+    const pwSel = (u) => pw(u) * (ai.pick ? (ai.pick[u.id] ? 1.6 : 1) : ai.arch && A.archOf(u.id) === ai.arch ? (live ? 1.45 : 1.15) : 1);
     const sorted = all.slice().sort((a, b) => pwSel(b) - pwSel(a));
     const chosen = sorted.slice(0, MAX_ON_BOARD);
+    // v17: role split scales with the board size n (n = 6 keeps the old 3-4 front / 2-3 back; n = 12 is 6 + 6).
+    const nB = chosen.length, minFront = Math.min(6, Math.ceil(nB / 2)), maxFront = Math.min(6, Math.ceil(nB * 2 / 3)), minBack = Math.max(0, nB - maxFront), maxBack = Math.min(6, nB - minFront);
     const isFront = (u) => DATA.byId[u.id].row_key === "front";
     let fronts = chosen.filter(isFront).length;
-    if (fronts < 3) {
+    if (fronts < minFront) {
       sorted.filter((u) => !chosen.includes(u) && isFront(u)).forEach((u) => {
-        if (fronts >= 3) return;
+        if (fronts >= minFront) return;
         const drop = chosen.slice().reverse().find((c) => !isFront(c));
         if (drop) { chosen[chosen.indexOf(drop)] = u; fronts += 1; }
       });
     }
     fronts = chosen.filter(isFront).length;
-    if (fronts > 4) {
+    if (fronts > maxFront) {
       sorted.filter((u) => !chosen.includes(u) && !isFront(u)).forEach((u) => {
-        if (fronts <= 4) return;
+        if (fronts <= maxFront) return;
         const drop = chosen.slice().reverse().find((c) => isFront(c));
         if (drop) { chosen[chosen.indexOf(drop)] = u; fronts -= 1; }
       });
@@ -549,10 +561,10 @@
         const row = c < 6 ? "front" : "back";
         // keep a 3-4 front / 2-3 back split once the board has 5+ units (front slot POW x1.45 rewards front, but back units guard the base)
         if (chosen.length >= 5) {
-          if (row === "front" && placedFront >= 4) continue;
-          if (row === "front" && 2 - placedBack >= left) continue;
-          if (row === "back" && placedBack >= 3) continue;
-          if (row === "back" && 3 - placedFront >= left) continue;
+          if (row === "front" && placedFront >= maxFront) continue;
+          if (row === "front" && minBack - placedBack >= left) continue;
+          if (row === "back" && placedBack >= maxBack) continue;
+          if (row === "back" && minFront - placedFront >= left) continue;
         }
         const col = Math.floor((c % 6) / 3);
         const lane = c % 3;
@@ -581,7 +593,7 @@
     ai.bench = all.filter((u) => !chosen.includes(u));
   }
 
-  global.DigiEco = { fastNeed, CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, INTEREST_CAP, RELIC_GOLD_CAP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
+  global.DigiEco = { fastNeed, CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
     ownedList, teamOwned, bagCount, addRelic, onLoss, onWin, buyCost, noteBuy, offerRelics, relicUsable, relicStageFor, RELIC_TIER_TH, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA,
     aiPower, aiPickRelic, fxScore, aiTakeGifts, PLAY_ARCHS, ARCH_RELIC, aiArchFor };
 })(typeof window !== "undefined" ? window : globalThis);

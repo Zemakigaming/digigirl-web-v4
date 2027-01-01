@@ -46,11 +46,12 @@
   let endHold = 0;
   let enemyName = "คู่แข่ง";
   let room = null;
-  let hint = "ลากยูนิตลงช่องแนวหน้าหรือหลังฐาน วางได้รวม 6 ตัว แบ่งหน้าหลังได้อิสระ";
+  let hint = "ลากยูนิตลงช่องแนวหน้าหรือหลังฐาน วางได้รวม 12 ตัว (หน้า 6 หลัง 6) แบ่งหน้าหลังได้อิสระ";
   let hover = -1;
   let last = performance.now();
   let fps = 60;
   let drag = null;
+  let hudKey = ""; // C4: battle HUD is built once and patched (no per-frame innerHTML)
   let speed = 1;
   // v14: the run state object. Run / Arch / Eco logic works on S; the scalar fields below live in this file's variables (adapter getters/setters),
   // everything else (relics, streak, tickets, flags, events...) is a plain property created by Run.newState().
@@ -79,7 +80,18 @@
   function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
+    syncInsets();
   }
+  // C4: the shop camera frames the board between the REAL top bar and dock rectangles (render.js camera(), shop mode).
+  function syncInsets() {
+    if (!window.DigiRender || !DigiRender.setInsets) return;
+    const hud = document.getElementById("hud"), dock = document.getElementById("shopPanel");
+    if (!hud || !dock) return;
+    const a = hud.getBoundingClientRect(), b = dock.getBoundingClientRect();
+    const top = a.height ? a.bottom : 0, bottom = b.height ? b.top : window.innerHeight;
+    DigiRender.setInsets({ top, bottom });
+  }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => syncInsets()); ro.observe(document.getElementById("hud")); ro.observe(document.getElementById("shopPanel")); }
   window.addEventListener("resize", resize);
   window.addEventListener("resize", () => { if (screen === "battle") drawRelicBag(); }); // v15: re-fit the one-row enemy relic strip
   resize();
@@ -90,6 +102,7 @@
   function makeUnit(id, level) { return Run.makeUnit(id, level || 1); }
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function archPill(def, small) {
+    return ""; // v17 B2: no build/role label is shown to the player (abilities are read from the text)
     const a = A.archInfo(def.arch);
     if (!a) return "";
     return "<span class='apill" + (small ? " sm" : "") + "' style='--ac:" + a.color + "'>" + a.icon + " " + a.th.replace("สาย", "") + " · " + (AD.ROLES[def.arch_role] || { th: "" }).th + "</span>";
@@ -137,17 +150,29 @@
     screen = "pick";
     const box = document.getElementById("pickCards");
     box.innerHTML = "";
+    const go = document.getElementById("btnPickGo");
+    go.disabled = true; go.textContent = "เลือกผู้บัญชาการก่อน";
+    let chosen = null;
     weightedPick3(Math.random).forEach((c) => {
       const a = A.archInfo(c.build);
       const el = document.createElement("button");
       el.className = "pcard";
-      el.style.setProperty("--ac", a ? a.color : "#fff");
+      el.style.setProperty("--ac", a ? a.color : "#8B5CF6");
       el.dataset.cmdr = c.id;
-      el.innerHTML = "<div class='pIcon'>" + c.icon + "</div><div class='pName'>" + c.th + " <small>" + c.en + "</small></div><div class='pBuild'>" + (a ? a.icon + " ผลักดัน " + a.th : "") + "</div><div class='pText'>" + c.text + "</div>";
-      el.onclick = () => beginRun(pickMode, c.id);
+      // C4: commander card = big emblem on a tinted backdrop, name, ability box (readable), selected ring + explicit confirm
+      const parts = String(c.text).split(" · ");
+      el.innerHTML = "<div class='pArt'><span class='pIcon'>" + c.icon + "</span><span class='pTick'>✓</span></div><div class='pName'>" + esc(c.th) + "</div><div class='pEn'>" + esc(c.en) + "</div>" +
+        "<div class='pText'>" + parts.map((t) => "<div class='pLine'>" + esc(t) + "</div>").join("") + "</div><div class='pPick'>แตะเพื่อเลือก</div>";
+      el.onclick = () => {
+        chosen = c.id;
+        box.querySelectorAll(".pcard").forEach((x) => { x.classList.toggle("sel", x === el); x.querySelector(".pPick").textContent = x === el ? "เลือกแล้ว" : "แตะเพื่อเลือก"; });
+        go.disabled = false; go.textContent = "ยืนยัน · " + c.th;
+      };
+      el.ondblclick = () => beginRun(pickMode, c.id);
       box.appendChild(el);
     });
-    document.getElementById("pickNote").textContent = "ผบ. ที่ผลักดันสายเดียวกันมีให้เลือกหลายคน · อ่านความสามารถให้ครบก่อนเลือก";
+    go.onclick = () => { if (chosen) beginRun(pickMode, chosen); };
+    document.getElementById("pickNote").textContent = "อ่านความสามารถให้ครบก่อนเลือก · ดับเบิลคลิกเพื่อเลือกและเริ่มทันที";
   }
   function openProfile() {
     const el = document.getElementById("profile");
@@ -195,7 +220,7 @@
       const b = document.createElement("button");
       b.className = "evChoice k-" + c.k;
       b.dataset.choice = String(i);
-      b.innerHTML = "<em>" + ({ power: "พลังทันที", engine: "เครื่องยนต์ระยะยาว", gold: "ทอง" })[c.k] + "</em><b>" + c.th + "</b><span>" + c.desc + "</span>";
+      b.innerHTML = "<span class='evIc'>" + ({ power: "⚔", engine: "⚙", gold: "<i class='coin'></i>" })[c.k] + "</span><em>" + ({ power: "พลังทันที", engine: "เครื่องยนต์ระยะยาว", gold: "ทอง" })[c.k] + "</em><b>" + c.th + "</b><span class='evDesc'>" + c.desc + "</span><span class='evGo'>เลือกอย่างนี้</span>";
       b.onclick = () => chooseEvent(i);
       box.appendChild(b);
     });
@@ -241,8 +266,15 @@
     show("btnSpeed", !on);
     show("btnPause", !on);
     show("odds", on);
-    show("fxLegend", true);
+    const pl = document.getElementById("play");
+    pl.classList.toggle("mode-shop", on); pl.classList.toggle("mode-battle", !on); // C4: one class drives the top bar / button placement (css/ui17.css)
+    document.getElementById("fxLegend").classList.remove("open"); // C4: status legend is a "?" popover, hidden until asked for
     document.getElementById("fxLegend").classList.toggle("battle", !on);
+    hudKey = "";
+    const rbag = document.getElementById("relicBag"); // C4: in battle the player's relic bag rides in the bottom-left strip (the dock is hidden)
+    if (on) document.getElementById("dockTop").insertBefore(rbag, document.getElementById("giftShop"));
+    else document.getElementById("actions").insertBefore(rbag, document.getElementById("hint"));
+    if (window.DigiRender && DigiRender.setInsets) requestAnimationFrame(syncInsets);
   }
 
   function pickArena() {
@@ -301,9 +333,9 @@
     const need = E.fastNeed(S, id) - 1; // copies you must already own before this buy merges (2 normally, 1 for fast-merge species)
     if (l1 === need && l2 >= 1) return { text: "ซ้ำ · อัป LV3!", cls: "hot" };
     if (l1 === need) return { text: "ซ้ำ · อัป LV2!", cls: "hot" };
-    if (l1 >= 1) return { text: "ซ้ำ · มี " + l1 + " ต้อง " + (need + 1), cls: "" };
-    if (l2 >= 1) return { text: "ซ้ำ · มี LV2 ต้อง " + (need + 1) + " ตัวใหม่", cls: "" };
-    if (l3 >= 1) return { text: "ซ้ำ · มี LV3 แล้ว", cls: "" };
+    if (l1 >= 1) return { text: "มี " + l1 + "/" + (need + 1), cls: "" };
+    if (l2 >= 1) return { text: "มี LV2 · อีก " + (need + 1), cls: "" };
+    if (l3 >= 1) return { text: "มี LV3 แล้ว", cls: "" };
     return null;
   }
   function oddsText() {
@@ -316,18 +348,19 @@
     return "ชนะ " + wins + "/" + winTarget() + " · ชีวิต " + lives + "/" + START_LIVES + (S.streak >= 2 ? " · Streak " + S.streak : "");
   }
   function pipsHtml() {
-    let h = "<span class='pips' title='ทองสะสมถึงรอบหน้า: ทุก 10 ทอง = ดอกเบี้ย +1 สูงสุด +5 (ทอง 50)'>";
+    let h = "<span class='pips' title='ทองสะสมถึงรอบหน้า: ทุก 10 ทอง = ดอกเบี้ย +1 (ไม่มีเพดาน · แถบแสดง 5 ช่องแรก)'>";
     for (let i = 0; i < 5; i++) {
       const f = Math.max(0, Math.min(1, (gold - i * 10) / 10));
       h += "<i class='" + (f >= 1 ? "full" : "") + "'><b style='width:" + Math.round(f * 100) + "%'></b></i>";
     }
+    if (gold >= 60) h += "<small>+" + (Math.floor(gold / 10) - 5) + "</small>"; // v17: no interest cap, the 5 pips are only the first 5 steps
     return h + "</span>";
   }
   function setArenaPanel(on, battleMode) {
     const el = document.getElementById("arenaInfo");
     el.classList.toggle("hidden", !on);
     el.classList.toggle("battle", !!battleMode);
-    if (on) el.innerHTML = "<b>สนามรอบนี้: " + arena.name + "</b><br>" + arena.sum;
+    if (on) { el.innerHTML = "<b>สนามรอบนี้: " + arena.name + "</b><span class='aiSum'>" + arena.sum + "</span>"; el.title = arena.sum; }
   }
 
   // Relic bag tray: chips with stack counts, hover/click shows the full Thai description.
@@ -338,7 +371,7 @@
     return order.map((id) => {
       const r = relicById[id] || { name: id, effect: "", stage: 1 };
       const extra = id === "RL-1-02" && perm ? " · ตอนนี้ POW ถาวร +" + Math.round(perm * 100) + "%" : "";
-      return "<button type='button' class='rbChip s" + r.stage + (r.unique ? " uniq" : "") + "' data-relic='" + id + "'><span class='rbName'>" + r.name + "</span>" +
+      return "<button type='button' class='rbChip s" + r.stage + (r.unique ? " uniq" : "") + "' data-relic='" + id + "'><span class='rlIc sm'>" + relicIcon(id) + "</span><span class='rbName'>" + r.name + "</span>" +
         (cnt[id] > 1 ? "<span class='rbN'>x" + cnt[id] + "</span>" : "") +
         "<span class='rbTip'><b>" + r.name + "</b> · " + tierBadge(r.stage) + " · " + stackLabel(r) + "<br>" + r.effect + extra + "</span></button>";
     }).join("");
@@ -411,20 +444,31 @@
     drawRelicBag();
     drawGiftBox();
     const nF = rowCount(board, "front"), nB = rowCount(board, "back");
-    document.getElementById("hudLeft").innerHTML = "<b>" + (mode === "arena" ? "Arena" : "ห้อง " + room.code) + "</b> · รอบ " + round + "<br>" + hudRun() + " · แพ้เสีย " + lossCost(round);
-    document.getElementById("hudMid").innerHTML = "<span class='gold'>ทอง " + gold + "</span> · <span class='int'>ดอกเบี้ย +" + interestNow() + "</span><br>" + pipsHtml() + " ผบ." + cmdrName(commander);
-    document.getElementById("hudRight").innerHTML = "<b>กระดาน " + boardCount() + "/" + MAX_ON_BOARD + "</b> · หน้า " + nF + " หลัง " + nB + "<br>ฐานรอบนี้ " + baseFor(round) + " HP";
+    const cm = cmdrOf(commander);
+    document.getElementById("hudLeft").innerHTML = "<div class='cmdCard' title='" + esc(cm ? cm.th + " · " + cm.text : "") + "'><span class='cmdIc'>" + (cm ? cm.icon : "◆") + "</span><span class='cmdTx'><b>ผบ. " + esc(cmdrName(commander)) + "</b><span class='cmdAb'>" + esc(cm ? cm.text : "") + "</span></span></div>";
+    let tro = "";
+    for (let i = 0; i < winTarget(); i++) tro += "<i class='" + (i < wins ? "on" : "") + "'></i>";
+    document.getElementById("hudMid").innerHTML = "<div class='roundChip'><small>" + (mode === "arena" ? "Arena" : "ห้อง " + room.code) + "</small><b>รอบ " + round + "</b></div>" +
+      "<div class='livesChip' title='ชีวิตที่เหลือ · แพ้รอบนี้เสีย " + lossCost(round) + " ชีวิต'><span class='heart'>♥</span><b class='num'>" + lives + "</b><small>/" + START_LIVES + "</small><em>แพ้ −" + lossCost(round) + "</em></div>" +
+      "<div class='trophyChip' title='ชนะ " + wins + "/" + winTarget() + "'><span class='trophyIc'>🏆</span><span class='trophies" + (winTarget() > 10 ? " long" : "") + "'>" + tro + "</span><b class='num'>" + wins + "/" + winTarget() + "</b></div>" +
+      (S.streak >= 2 ? "<div class='streakChip'>Streak " + S.streak + "</div>" : "");
+    document.getElementById("hudRight").innerHTML = "<div class='boardChip' title='วางบนกระดาน " + boardCount() + "/" + MAX_ON_BOARD + " · แนวหน้า " + nF + " · หลังฐาน " + nB + "'><small>กระดาน</small><b class='num'>" + boardCount() + "/" + MAX_ON_BOARD + "</b></div>" +
+      "<div class='baseChip' title='HP ฐานของแต่ละฝั่งรอบนี้'><small>ฐานรอบนี้</small><b class='num'>" + baseFor(round) + "</b></div>" +
+      "<div class='goldChip'><span class='coin'></span><span class='goldTx'><b class='num'>" + gold + "</b><span class='intr'>+" + interestNow() + " ดอกเบี้ย</span></span>" + pipsHtml() + "</div>";
     setArenaPanel(true, false);
     const cost = rerollCost();
-    document.getElementById("btnReroll").textContent = "รีโรล (" + cost + " ทอง)";
+    const rb = document.getElementById("btnReroll");
+    rb.innerHTML = "<span class='tbIc'>↻</span><span class='tbTx'>รีโรล</span><span class='coinPill'>" + cost + "</span>";
+    rb.title = "รีโรลร้าน " + cost + " ทอง";
+    rb.classList.toggle("poor", gold < cost);
     const tk = document.getElementById("btnTicket");
     tk.classList.toggle("hidden", !(S.tickets > 0));
     tk.textContent = "ตั๋วแดง x" + (S.tickets || 0);
     const lockBtn = document.getElementById("btnLock");
-    lockBtn.textContent = shopLock ? "ปลดล็อคร้าน" : "ล็อคร้าน";
+    lockBtn.innerHTML = "<span class='tbIc'>" + (shopLock ? "🔓" : "🔒") + "</span><span class='tbTx'>" + (shopLock ? "ปลดล็อค" : "ล็อคร้าน") + "</span>";
     lockBtn.classList.toggle("on", shopLock);
     lockBtn.title = "ล็อคยูนิตที่เหลือในร้านทั้งหมดไว้ถึงรอบหน้า (รีโรลจะปลดล็อค)";
-    document.getElementById("hint").textContent = hint;
+    setHint(hint);
     document.getElementById("odds").innerHTML = oddsText();
     const roomBox = document.getElementById("roomStatus");
     roomBox.classList.toggle("hidden", mode !== "room");
@@ -435,28 +479,29 @@
       if (!id) {
         const empty = document.createElement("div");
         empty.className = "card empty";
-        empty.textContent = "ซื้อแล้ว";
+        empty.innerHTML = "<b>ว่าง</b><small>ซื้อแล้ว</small>";
         cards.appendChild(empty);
         return;
       }
       const el = cardEl(byId[id], "shop", i);
-      if (shopLock) el.classList.add("locked");
-      const meta = el.querySelector(".meta");
       if (shopLock) {
+        el.classList.add("locked");
         const lk = document.createElement("div");
-        lk.className = "lockbadge";
-        lk.textContent = "ล็อคแล้ว";
-        meta.appendChild(lk);
+        lk.className = "ribbon lockRib";
+        lk.textContent = "🔒 ล็อคแล้ว";
+        el.appendChild(lk);
       }
       const badge = mergeBadge(id);
       if (badge) {
         el.classList.add("dupe");
         if (badge.cls === "hot") el.classList.add("dupeHot");
         const b = document.createElement("div");
-        b.className = "badge " + badge.cls;
-        b.textContent = badge.text;
-        meta.appendChild(b);
+        b.className = "ribbon mergeRib " + badge.cls;
+        b.textContent = badge.cls === "hot" ? "รวมได้! " + badge.text.replace("ซ้ำ · ", "") : badge.text;
+        b.title = badge.text;
+        el.appendChild(b);
       }
+      if (gold < Run.priceAt(S, i)) el.classList.add("poor");
       cards.appendChild(el);
     });
     const benchBox = document.getElementById("benchCards");
@@ -465,7 +510,7 @@
     for (let i = bench.length; i < 4; i++) {
       const empty = document.createElement("div");
       empty.className = "card empty";
-      empty.textContent = "ว่าง";
+      empty.innerHTML = "<b>ว่าง</b>";
       benchBox.appendChild(empty);
     }
     drawComboPanel();
@@ -474,48 +519,59 @@
   }
 
   // v12: shop and bench cards show effective HP and POW (level + bag relics). Bench/shop are not in a front slot, so no front-row POW bonus.
-  function cardStats(def, level) {
-    const lm = C.levelMult(level || 1);
+  function cardStats(def, level, bonus) {
+    const lm = C.unitMult(def.id, level || 1, bonus);
     const hp = def.hp * lm * (1 + 0.06 * cnt("RL-1-05"));
     let pow = def.pow * lm * (1 + 0.05 * cnt("RL-1-06") + (bag.permPow || 0));
     return { hp: Math.round(hp), pow: Math.round(pow) };
   }
   function comboPill(def, small) {
+    return ""; // v17 B2: combo role label removed
     if (!def.combo_tag) return "";
     return "<span class='cpill " + (COMBO_CLASS[def.combo_tag] || "") + (small ? " sm" : "") + "'>" + def.combo_tag + " · " + def.combo_role + "</span>";
   }
   function cardEl(def, where, index, owned) {
     const el = document.createElement("div");
-    el.className = "card" + (selected && selected.where === where && selected.index === index ? " sel" : "");
+    el.className = "card " + where + "Card" + (selected && selected.where === where && selected.index === index ? " sel" : "");
     el.dataset.where = where;
     el.dataset.index = String(index);
+    el.dataset.tier = String(def.tier); // tier colour (frame + gem) from --t1..--t7 in css/ui17.css
+    const portrait = document.createElement("div");
+    portrait.className = "portrait";
     const img = document.createElement("img");
     img.src = "assets/units/" + def.id.toLowerCase().replace("-", "") + ".png";
     img.alt = def.th;
+    img.draggable = false;
+    portrait.appendChild(img);
+    const gem = document.createElement("span");
+    gem.className = "gem"; gem.textContent = "T" + def.tier; gem.title = tierWord(def);
     const meta = document.createElement("div");
     meta.className = "meta";
-    const lv = owned ? " LV" + owned.level : "";
+    const lv = owned ? "<span class='lvTag'>LV" + owned.level + "</span>" : "";
     const cst = cardStats(def, owned ? owned.level : 1);
     if (def.tier === 7) el.classList.add("mythic");
     const priceTxt = where === "shop" ? Run.priceAt(S, index) : def.cost;
     const bargain = where === "shop" && def.tier === 1 && teamHas("RL-1-01") && !bag.bargainUsed;
+    const stats = "<span class='cHp' title='HP'><i>♥</i>" + cst.hp + "</span><span class='cPow' title='พลังโจมตี'><i>⚔</i>" + cst.pow + "</span>" + (def.siege ? "" : "<span class='cCd' title='CD ท่า (วินาที)'><i>⏱</i>" + def.cd + "</span>");
+    const typeChip = "<span class='tchip type-" + def.type_key + "'>" + def.type + "</span>";
     if (where === "shop") {
-      meta.innerHTML = "<div class='name'>" + def.th + lv + "</div>" +
-        "<div class='pills'>" + archPill(def) + comboPill(def, true) + "</div>" +
-        "<div class='sub'><span class='type-" + def.type_key + "'>" + def.type + "</span> · " + tierWord(def) + " · " + (def.row_key === "front" ? "หน้า" : "หลัง") + "</div>" +
-        "<div class='sp'>" + esc(A.abilityText(def.id, 1)) + "</div>" +
-        "<div class='cstats'><span class='cHp'>HP " + cst.hp + "</span> <span class='cPow'>⚔ " + cst.pow + "</span> <span class='cCd'>CD ท่า " + def.cd + "</span></div>" +
-        "<div><b>" + priceTxt + " ทอง</b></div>" +
-        (bargain ? "<div class='rel'>ถังของถูก: ฟรี</div>" : "");
+      meta.innerHTML = "<div class='name'>" + esc(def.th) + "</div><div class='tags'>" + typeChip + "<span class='tchip row'>" + (def.row_key === "front" ? "หน้า" : "หลัง") + "</span></div>" +
+        archPill(def) + comboPill(def, true);
+      el.appendChild(gem); el.appendChild(portrait); el.appendChild(meta);
+      const sp = document.createElement("div");
+      sp.className = "sp"; sp.textContent = A.abilityText(def.id, 1) || ((def.special_th ? def.special_th + ": " : "") + String(def.skill_short || "").split(" · ").slice(0, 2).join(" · ")); // 4 units have no passive line: show their skill instead of an empty box
+      el.appendChild(sp);
+      const foot = document.createElement("div");
+      foot.className = "cFoot";
+      foot.innerHTML = "<span class='cstats'>" + stats + "</span><span class='cost" + (bargain ? " free" : "") + "' title='ราคา'>" + (bargain ? "ฟรี" : priceTxt) + "<i class='coin sm'></i></span>";
+      el.appendChild(foot);
+      if (bargain) el.title = "ถังของถูก: ฟรี";
     } else {
-      meta.innerHTML = "<div class='name'>" + def.th + lv + "</div>" +
-        "<div class='pills'>" + archPill(def, true) + "</div>" +
-        "<div class='cstats'><span class='cHp'>HP " + cst.hp + "</span> <span class='cPow'>⚔ " + cst.pow + "</span></div>";
+      meta.innerHTML = "<div class='name'>" + esc(def.th) + lv + "</div><div class='cstats'>" + stats.replace(/<span class='cCd'.*$/, "") + "</div>";
+      el.appendChild(gem); el.appendChild(portrait); el.appendChild(meta);
     }
-    el.appendChild(img);
-    el.appendChild(meta);
     const info = document.createElement("button");
-    info.type = "button"; info.className = "cardInfo"; info.textContent = "ⓘ"; info.title = "ดูในโคเด็กซ์";
+    info.type = "button"; info.className = "cardInfo"; info.textContent = "i"; info.title = "ดูในโคเด็กซ์"; info.setAttribute("aria-label", "ดูในโคเด็กซ์");
     info.addEventListener("pointerdown", (e) => e.stopPropagation());
     info.addEventListener("click", (e) => { e.stopPropagation(); openCodex({ unit: def.id }); });
     el.appendChild(info);
@@ -560,7 +616,7 @@
     const rc = A.roleCounts(board.filter(Boolean).map((u) => ({ id: u.id, tags: u.tags })));
     const keys = Object.keys(rc).filter((k) => k !== "myth").sort((a, b) => (rc[b].E + rc[b].F + rc[b].P) - (rc[a].E + rc[a].F + rc[a].P) || (a < b ? -1 : 1));
     const mythOn = board.filter(Boolean).some((u) => byId[u.id].tier === 7);
-    let html = "<div class='cbHint'>เปิดสาย → ป้อน → เก็บผล · ชี้ยูนิตเพื่อดูไฮไลต์: <b class='hlg'>เขียว ▶</b> = รับจากตัวที่ชี้ · <b class='hlb'>ฟ้า ◀</b> = ป้อนตัวที่ชี้ · ◆ = มีบัฟ Relic (ชี้ดูตัวเลข)</div>";
+    let html = "<div class='cbHint'>ชี้ยูนิตเพื่อดูไฮไลต์: <b class='hlg'>เขียว ▶</b> = รับจากตัวที่ชี้ · <b class='hlb'>ฟ้า ◀</b> = ป้อนตัวที่ชี้ · ◆ = มีบัฟ Relic (ชี้ดูตัวเลข)</div>";
     if (!keys.length) html += "<div class='cbEmpty'>วางยูนิตลงกระดานเพื่อดูสายการเล่น</div>";
     keys.slice(0, 5).forEach((id) => {
       const a = A.archInfo(id), h = rc[id];
@@ -624,8 +680,8 @@
   }
   // v13 tooltip = 5 separated sections: 1 header (name, tier, element, combo pill), 2 stat chips, 3 skill card, 4 combo line, 5 row footer.
   function tipHead(def, level) {
-    return "<div class='tS tHead'><div class='tName'>" + def.th + " <span class='tEn'>" + def.en + "</span>" + (level ? " <span class='tLv'>LV" + level + "</span>" : "") + "</div>" +
-      "<div class='tPills'><span class='tchip tier t" + def.tier + "'>" + tierWord(def) + "</span><span class='tchip type-" + def.type_key + "'>" + def.type + "</span>" + comboPill(def) + "</div></div>";
+    return "<div class='tS tHead' data-tier='" + def.tier + "'><div class='tStrip'><span class='gem'>T" + def.tier + "</span><div class='tName'>" + esc(def.th) + (level ? " <span class='tLv'>LV" + level + "</span>" : "") + "<span class='tEn'>" + esc(def.en) + "</span></div></div>" +
+      "<div class='tPills'><span class='tchip tier'>" + tierWord(def) + "</span><span class='tchip type-" + def.type_key + "'>" + def.type + "</span>" + comboPill(def) + "</div></div>";
   }
   const TYPE_TH = { normal: "ธรรมดา", fire: "ไฟ", poison: "พิษ", explosion: "ระเบิด" };
   // v14: archetype section: pill (E/F/P), the ability text with the trigger / condition for the unit's level, permanent growth, retype.
@@ -633,13 +689,14 @@
     const a = A.archInfo(def.arch);
     if (!a) return "";
     const pm = unit && unit.perm ? unit.perm : null;
-    const grow = pm && (pm.pow || pm.hp || pm.haste || pm.fr || pm.sell) ? "<div class='tGrow'>ถาวร: " + [pm.pow ? "POW +" + Math.round(pm.pow * 100) + "%" : "", pm.hp ? "HP +" + Math.round(pm.hp * 100) + "%" : "", pm.haste ? "CD ท่าเร็ว +" + Math.round(pm.haste * 100) + "%" : "", pm.fr ? "FR +" + Math.round(pm.fr * 100) + "%" : "", pm.sell ? "มูลค่าขาย +" + Math.floor(pm.sell) : ""].filter(Boolean).join(" · ") + "</div>" : "";
+    const lvb = unit && unit.lvBonus > 0.004 ? "เลเวลโบนัส +" + (Math.round(unit.lvBonus * 100) / 100) : "";
+    const grow = (pm && (pm.pow || pm.hp || pm.haste || pm.fr || pm.sell || pm.poison || pm.burn || pm.repeat)) || lvb ? "<div class='tGrow'>ถาวร: " + [lvb, pm && pm.poison ? "พิษแรง +" + Math.round(pm.poison * 100) + "%" : "", pm && pm.burn ? "Burn แรง +" + Math.round(pm.burn * 100) + "%" : "", pm && pm.repeat ? "ใช้ท่าซ้ำฟรี +" + Math.round(pm.repeat * 100) + "%" : "", pm && pm.pow ? "POW +" + Math.round(pm.pow * 100) + "%" : "", pm && pm.hp ? "HP +" + Math.round(pm.hp * 100) + "%" : "", pm && pm.haste ? "CD ท่าเร็ว +" + Math.round(pm.haste * 100) + "%" : "", pm && pm.fr ? "FR +" + Math.round(pm.fr * 100) + "%" : "", pm && pm.sell ? "มูลค่าขาย +" + Math.floor(pm.sell) : ""].filter(Boolean).join(" · ") + "</div>" : "";
     const rt = unit && unit.typeKey ? "<div class='tGrow'>ประเภทกระสุนถูกเปลี่ยนเป็น " + (TYPE_TH[unit.typeKey] || unit.typeKey) + " (ตลอดรัน)</div>" : "";
-    return "<div class='tS tArch' style='--ac:" + a.color + "'><div class='tArT'>" + archPill(def) + "</div><div class='tArD'>" + esc(A.abilityText(def.id, level || 1)) + "</div>" + grow + rt + "</div>";
+    return "<div class='tS tArch' style='--ac:" + a.color + "'><div class='tArD'>" + esc(A.abilityText(def.id, level || 1)) + "</div>" + grow + rt + "</div>";
   }
   // v14 fix: LV4 section (events / Relic only): what changed versus LV3
   function tipLv4(level) {
-    return level >= 4 ? "<div class='tS tLv4'><b>★ LV4</b> HP / POW x1.42 เทียบ LV3 · ท่าชาร์จเร็ว +20% · ตัวเลขสายการเล่น x1.25</div>" : "";
+    return level >= 4 ? "<div class='tS tLv4'><b>★ LV4</b> HP / POW x1.42 เทียบ LV3 · ท่าชาร์จเร็ว +20% · ตัวเลขความสามารถ x1.25</div>" : "";
   }
   function tipStats(vals) {
     return "<div class='tS tGrid'>" + vals.map((v) => "<div><span>" + v[0] + "</span><b class='" + (v[2] || "") + "'>" + v[1] + "</b></div>").join("") + "</div>";
@@ -653,9 +710,10 @@
     return "<div class='tSkLv'><div class='tSkLvH'>LV1 / LV2 / LV3</div>" + keep.map((r) => "<div class='tSkLvR'><span>" + esc(r.th) + "</span><b>" + esc(r.txt) + "</b></div>").join("") + "</div>";
   }
   function tipSkill(def) {
-    return "<div class='tS tSkill'><div class='tSkT'>" + (def.special_th || "ท่า") + "</div><div class='tSkD'>" + (def.skill_short || "") + "</div>" + tipSkillLv(def) + "</div>";
+    return "<div class='tS tSkill'><div class='tSkT'>" + (def.special_th || "ท่า") + "</div><div class='tSkD'>" + String(def.skill_short || "").split(" · ").map((c) => "<div class='tSkC'>" + esc(c) + "</div>").join("") + "</div>" + tipSkillLv(def) + "</div>";
   }
   function tipCombo(def) {
+    return ""; // v17 B2: combo step label removed
     if (!def.combo_tag) return "";
     const ri = COMBO_ROLES.indexOf(def.combo_role);
     const step = (COMBO_FLOW[def.combo_tag] || "").split(" → ")[ri] || "";
@@ -696,7 +754,7 @@
     }
     const fxBlock = fx.length ? "<div class='tS tFxBox'><ul class='tFx'>" + fx.slice(0, 5).map((x) => "<li>" + x + "</li>").join("") + "</ul></div>" : "";
     return tipHead(def, owned ? level : 0) +
-      tipStats([["HP", hp, "cHp"], ["⚔ POW", powTxt, "cPow"], ["FR", Number(fr).toFixed(2), "cFr"], ["CD ท่า", def.cd + " วิ", "cCd"], ["CD เกิด", def.respawn_cd + " วิ", "cResp"], ["ระยะ", def.range, "cRg"]]) +
+      tipStats([["HP", hp, "cHp"], ["⚔ POW", powTxt, "cPow"], ["FR", Number(fr).toFixed(2), "cFr"], def.siege ? ["ความเร็วเดิน", def.spd + " ม./วิ", "cCd"] : ["CD ท่า", def.cd + " วิ", "cCd"], ["CD เกิด", def.respawn_cd + " วิ", "cResp"], ["ระยะ", def.range, "cRg"]]) +
       tipLvRow(def, level) + tipSkill(def) + tipLv4(level) + tipArch(def, level, owned) + tipCombo(def) + fxBlock + tipFoot(rowTxt + " · คลิกขวา / ⓘ = โคเด็กซ์");
   }
   // v14 highlight: hovering a unit lights the owned units (and shop cards) it feeds / is fed by (research 2.6).
@@ -727,6 +785,7 @@
   function refreshTip() {
     applyHlDom(hlMap());
     if (screen !== "shop") return;
+    if (document.getElementById("relicModal").classList.contains("show")) { hideTip(); return; } // v17 C2
     const t = tipTarget();
     if (!t) { hideTip(); return; }
     const html = tipHtmlFor(t);
@@ -735,6 +794,23 @@
     showTip(html, a, orderFor(t, a));
   }
   // Battle: hover or pin a unit -> live card next to it (HP, POW, skill bar, active effects).
+  // v17 B2: life / growth lines of one unit in battle (first life + decay, respawn bonus, repeat meter, jam, hammer)
+  function tipLife(u) {
+    if (u.drone || u.clone) return "";
+    const rows = [];
+    const FL = C.FIRST_LIFE && C.FIRST_LIFE[u.id], RG = C.RESPAWN_GROW && C.RESPAWN_GROW[u.id];
+    const li = Math.max(1, Math.min(4, u.level || 1)) - 1;
+    if (FL) {
+      if (u.firstLife) rows.push("★ ชีวิตแรก: ยังไม่เคยถูกน็อก" + (FL.pow[li] ? " · POW +" + Math.round(FL.pow[li] * 100) + "% HP +" + Math.round(FL.hp[li] * 100) + "%" : "") + " · เกิดใหม่แล้วจะอ่อนลงครั้งละ " + Math.round(FL.dec[li] * 100) + "%");
+      else rows.push("ชีวิตที่ " + (u.respN + 1) + ": หมดชีวิตแรกแล้ว" + (u.respN > 0 ? " · POW และ HP เหลือ " + Math.round(u.hpScale * 100) + "% (อ่อนลงครั้งละ " + Math.round(FL.dec[li] * 100) + "%)" : ""));
+    }
+    if (RG) rows.push("เกิดใหม่แล้ว " + (u.respN || 0) + " ครั้ง · " + (RG.fr ? "FR +" + Math.round(RG.fr[li] * (u.respN || 0) * 100) + "% (ครั้งละ +" + Math.round(RG.fr[li] * 100) + "%)" : RG.haste ? "CD ท่าเร็ว +" + Math.round(RG.haste[li] * (u.respN || 0) * 100) + "% (ครั้งละ +" + Math.round(RG.haste[li] * 100) + "%)" : "รับดาเมจ -" + Math.round(u.respDR * 100) + "% (ครั้งละ -" + Math.round(RG.dr[li] * 100) + "%)") + " · รีเซ็ตเมื่อจบไฟต์");
+    if (u.repMeter + u.repBattle > 0.001) rows.push("ใช้ท่าซ้ำฟรี " + Math.round((u.repMeter + u.repBattle) * 100) + "% (ครบ 100% = ซ้ำ 1 ครั้ง)");
+    if (u.traitOffT > 0 && battle && u.traitOffT > battle.time) rows.push("ถูกรบกวน: ความสามารถติดตัวปิดอีก " + Math.ceil(u.traitOffT - battle.time) + " วิ");
+    if (u.siege) rows.push("ไม่สนใจยูนิตทุกตัว เดินตรงไปทุบฐานด้วยค้อน");
+    if ((u.effLv || 0) > u.level + 0.004 || u.level >= 5) rows.push("เลเวลจริง " + (Math.round((u.effLv || u.level) * 100) / 100));
+    return rows.length ? "<div class='tS tLife'>" + rows.map((r) => "<div>" + esc(r) + "</div>").join("") + "</div>" : "";
+  }
   function battleTipHtml(u) {
     const def = u.def;
     const chargePct = !u.drone && !u.pilot && u.skillCd < 900 ? Math.round(100 * Math.max(0, Math.min(1, 1 - u.skillCd / u.cd))) : -1;
@@ -744,7 +820,7 @@
     const head = u.drone ? "<div class='tS tHead'><div class='tName'>โดรนไวรัส</div></div>" : tipHead(def, u.level);
     const cdLine = chargePct >= 0 ? "<div class='tS tCd'><span>CD ท่า " + def.cd + " วิ</span><i><b style='width:" + chargePct + "%'></b></i><em>" + chargePct + "%</em></div>" : "";
     const resp = u.alive ? def.respawn_cd + " วิ" : "เหลือ " + Math.max(0, Math.ceil(u.respawn)) + " วิ";
-    return head + (u.alive ? "" : "<div class='tS tDead'>ตายแล้ว · เกิดใหม่ใน " + Math.max(0, Math.ceil(u.respawn)) + " วิ</div>") +
+    return head + (u.alive ? "" : "<div class='tS tDead'>ตายแล้ว · เกิดใหม่ใน " + Math.max(0, Math.ceil(u.respawn)) + " วิ</div>") + tipLife(u) +
       tipStats([["HP", Math.round(Math.max(0, u.hp)) + "/" + Math.round(u.maxHp), "cHp"], ["⚔ POW", Math.round(C.powOf(u)), "cPow"], ["FR", u.fr.toFixed(2), "cFr"], ["CD เกิด", resp, "cResp"]]) + cdLine +
       (u.drone ? "" : tipSkill(def) + tipLv4(u.level) + tipArch(def, u.level, u.ref) + tipCombo(def)) + chips + tipFoot(foot);
   }
@@ -766,8 +842,15 @@
     drag = { where, index, def, x: ev.clientX, y: ev.clientY, moved: false };
     const ghost = document.getElementById("dragGhost");
     ghost.src = "assets/units/" + def.id.toLowerCase().replace("-", "") + ".png";
+    if (where !== "shop") { // C4: dragging an owned unit -> the whole dock shows the red sell drop zone
+      const u = where === "board" ? board[index] : bench[index];
+      const val = u ? Run.sellValue(S, u) : 0;
+      document.getElementById("sellDropTxt").textContent = "ขาย " + def.th + " +" + val + " ทอง · ปล่อยเพื่อขาย";
+      document.getElementById("shopPanel").classList.add("selling");
+    }
     ev.preventDefault();
   }
+  function endSellUi() { const d = document.getElementById("shopPanel"); d.classList.remove("selling", "sellHot"); }
   window.addEventListener("pointermove", (ev) => {
     if (screen === "shop") {
       const h = hitCell(ev.clientX, ev.clientY);
@@ -775,6 +858,7 @@
     }
     if (!drag) return;
     if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6) drag.moved = true;
+    if (drag.where !== "shop") document.getElementById("shopPanel").classList.toggle("sellHot", overShop(ev.clientX, ev.clientY) && !overBench(ev.clientX, ev.clientY));
     const ghost = document.getElementById("dragGhost");
     if (drag.moved) ghost.style.display = "block";
     ghost.style.left = (ev.clientX - 36) + "px";
@@ -783,11 +867,12 @@
   window.addEventListener("pointerup", (ev) => {
     if (!drag) return;
     document.getElementById("dragGhost").style.display = "none";
+    endSellUi();
     const d = drag;
     drag = null;
     hover = -1;
     if (!d.moved) {
-      hint = d.where === "shop" ? "เลือก " + d.def.th + " แล้วคลิกช่องบนกระดาน หรือลากลงช่อง" : d.def.th + " · " + d.def.role;
+      hint = d.where === "shop" ? "เลือก " + d.def.th + " แล้วคลิกช่องบนกระดาน หรือลากลงช่อง" : d.def.th;
       if (d.where === "board") hint = d.def.th + " · ลากไปช่องอื่นเพื่อย้ายแถว หรือลากลงม้านั่ง";
       drawShop();
       return;
@@ -804,7 +889,7 @@
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }
   function overBench(x, y) { return overBox("bench", x, y); }
-  function overShop(x, y) { return overBox("shopPanel", x, y); }
+  function overShop(x, y) { return overBox("shopPanel", x, y); } // C4: #shopPanel is the whole bottom dock (bench tray is tested first, so only the rest of the dock sells)
 
   function dropOnBench(d) {
     if (d.where === "shop") { buyToBench(d.index); return; }
@@ -953,8 +1038,8 @@
     const def = byId[o.unit.id];
     document.getElementById("relicTitle").textContent = "ของขวัญเลเวลอัป · " + def.th + " (ระดับ " + def.tier + ") ขึ้น LV" + o.lvl + " · Relic " + tierBadge(o.stage);
     document.getElementById("relicTitle").className = "rt" + o.stage;
-    document.getElementById("relicSub").textContent = (o.boost ? "✦ " + BOOST_TH[o.boost] + " (ระดับ " + o.base + " → " + o.stage + ") · " : "") + "เลือก 1 จาก " + o.ids.length + " · ทุกตัวเลือกระดับ " + o.stage + " เท่ากัน · เข้ากระเป๋า Relic อยู่ทั้งรัน" + (relicQueue.length ? " · ยังมีของขวัญรออีก " + relicQueue.length : "");
-    document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Relic แบบ Unique มีได้ชิ้นเดียวและจะไม่ถูกเสนอซ้ำ · แบบซ้อนได้ สะสมได้หลายชิ้น · ในกระเป๋าตอนนี้ " + bag.relics.length + " ชิ้น";
+    document.getElementById("relicSub").textContent = (o.boost ? "✦ " + BOOST_TH[o.boost] + " (ระดับ " + o.base + " → " + o.stage + ") · " : "") + "เลือก 1 จาก " + o.ids.length + " · ทุกตัวเลือกระดับ " + o.stage + " · เก็บไว้ทั้งรัน" + (relicQueue.length ? " · ยังมีของขวัญรออีก " + relicQueue.length : "");
+    document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Unique = มีได้ชิ้นเดียว ไม่ถูกเสนอซ้ำ · ซ้อนได้ = สะสมหลายชิ้น · ในกระเป๋า " + bag.relics.length + " ชิ้น";
     const box = document.getElementById("relicCards");
     box.innerHTML = "";
     o.ids.forEach((id, i) => {
@@ -963,12 +1048,13 @@
       const b = document.createElement("button");
       b.className = "rcard t" + r.stage;
       b.setAttribute("data-relic", id);
-      b.innerHTML = "<div class='rn'>" + r.name + "</div><div class='rm'><span class='rtier t" + r.stage + "'>" + tierBadge(r.stage) + "</span> · " + r.cat + "</div><div class='re'>" + r.effect + "</div>" +
-        "<div class='" + (r.unique ? "rw" : "rok") + "'>" + stackLabel(r) + (have ? " · มีแล้ว x" + have : "") + "</div>";
+      b.innerHTML = "<span class='gem'>ระดับ " + r.stage + "</span><div class='rn'><span class='rlIc'>" + relicIcon(id) + "</span>" + esc(r.name) + "</div><div class='rm'><span class='rtier t" + r.stage + "'>" + tierBadge(r.stage) + "</span><span class='rcat'>" + esc(r.cat) + "</span></div><div class='re'>" + esc(r.effect) + "</div>" +
+        "<div class='rFoot'><span class='" + (r.unique ? "rw" : "rok") + "'>" + stackLabel(r) + (have ? " · มีแล้ว x" + have : "") + "</span><span class='rPick'>เลือกอันนี้</span></div>";
       b.onclick = () => pickRelic(i);
       box.appendChild(b);
     });
     document.getElementById("relicModal").classList.add("show");
+    hideTip(); // v17 C2: unit tooltip (z-index 8) must not cover the gift cards
   }
   function pickRelic(i) {
     if (!relicOffer || !relicOffer.ids[i]) return false;
@@ -1005,7 +1091,7 @@
       enemyRelics = use ? (ghost.relics || []) : ((arenaAi && arenaAi.relics) || []);
       enemyPerm = use ? (ghost.permPow || 0) : ((arenaAi && arenaAi.permPow) || 0);
       enemyAiRef = use ? null : arenaAi;
-      enemyName = "คู่แข่ง ผบ." + cmdrName(arenaAi.commander) + " · " + A.archInfo(arenaAi.arch).th;
+      enemyName = "คู่แข่ง ผบ." + cmdrName(arenaAi.commander);
       localStorage.setItem(GHOST, JSON.stringify({ round, board, relics: bag.relics.slice(), permPow: bag.permPow }));
     } else {
       const foe = nextFoe();
@@ -1039,7 +1125,7 @@
     battle.enemyPermShown = enemyPerm;
     drawRelicBag();
     setArenaPanel(true, true);
-    document.getElementById("hint").textContent = "แนวหน้ากำลังเข้าปะทะ";
+    setHint("แนวหน้ากำลังเข้าปะทะ");
   }
 
   function loadGhost() {
@@ -1073,7 +1159,13 @@
       " · ฐานศัตรู " + Math.round(result.enemyHp) + "/" + Math.round(battle.bases[1].max) +
       "\nใช้เวลา " + result.time.toFixed(0) + " วิ" + (lost ? " · เสีย " + lost + " ชีวิต" : "") + "\n" + hudRun() +
       (relicNotes.length ? "\n" + relicNotes.join(" · ") : "") + "\nทองสะสม " + gold + " · ดอกเบี้ยรอบหน้า +" + interestNow() + (teamHas("RL-1-03") && lastWon ? " · ถ้วยทอง +" + Math.min(3, E.bagCount(bag.relics, "RL-1-03")) : "");
-    openModal(title, body, afterResult, recapHtml());
+    const tiles = [
+      { ic: "🛡", k: "ฐานคุณ", v: Math.round(result.playerHp) + "<small>/" + Math.round(battle.bases[0].max) + "</small>", sub: "ฐานศัตรู " + Math.round(result.enemyHp) + "/" + Math.round(battle.bases[1].max), cls: "base" },
+      { ic: "⏱", k: "เวลาที่ใช้", v: result.time.toFixed(0) + "<small> วิ</small>", sub: how, cls: "time" },
+      { ic: "🏆", k: "ชนะสะสม", v: wins + "<small>/" + winTarget() + "</small>", sub: "ชีวิต " + lives + "/" + START_LIVES + (lost ? " · เสีย " + lost : "") + (S.streak >= 2 ? " · Streak " + S.streak : ""), cls: "wins" },
+      { ic: "<i class='coin'></i>", k: "ทองสะสม", v: gold, sub: "ดอกเบี้ยรอบหน้า +" + interestNow() + (teamHas("RL-1-03") && lastWon ? " · ถ้วยทอง +" + Math.min(3, E.bagCount(bag.relics, "RL-1-03")) : ""), cls: "gold" },
+    ];
+    openModal(title, body, afterResult, recapHtml(), { kind: result.winner === 0 ? "win" : result.winner < 0 ? "draw" : "loss", tiles, notes: relicNotes, sub: how });
   }
   // v13: compact post-battle meter: top 5 own units by damage + healing, with casts and deaths. Bars are split unit / base damage.
   function recapHtml() {
@@ -1091,7 +1183,7 @@
     const totD = Math.round(rows.reduce((a, r) => a + r.dmgU + r.dmgB, 0)), totC = rows.reduce((a, r) => a + r.casts, 0);
     const tr = rows.slice(0, 5).map((r) => {
       const wu = Math.round(100 * r.dmgU / top), wb = Math.round(100 * r.dmgB / top), wh = Math.round(100 * r.heal / top);
-      return "<div class='dmRow'><div class='dmNm'>" + r.u.def.th + " <i>LV" + r.u.level + "</i></div>" +
+      return "<div class='dmRow' data-tier='" + r.u.def.tier + "'><span class='dmPt'><img src='assets/units/" + r.u.def.id.toLowerCase().replace("-", "") + ".png' alt=''></span><div class='dmNm'>" + esc(r.u.def.th) + " <i>LV" + r.u.level + "</i></div>" +
         "<div class='dmBar'><b class='u' style='width:" + wu + "%'></b><b class='b' style='width:" + wb + "%'></b><b class='h' style='width:" + wh + "%'></b></div>" +
         "<div class='dmNum'>" + Math.round(r.dmgU + r.dmgB) + (r.heal >= 1 ? " <small>+" + Math.round(r.heal) + " ฮีล</small>" : "") + "</div><div class='dmCast'>สกิล " + r.casts + "</div></div>";
     }).join("");
@@ -1109,17 +1201,29 @@
       screen = "end";
       show("play", false);
       setArenaPanel(false);
-      openModal(won ? "จบรัน คุณชนะ" : "จบรัน ชีวิตหมด", runSummary(won), () => location.reload());
+      const sum = runSummary(won); // records the run in the meta profile: call exactly once
+      openModal(won ? "จบรัน คุณชนะ" : "จบรัน ชีวิตหมด", sum, () => location.reload(), "", { kind: won ? "win" : "loss", tiles: [
+        { ic: "🏆", k: "ชนะทั้งรัน", v: wins + "<small>/" + winTarget() + "</small>", cls: "wins", sub: won ? "ครบเป้าหมาย" : "ยังไม่ถึงเป้าหมาย" },
+        { ic: "🚩", k: "ไปถึงรอบ", v: round, cls: "time", sub: "ผบ. " + cmdrName(S.commander) },
+        { ic: "❤️", k: "ชีวิตเหลือ", v: lives + "<small>/" + START_LIVES + "</small>", cls: "base", sub: "" },
+        { ic: "<i class='coin'></i>", k: "ทองที่เหลือ", v: gold, cls: "gold", sub: "Relic " + S.relics.length + " ชิ้น" }], notes: sum.split("\n"), sub: won ? "ขอแสดงความยินดี! รันนี้สำเร็จ" : "สู้ใหม่ได้เสมอ ลองเปลี่ยนผู้บัญชาการหรือสายการเล่น" });
       return;
     }
     round += 1;
     openShop();
   }
 
-  function openModal(title, body, fn, extraHtml) {
+  // C4: generic modal = result ribbon (win gold / loss red / neutral), optional 4 stat tiles, short body, recap, ONE primary button.
+  function openModal(title, body, fn, extraHtml, opt) {
+    opt = opt || {};
+    const dlg = document.getElementById("modalDialog");
+    dlg.className = "dialog " + (opt.kind ? "k-" + opt.kind : "k-info");
     document.getElementById("modal").classList.add("show");
     document.getElementById("modalTitle").textContent = title;
-    document.getElementById("modalBody").textContent = body;
+    document.getElementById("modalBody").textContent = opt.tiles ? (opt.sub || "") : body;
+    document.getElementById("modalBody").classList.toggle("lines", !opt.tiles);
+    document.getElementById("modalTiles").innerHTML = opt.tiles ? "<div class='tiles'>" + opt.tiles.map((t) => "<div class='tileStat " + (t.cls || "") + "'><span class='tsIc'>" + t.ic + "</span><span class='tsK'>" + t.k + "</span><b class='tsV num'>" + t.v + "</b><span class='tsS'>" + esc(t.sub || "") + "</span></div>").join("") + "</div>" +
+      (opt.notes && opt.notes.length ? "<ul class='notes'>" + opt.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" : "") : "";
     document.getElementById("modalExtra").innerHTML = extraHtml || "";
     document.getElementById("modalOk").onclick = () => {
       document.getElementById("modal").classList.remove("show");
@@ -1164,7 +1268,7 @@
     } else {
       arenaAi = null;
       arenaPool = DigiArena.create(Math.random, { playerCommander: S.commander });
-      hint = "ลากยูนิตลงช่องแนวหน้าหรือหลังฐาน วางได้รวม 6 ตัว แบ่งหน้าหลังได้อิสระ";
+      hint = "ลากยูนิตลงช่องแนวหน้าหรือหลังฐาน วางได้รวม 12 ตัว (หน้า 6 หลัง 6) แบ่งหน้าหลังได้อิสระ";
     }
     if (startNotes.length) hint = startNotes.join(" · ") + " · " + hint;
     openShop();
@@ -1231,7 +1335,7 @@
     });
     return hit;
   }
-  function basePowOf(e) { return e.def.pow * C.levelMult(e.u.level) * (e.row === "front" ? C.FRONT_MULT : 1); }
+  function basePowOf(e) { return e.def.pow * C.unitMult(e.u.id, e.u.level, e.u.lvBonus) * (e.row === "front" ? C.FRONT_MULT : 1); }
   // Returns { pills, effects, pow:{base,eff,parts}, hp:{...}, fr:{...} } for a board cell.
   function prepEffects(cell) {
     const all = boardCells();
@@ -1332,7 +1436,7 @@
     let base = basePowOf(me);
     const crown = powParts.find((p) => p[2]);
     if (crown) base = Math.max(base, crown[2]);
-    const hpBase = me.def.hp * C.levelMult(lv);
+    const hpBase = me.def.hp * C.unitMult(me.def.id, lv, me.u.lvBonus);
     const hpMul = 1 + hpParts.reduce((s, p) => s + p[1], 0);
     const frMul = 1 + Math.min(1, frParts.reduce((s, p) => s + p[1], 0));
     let relicTxt = "";
@@ -1381,7 +1485,7 @@
       const pe = prepEffects(i);
       figs.push({ id: u.id, level: u.level, row: c.row, x: c.x, z: c.z, relicName: "", selected: selected && selected.where === "board" && selected.index === i,
         pills: pe ? pe.pills : [], relic: pe ? pe.relic : "", glow: pe ? pe.glow : false, hoverFx: hoverBoard === i,
-        statHp: pe ? Math.round(pe.hp.eff) : Math.round(byId[u.id].hp * C.levelMult(u.level)), statPow: pe ? Math.round(pe.pow.eff) : Math.round(byId[u.id].pow * C.levelMult(u.level) * (c.row === "front" ? C.FRONT_MULT : 1)) });
+        lvBonus: u.lvBonus || 0, statHp: pe ? Math.round(pe.hp.eff) : Math.round(byId[u.id].hp * C.unitMult(u.id, u.level, u.lvBonus)), statPow: pe ? Math.round(pe.pow.eff) : Math.round(byId[u.id].pow * C.unitMult(u.id, u.level, u.lvBonus) * (c.row === "front" ? C.FRONT_MULT : 1)) });
     });
     return figs;
   }
@@ -1464,6 +1568,8 @@
   });
   document.getElementById("btnRoom").onclick = () => startRun("room");
   document.getElementById("btnMenu").onclick = () => location.reload();
+  document.getElementById("btnLegend").onclick = (e) => { e.stopPropagation(); const l = document.getElementById("fxLegend"); l.classList.toggle("open"); document.getElementById("btnLegend").classList.toggle("on", l.classList.contains("open")); };
+  document.addEventListener("pointerdown", (e) => { const l = document.getElementById("fxLegend"); if (l.classList.contains("open") && !e.target.closest("#fxLegend, #btnLegend")) { l.classList.remove("open"); document.getElementById("btnLegend").classList.remove("on"); } });
   document.getElementById("btnPause").onclick = () => {
     paused = !paused;
     document.getElementById("btnPause").textContent = paused ? "เล่นต่อ" : "หยุดชั่วคราว";
@@ -1499,13 +1605,33 @@
   document.getElementById("btnSell").onclick = sellSelected;
   document.getElementById("btnFight").onclick = startFight;
 
+  // C4: battle top bar = our base HP (blue, left) · timer + round (centre) · enemy base HP (red, right). Built once, then only changed nodes are patched.
+  const hudRef = {};
+  function setTx(node, v) { if (node._v !== v) { node._v = v; node.textContent = v; } }
+  function setW(node, pct) { const v = pct.toFixed(1) + "%"; if (node._v !== v) { node._v = v; node.style.width = v; } }
+  function setHint(t) { const h = document.getElementById("hint"); h._v = t; h.textContent = t; }
+  function buildBattleHud() {
+    document.getElementById("hudLeft").innerHTML = "<div class='baseBar me'><div class='bbTop'><b>ฐานคุณ</b><span class='num' data-r='myHp'></span></div><div class='bbTrack'><i data-r='myFill'></i></div></div>";
+    document.getElementById("hudMid").innerHTML = "<div class='timerChip'><small data-r='tLab'>เวลา</small><b class='num' data-r='tVal'></b></div><div class='roundChip'><small data-r='mode'></small><b data-r='rnd'></b></div><div class='livesChip'><span class='heart'>♥</span><b class='num' data-r='liv'></b><small data-r='livMax'></small><em data-r='lossC'></em></div>";
+    document.getElementById("hudRight").innerHTML = "<div class='baseBar foe'><div class='bbTop'><b data-r='foeName'></b><span class='num' data-r='foeHp'></span></div><div class='bbTrack'><i data-r='foeFill'></i></div></div>";
+    ["hudLeft", "hudMid", "hudRight"].forEach((id) => document.getElementById(id).querySelectorAll("[data-r]").forEach((n) => { hudRef[n.dataset.r] = n; }));
+  }
   function battleHud() {
     const b0 = battle.bases[0], b1 = battle.bases[1];
+    if (hudKey !== "battle") { hudKey = "battle"; buildBattleHud(); }
     const left = Math.max(0, C.TIMEOUT - battle.time);
-    document.getElementById("hudLeft").innerHTML = "<b>ฐานคุณ</b> " + Math.round(b0.hp) + "/" + Math.round(b0.max) + "<br>" + hudRun();
-    document.getElementById("hudMid").innerHTML = (battle.time < C.TIMEOUT ? "เหลือเวลา " + Math.ceil(left) + " วิ" /* v15: header counts DOWN (time left); the summary shows time used */ : "หมดเวลา ฐานทั้งสองฝั่งลดลง") + "<br>รอบ " + round + " · แพ้เสีย " + lossCost(round) + " ชีวิต";
-    document.getElementById("hudRight").innerHTML = "<b>ฐาน" + enemyName + "</b> " + Math.round(b1.hp) + "/" + Math.round(b1.max) + "<br>" + (mode === "room" ? "ห้อง " + room.code : "Arena");
-    document.getElementById("hint").textContent = battle.log ? "ล่าสุด: " + battle.log : "แนวหน้ากำลังเข้าปะทะ";
+    setTx(hudRef.myHp, Math.round(b0.hp) + "/" + Math.round(b0.max));
+    setW(hudRef.myFill, Math.max(0, Math.min(100, 100 * b0.hp / b0.max)));
+    setTx(hudRef.foeName, "ฐาน" + enemyName);
+    setTx(hudRef.foeHp, Math.round(b1.hp) + "/" + Math.round(b1.max));
+    setW(hudRef.foeFill, Math.max(0, Math.min(100, 100 * b1.hp / b1.max)));
+    const over = battle.time >= C.TIMEOUT;
+    setTx(hudRef.tLab, over ? "หมดเวลา" : "เวลาเหลือ"); // v15: header counts DOWN (time left); the summary shows time used
+    setTx(hudRef.tVal, over ? "ฐานลดลง" : Math.ceil(left) + " วิ");
+    setTx(hudRef.mode, mode === "room" ? "ห้อง " + room.code : "Arena");
+    setTx(hudRef.rnd, "รอบ " + round);
+    setTx(hudRef.liv, String(lives)); setTx(hudRef.livMax, "/" + START_LIVES); setTx(hudRef.lossC, "แพ้ −" + lossCost(round));
+    if (!paused) { const t = battle.log ? "ล่าสุด: " + battle.log : "แนวหน้ากำลังเข้าปะทะ"; const h = document.getElementById("hint"); setTx(h, t); }
   }
 
   function frame(now) {
@@ -1516,7 +1642,7 @@
       if (!battle.finished) {
         if (!paused) for (let k = 0; k < speed; k++) if (!battle.finished) C.step(battle, dt);
         battleHud();
-        if (paused) document.getElementById("hint").textContent = "หยุดชั่วคราว กด เล่นต่อ";
+        if (paused) setTx(document.getElementById("hint"), "หยุดชั่วคราว กด เล่นต่อ");
       } else {
         endHold += dt;
         battleHud();
@@ -1533,12 +1659,12 @@
     requestAnimationFrame(frame);
   }
 
-  function titleCast() {
+  function titleCast() { // C4: line-up sits in the free band between the logo block and the news card (decorative only)
     return [
-      { id: "DG-101", row: "front", x: 5.0, z: -2.2, level: 1 },
-      { id: "DG-103", row: "front", x: 5.0, z: 0, level: 1 },
-      { id: "DG-105", row: "front", x: 3.9, z: 2.2, level: 1 },
-      { id: "DG-102", row: "back", x: 1.4, z: 0, level: 1 },
+      { id: "DG-102", row: "back", x: 1.6, z: 0.5, level: 1 },
+      { id: "DG-101", row: "front", x: 3.7, z: -0.5, level: 1 },
+      { id: "DG-105", row: "front", x: 5.6, z: 0.6, level: 1 },
+      { id: "DG-103", row: "front", x: 7.5, z: -0.4, level: 1 },
     ];
   }
 

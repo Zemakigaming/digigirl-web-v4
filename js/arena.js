@@ -12,7 +12,7 @@
   Ar.POOL_N = 11; // one AI per archetype (11), each under a different commander
   // Target opponent strength = player's board strength x M[phase] x (1 + M_REC x record pace). Board strength (Ar.power) predicts
   // the result well in sims (opponent at 0.8x: ~17-33% losses, 1.0x: ~50%), so this keeps losses possible in every phase.
-  Ar.M = { early: 0.93, mid: 0.97, late: 1.12 }; // v15 final: skilled-bot 10-win ~20% with even phase losses (grids notes/audit_v15/grid3/, grid4/; was 0.85/0.88/1.1)
+  Ar.M = { early: 0.96, mid: 1.0, late: 1.20 }; // v17 (12 units, no caps): 0.93/0.97/1.12 -> 0.94/0.98/1.15 so the mean 10-win stays ~20% (first v17 sweep mean 24.7%); // v15 final: skilled-bot 10-win ~20% with even phase losses (grids notes/audit_v15/grid3/, grid4/; was 0.85/0.88/1.1)
   Ar.M_REC = 1.0;        /* v15 final: 0.25 -> 1.0 (record matchmaking like Batomon ghosts; compresses commander spread, notes/audit_v15/grid4/) */       // a player winning more than half gets slightly stronger ghosts (Batomon ghosts are matched by record)
   Ar.REPEAT_PEN = 0.08;  // log-strength penalty per earlier meeting of the same archetype (variety)
   function phaseOf(round) { return round <= 3 ? "early" : round <= 7 ? "mid" : "late"; }

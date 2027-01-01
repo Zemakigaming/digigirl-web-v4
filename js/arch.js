@@ -61,12 +61,11 @@
   A.cellAdjacent = BATTLE_CELLS_ADJ;
   A.cellGcol = (c) => (c < 6 ? Math.floor((c % 6) / 3) : 2 + Math.floor((c % 6) / 3));
 
-  // perm helper: adds to ref.perm with a per-source cap (percent values stored as fractions).
-  function permAdd(ref, field, amount, srcKey, capFrac) {
+  // perm helper: adds to ref.perm (v17: no per-source cap; percent values stored as fractions).
+  function permAdd(ref, field, amount, srcKey) {
     ref.perm = ref.perm || { pow: 0, hp: 0, haste: 0, fr: 0, sell: 0, k: {} };
     const p = ref.perm; p.k = p.k || {};
-    let add = amount;
-    if (capFrac !== undefined && capFrac !== null) add = Math.max(0, Math.min(amount, capFrac - (p.k[srcKey] || 0)));
+    let add = amount; // v17: no per-source cap (the old capFrac argument is gone)
     // v16 Batomon CD rule: no +150% permanent cooldown-speed cap any more (diminishing returns come from CD / (1 + speed)).
     if (add <= 0) return 0;
     p.k[srcKey] = (p.k[srcKey] || 0) + add;
@@ -78,60 +77,95 @@
 
   const laneOf = (c) => c % 3;
   // Run hooks: info = { rng, giveRelic(stage), sellId, gainedRelics, round }
-  // Returns { gold, notes }. Unit gold is capped by the caller (Run.UNIT_GOLD_CAP per round).
+  // Returns { gold, notes }. Unit gold is uncapped (v17).
   A.runHook = function (st, trig, info) {
     info = info || {};
     const out = { gold: 0, notes: [] };
-    (st.board || []).forEach((u, cell) => {
-      if (!u) return;
-      A.traits(u.id).forEach((t, i) => {
-        if (t.g !== trig) return;
-        const v = t.v ? val(t, u.level) : 0;
-        const k = key(u.id, i);
-        switch (t.e) {
-          case "relic": {
-            if (trig === "W") { u.wc = (u.wc || 0) + 1; if (u.wc % val({ v: t.every }, u.level) !== 0) return; }
-            const stage = val({ v: t.s }, u.level);
-            if (info.giveRelic && info.giveRelic(stage)) { fired(st, k); out.notes.push(D.text(t, u.level)); }
-            break;
-          }
-          case "permHaste": {
-            const targets = [];
-            (st.board || []).forEach((o, c2) => { if (o && (c2 === cell || (trig === "W" && laneOf(c2) === laneOf(cell)))) targets.push(o); });
-            targets.forEach((o) => { permAdd(o, "haste", v / 100, k); });
-            fired(st, k);
-            break;
-          }
-          case "permPowTeam": {
-            (st.board || []).forEach((o) => { if (o) permAdd(o, "pow", v / 100, k, t.cap / 100); });
-            fired(st, k);
-            break;
-          }
-          case "streakExtra": {
-            u.sw = (u.sw || 0) + 1;
-            if (u.sw % v === 0) { st.streak = (st.streak || 0) + 1; fired(st, k); }
-            break;
-          }
-          case "permPow": {
-            if (trig === "RG") { const n = Math.max(1, info.gainedRelics || 1); permAdd(u, "pow", n * v / 100, k, t.cap / 100); fired(st, k); }
-            else if (trig === "SL") { permAdd(u, "pow", v / 100, k, t.cap / 100); fired(st, k); }
-            break;
-          }
-          case "gold": {
-            if (trig === "SL" && info.sellUnit === u) return; // "ขายยูนิตตัวอื่น"
-            out.gold += v; fired(st, k);
-            break;
-          }
-          case "sellGrow": {
-            permAdd(u, "sell", v, k, 12); fired(st, k);
-            break;
-          }
-          default: break;
+    const byId = info.byId || {};
+    const boardCells = () => (st.board || []);
+    // handle(u, cell, t, i, trig, replay): replay = the trait is re-run by DG-204 after a LOST round (no streak, no gold, no win counter of the run)
+    const handle = (u, cell, t, i, trig, replay) => {
+      const v = t.v ? val(t, u.level) : 0;
+      const k = key(u.id, i);
+      switch (t.e) {
+        case "relic": {
+          if (trig === "W") { u.wc = (u.wc || 0) + 1; if (u.wc % val({ v: t.every }, u.level) !== 0) return; }
+          const stage = val({ v: t.s }, u.level);
+          if (info.giveRelic && info.giveRelic(stage)) { fired(st, k); out.notes.push(D.text(t, u.level)); }
+          break;
         }
-      });
+        case "permHaste": {
+          const targets = [];
+          boardCells().forEach((o, c2) => { if (o && (c2 === cell || (trig === "W" && laneOf(c2) === laneOf(cell)))) targets.push(o); });
+          targets.forEach((o) => { permAdd(o, "haste", v / 100, k); });
+          fired(st, k);
+          break;
+        }
+        case "permPowTeam": {
+          boardCells().forEach((o) => { if (o) permAdd(o, "pow", v / 100, k); });
+          fired(st, k);
+          break;
+        }
+        case "streakExtra": {
+          if (replay) break; // a replayed win must not touch the streak
+          u.sw = (u.sw || 0) + 1;
+          if (u.sw % v === 0) { st.streak = (st.streak || 0) + 1; fired(st, k); }
+          break;
+        }
+        case "permPow": {
+          if (trig === "RG") { const n = Math.max(1, info.gainedRelics || 1); permAdd(u, "pow", n * v / 100, k); fired(st, k); }
+          else if (trig === "SL") { permAdd(u, "pow", v / 100, k); fired(st, k); }
+          break;
+        }
+        case "gold": {
+          if (trig === "SL" && info.sellUnit === u) return; // "ขายยูนิตตัวอื่น"
+          out.gold += v; fired(st, k);
+          break;
+        }
+        case "sellGrow": { permAdd(u, "sell", v, k, 12); fired(st, k); break; }
+        // ---- v17 B2 progression traits
+        case "lvBonusWin": { u.lvBonus = (u.lvBonus || 0) + v; fired(st, k); out.notes.push("เลเวล +" + v); break; }
+        case "permHpCheap": {
+          boardCells().forEach((o) => { if (o && (o === u || (byId[o.id] && byId[o.id].tier <= 2))) permAdd(o, "hp", v / 100, k); });
+          fired(st, k);
+          break;
+        }
+        case "replayWin": {
+          if (trig !== "L") break;
+          boardCells().forEach((o, c2) => {
+            if (!o || c2 === cell || !A.cellAdjacent(cell, c2)) return;
+            A.traits(o.id).forEach((t2, i2) => { if (t2.g === "W") for (let n = 0; n < v; n++) handle(o, c2, t2, i2, "W", true); });
+          });
+          fired(st, k);
+          out.notes.push("ส่งต่อปลอบใจ x" + v);
+          break;
+        }
+        case "permPoison": { // Arena AI decks that did not fight this round still "start a battle" once per round (their Poison power grows like a real deck's)
+          if (trig === "BS") { permAdd(u, "poison", v / 100, k); fired(st, k); }
+          break;
+        }
+        case "permPowBuyType": {
+          const d = info.def;
+          if (!d) break;
+          const mine = o_type(u, byId);
+          if (mine && mine === d.type_key) { permAdd(u, "pow", v / 100, k); fired(st, k); }
+          break;
+        }
+        case "permPowBuyLives": {
+          const lost = Math.max(0, info.lost || 0);
+          if (lost > 0) { permAdd(u, "pow", v * lost / 100, k); fired(st, k); }
+          break;
+        }
+        default: break;
+      }
+    };
+    boardCells().forEach((u, cell) => {
+      if (!u) return;
+      A.traits(u.id).forEach((t, i) => { if (t.g === trig || (trig === "BS" && t.g === "S" && t.e === "permPoison")) handle(u, cell, t, i, trig, false); });
     });
     return out;
   };
+  function o_type(u, byId) { return u.typeKey || (byId[u.id] && byId[u.id].type_key) || null; }
   // Number of streak protections available (L trigger "streakKeep"), per run.
   A.streakKeeps = function (st) {
     let n = 0;
@@ -171,13 +205,16 @@
   function team(battle, side) { return battle.units.filter((o) => o.alive && o.side === side && !o.clone && !o.drone); }
   function addPct(u, f, x) { u[f] = (u[f] || 0) + x; }
   function permFor(u) { if (!u.ref) u.ref = { id: u.id, level: u.level, perm: { pow: 0, hp: 0, haste: 0, fr: 0, sell: 0, k: {} } }; return u.ref; }
-  function applyPerm(u, field, amount, k, cap) {
-    const got = permAdd(permFor(u), field, amount, k, cap);
+  function applyPerm(u, field, amount, k) {
+    const got = permAdd(permFor(u), field, amount, k);
     if (got <= 0) return 0;
     if (field === "pow") u.relicPow += got;
     else if (field === "hp") { u.hpBonus += got; I().applyMaxHp(u, false); }
     else if (field === "haste") u.permHaste = (u.permHaste || 0) + got;
     else if (field === "fr") u.archFr = (u.archFr || 0) + got;
+    else if (field === "poison") u.permPoison = (u.permPoison || 0) + got;
+    else if (field === "burn") u.permBurn = (u.permBurn || 0) + got;
+    else if (field === "repeat") u.repMeter = (u.repMeter || 0) + got;
     return got;
   }
 
@@ -200,6 +237,20 @@
     }
   }
   function adjOf(battle, u) { return I().adjacentAllies(battle, u); }
+  A.gainPerm = applyPerm;
+  const off = (battle, u) => I().isOff(battle, u);
+  // DG-605 Echo Anchor: the ally directly behind her (same lane, next column) gets its battle-start / while-fighting trait numbers multiplied.
+  function ampOf(battle, u) {
+    let a = 1;
+    if (u.id === "DG-605") return 1;
+    battle.units.forEach((o) => {
+      if (o.alive && !o.clone && !o.drone && o.side === u.side && o.id === "DG-605" && o.slot === u.slot && u.gcol === o.gcol + 1 && !off(battle, o)) {
+        A.traits("DG-605").forEach((t) => { if (t.e === "echoAnchor") a += val(t, o.level) / 100; });
+      }
+    });
+    return a;
+  }
+  const AMPABLE = { powPer: 1, frPer: 1, hpPer: 1, shieldPer: 1, shieldSelfAdj: 1, res: 1, startPoison: 1 };
 
   A.battleStart = function (battle, opts) {
     battle.arch = [newSide(), newSide()];
@@ -216,7 +267,7 @@
     battle.units.forEach((u) => {
       if (u.clone || u.drone) return;
       A.traits(u.id).forEach((t, i) => {
-        if (t.g === "S" && t.e === "res") { battle.arch[u.side].res[t.key] += val(t, u.level); fire(battle, u.side, key(u.id, i)); }
+        if (t.g === "S" && t.e === "res") { battle.arch[u.side].res[t.key] += val(t, u.level) * ampOf(battle, u); fire(battle, u.side, key(u.id, i)); }
       });
     });
     // pass 2: everything else at battle start
@@ -225,24 +276,33 @@
       A.traits(u.id).forEach((t, i) => {
         const k = key(u.id, i);
         if (t.g === "live") { u.live.push({ t, i }); return; }
+        if (t.g === "T") { u.tT = 0; return; }
         if (t.e === "multicast" && t.g === "AC") { const ts = adjOf(battle, u); ts.forEach((o) => applyPerm(o, "haste", 0.2, k)); if (ts.length) fire(battle, u.side, k); return; }
         if (t.g === "P") { u.perT = u.perT || {}; u.perT[i] = (t.p ? D.lv(t.p, u.level) : 5); return; }
         if (t.g !== "S" || t.e === "res") return;
         if (!u.alive && t.e !== "mythRelic") return;
-        const v = t.v ? val(t, u.level) : 0;
+        const v = (t.v ? val(t, u.level) : 0) * (AMPABLE[t.e] ? ampOf(battle, u) : 1);
         const S = battle.arch[u.side];
         switch (t.e) {
+          // v17 B2 battle-start traits
+          case "permPoison": { if (applyPerm(u, "poison", v / 100, k) > 0) { fire(battle, u.side, k); I().floatText(battle, u.x, u.z, "พิษแรง +" + v + "%", "#8dff62"); } break; }
+          case "hasteFire": {
+            const n = team(battle, u.side).filter((o) => o.uid !== u.uid && o.dtype === "fire" && o.id !== "DG-108").length;
+            if (n > 0) { u.archHaste += n * v / 100; u.hasteFireN = n; fire(battle, u.side, k); I().floatText(battle, u.x, u.z, "CD +" + Math.round(n * v) + "%", "#ff8a3c"); }
+            break;
+          }
+          case "firstLife": { fire(battle, u.side, k); break; }
           // v15 DG-201: battle start, every living enemy FRONT unit gets {v} poison stacks (poison is permanent in v15, so this opens the poison engine).
           case "startPoison": { const ts = livingFoes(battle, u).filter((o) => o.row === "front"); ts.forEach((o) => I().applyPoison(o, v, u)); if (ts.length) fire(battle, u.side, k); break; }
-          case "powPer": { const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n); if (n > 0) { u.archPow += x / 100; fire(battle, u.side, k); } break; }
-          case "frPer": { const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n); if (n > 0) { u.archFr += x / 100; fire(battle, u.side, k); } break; }
+          case "powPer": { const n = countFor(battle, u, t.per); const x = v * n; if (n > 0) { u.archPow += x / 100; fire(battle, u.side, k); } break; }
+          case "frPer": { const n = countFor(battle, u, t.per); const x = v * n; if (n > 0) { u.archFr += x / 100; fire(battle, u.side, k); } break; }
           case "hpPer": {
-            const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n);
+            const n = countFor(battle, u, t.per); const x = v * n;
             if (n > 0) { u.hpBonus += x / 100; I().applyMaxHp(u, true); fire(battle, u.side, k); if (u.id === "DG-507" && (battle.ctx[u.side].streak || 0) >= 3) u.skillCd = Math.min(u.skillCd, u.cd * 0.7); }
             break;
           }
           case "shieldPer": {
-            const n = countFor(battle, u, t.per); const x = Math.min(t.cap, v * n);
+            const n = countFor(battle, u, t.per); const x = v * n;
             if (n > 0) { team(battle, u.side).forEach((o) => I().addShield(o, o.maxHp * x / 100, 0, true)); fire(battle, u.side, k); }
             break;
           }
@@ -250,7 +310,7 @@
           case "permHaste": { const ts = t.w === "adj" ? adjOf(battle, u) : [u]; ts.forEach((o) => applyPerm(o, "haste", v / 100, k)); if (ts.length) fire(battle, u.side, k); break; }
           case "permLv3": {
             const ts = team(battle, u.side).filter((o) => o.level >= 3); // v15 fix: was "|| o.tempLv" - any temporary level-up (even LV1->LV2 from DG-307) earned PERMANENT LV3 stats
-            ts.forEach((o) => { applyPerm(o, "pow", v / 100, k, t.cap / 100); applyPerm(o, "hp", v / 100, k + "h", t.cap / 100); });
+            ts.forEach((o) => { applyPerm(o, "pow", v / 100, k); applyPerm(o, "hp", v / 100, k + "h"); });
             if (ts.length) fire(battle, u.side, k);
             break;
           }
@@ -283,7 +343,7 @@
   // ---- triggers during the fight
   function eachTrait(battle, side, g, fn) {
     battle.units.forEach((u) => {
-      if (u.side !== side || u.clone || u.drone) return;
+      if (u.side !== side || u.clone || u.drone || off(battle, u)) return;
       A.traits(u.id).forEach((t, i) => { if (t.g === g) fn(u, t, i); });
     });
   }
@@ -303,7 +363,14 @@
         case "poisonLane": { const ts = livingFoes(battle, u).filter((o) => o.slot === u.slot && o.poison > 0); ts.forEach((o) => I().applyPoison(o, v, u)); if (ts.length) fire(battle, side, k); break; }
         case "boomNear": { const t0 = I().nearestFront(battle, u, 1 - side, 99); if (t0) { I().areaDmg(battle, u, t0.x, t0.z, I().rad(u, 2), I().powOf(u) * v / 100, "explosion", false); I().burst(battle, t0.x, t0.z, "explosion"); fire(battle, side, k); } break; }
         case "shieldFront": { team(battle, side).filter((o) => o.row === "front" && !(o.shield > 0 || o.shield2 > 0)).forEach((o) => I().addShield(o, o.maxHp * v / 100, 0, true)); fire(battle, side, k); break; }
-        case "permPow": { if (applyPerm(u, "pow", v / 100, k, t.cap / 100) > 0) fire(battle, side, k); break; }
+        case "permPow": { if (applyPerm(u, "pow", v / 100, k) > 0) fire(battle, side, k); break; }
+        case "shieldStack": { I().addShield(u, u.maxHp * v / 100, 0, true); I().floatText(battle, u.x, u.z, "โล่ +" + v + "%", "#ffb347"); fire(battle, side, k); break; }
+        case "shieldTopAdj": {
+          const ts = adjOf(battle, u);
+          ts.forEach((o) => { const want = o.maxHp * v / 100, cur = (o.shield || 0) + (o.shield2 || 0); if (want > cur) I().addShield(o, want - cur, 0, true); });
+          if (ts.length) { I().floatText(battle, u.x, u.z, "เติมโล่ " + v + "%", "#8ecbff"); fire(battle, side, k); }
+          break;
+        }
         case "mythDetonate": {
           const fs = livingFoes(battle, u).filter((o) => o.row === "front" || true);
           fs.forEach((o) => { o.tmark = Math.max(o.tmark, 4); o.tmarkSide = side; });
@@ -318,8 +385,18 @@
       if (!u.alive) return;
       const k = key(u.id, i), v = t.v ? val(t, u.level) : 0;
       switch (t.e) {
-        case "cdCut": { if (isAdjacentTo(battle, u, c)) { u.skillCd = Math.max(0.05, u.skillCd - v); fire(battle, side, k); I().floatText(battle, u.x, u.z, "CD -" + v + " วิ", "#9be7ff"); } break; }
+        case "cdCut": { if (isAdjacentTo(battle, u, c) && !c.noCharge) { // v17 loop fix: casts of other charge-givers do not trigger it (two DG-506 ping-ponged charge down to the 0.1 s floor at LV4)
+  I().cdCut(u, v, 0.05, true); fire(battle, side, k); I().floatText(battle, u.x, u.z, "ชาร์จ +" + v + " วิ", "#9be7ff"); } break; } // v17: DG-506 (one of the 2 seconds-givers: 0.75 / 1.5 / 3 s, LV4 6 s); it charges ITSELF
         case "shotLow": { if (c.uid !== u.uid && c.level >= 3) { const t0 = frontFoes(battle, u).slice().sort((a, b) => a.hp - b.hp)[0]; if (t0) { I().shoot(battle, u, t0, 0, u.dtype); I().hurtUnit(battle, t0, I().powOf(u) * v / 100, u.dtype, u, true); fire(battle, side, k); } } break; }
+        case "catchCast": {
+          if (c.uid !== u.uid && c.dtype === "poison" && isAdjacentTo(battle, u, c) && !(u.catchT > 0) && u.alive && !u.pilot && u.silence <= 0) {
+            u.catchT = D.lv(t.gate, u.level);
+            I().floatText(battle, u.x, u.z, "ต่อยอดเชื้อ!", "#8dff62");
+            I().cast(battle, u); fire(battle, side, k); // free cast: no triggers, no charge, CD untouched
+          }
+          break;
+        }
+        case "hasteCaster": { if (c.uid !== u.uid && c.dtype === "fire" && c.id !== "DG-607") { c.archHaste += v / 100; I().floatText(battle, c.x, c.z, "CD +" + v + "%", "#ff8a3c"); fire(battle, side, k); } break; }
         case "burnBurning": { if (c.uid !== u.uid) { const t0 = livingFoes(battle, u).filter((o) => o.burn > 0).sort((a, b) => a.hp - b.hp)[0]; if (t0) { for (let n = 0; n < v; n++) I().applyBurnUnit(battle, t0, u); fire(battle, side, k); } } break; }
         case "multicast": {
           if (c.uid !== u.uid && isAdjacentTo(battle, u, c) && !(u.mcT > 0) && c.alive && !c.pilot) {
@@ -341,14 +418,37 @@
     const S = battle.arch[side];
     S.deaths += 1;
     if (src && src.side !== side) battle.arch[src.side].kills += 1;
-    eachTrait(battle, side, "D", () => {});
+    // v17 B2 KO payoffs: own KO (D), this-or-ally KO (DG-205), any KO on either side (AK)
+    A.traits(u.id).forEach((t, i) => {
+      if (t.g !== "D" || off(battle, u)) return;
+      const v = val(t, u.level), k = key(u.id, i);
+      if (t.e === "permRepeat") { if (applyPerm(u, "repeat", v / 100, k) > 0) { fire(battle, side, k); I().floatText(battle, u.x, u.z, "ซ้ำฟรี +" + v + "%", "#ff5ad9"); } }
+      else if (t.e === "lvBonusKO") { const r = permFor(u); r.lvBonus = (r.lvBonus || 0) + v; fire(battle, side, k); I().floatText(battle, u.x, u.z, "เลเวล +" + v, "#ffd166"); }
+    });
+    battle.units.forEach((o) => {
+      if (o.side !== side || o.clone || o.drone || !(o.alive || o.uid === u.uid) || off(battle, o)) return;
+      A.traits(o.id).forEach((t, i) => {
+        if (t.e !== "permBurnKO") return;
+        const v = val(t, o.level), k = key(o.id, i);
+        if (applyPerm(o, "burn", v / 100, k) > 0) { fire(battle, side, k); if (o.alive) I().floatText(battle, o.x, o.z, "Burn +" + v + "%", "#ff8a3c"); }
+      });
+    });
+    battle.units.forEach((o) => {
+      if (!o.alive || o.clone || o.drone || off(battle, o)) return;
+      A.traits(o.id).forEach((t, i) => {
+        if (t.g !== "AK") return;
+        const v = val(t, o.level), k = key(o.id, i);
+        if (t.e === "permPowKO" && applyPerm(o, "pow", v / 100, k) > 0) { fire(battle, o.side, k); I().floatText(battle, o.x, o.z, "POW +" + v + "%", "#8dff62"); }
+      });
+    });
     // allies of the dead
     eachTrait(battle, side, "AD", (o, t, i) => {
       if (!o.alive || o.uid === u.uid) return;
       const v = val(t, o.level), k = key(o.id, i);
       switch (t.e) {
         case "shieldAll": team(battle, side).forEach((x) => I().addShield(x, x.maxHp * v / 100, 0, true)); fire(battle, side, k); break;
-        case "powStack": { const n = (S.stacks[k + o.uid] || 0); if (n < t.cap) { S.stacks[k + o.uid] = n + 1; o.archPow += v / 100; fire(battle, side, k); frontFoes(battle, o).forEach((f) => I().applyBurnUnit(battle, f, o)); I().floatText(battle, o.x, o.z, "POW+" + v + "%", "#c9a6ff"); } break; }
+        case "copyFallen": { if (!u.pilot) { const gain = I().powOf(u) * v / 100; o.archPowAbs += gain; fire(battle, side, k); I().floatText(battle, o.x, o.z, "ก๊อป POW +" + Math.round(gain), "#ffb347"); } break; }
+        case "powStack": { const n = (S.stacks[k + o.uid] || 0); { S.stacks[k + o.uid] = n + 1; o.archPow += v / 100; fire(battle, side, k); frontFoes(battle, o).forEach((f) => I().applyBurnUnit(battle, f, o)); I().floatText(battle, o.x, o.z, "POW+" + v + "%", "#c9a6ff"); } break; }
         case "mythRevive": {
           if (!u.mythSaved && !u.pilot) { u.mythSaved = true; I().reviveNow(battle, u, v); fire(battle, side, k); I().floatText(battle, u.x, u.z, "ชุบ!", "#ff5ad9"); }
           break;
@@ -366,7 +466,7 @@
       if (!o.alive) return;
       const v = val(t, o.level), k = key(o.id, i);
       switch (t.e) {
-        case "permPowIfPoison": if (flags && flags.poisoned) { if (applyPerm(o, "pow", v / 100, k, t.cap / 100) > 0) fire(battle, ks, k); } break;
+        case "permPowIfPoison": if (flags && flags.poisoned) { if (applyPerm(o, "pow", v / 100, k) > 0) fire(battle, ks, k); } break;
         case "boomBurning": if (flags && flags.burning && battle.chainDepth < 3) {
           battle.chainDepth += 1;
           I().areaDmg(battle, o, u.x, u.z, I().rad(o, 2.2), I().powOf(o) * v / 100, "fire", true);
@@ -375,7 +475,7 @@
         } break;
         case "teamPowStackMarked": if (flags && flags.marked) {
           const n = battle.arch[ks].teamStack;
-          if (n < t.cap) { battle.arch[ks].teamStack = n + 1; team(battle, ks).forEach((x) => { x.archPow += v / 100; }); fire(battle, ks, k); I().floatText(battle, o.x, o.z, "ทีม POW+" + v + "%", "#ffe08a"); }
+          { battle.arch[ks].teamStack = n + 1; team(battle, ks).forEach((x) => { x.archPow += v / 100; }); fire(battle, ks, k); I().floatText(battle, o.x, o.z, "ทีม POW+" + v + "%", "#ffe08a"); }
         } break;
         default: break;
       }
@@ -390,7 +490,7 @@
     eachTrait(battle, side, "R", (o, t, i) => {
       if (o.uid !== u.uid || !o.alive) return;
       const v = val(t, o.level), k = key(o.id, i);
-      if (t.e === "permPow") { applyPerm(o, "pow", v / 100, k, t.cap / 100); I().addShield(o, o.maxHp * 0.2, 0, true); fire(battle, side, k); }
+      if (t.e === "permPow") { applyPerm(o, "pow", v / 100, k); I().addShield(o, o.maxHp * 0.2, 0, true); fire(battle, side, k); }
     });
     eachTrait(battle, side, "AR", (o, t, i) => {
       if (!o.alive || o.uid === u.uid) return;
@@ -400,7 +500,7 @@
   };
 
   A.afterBasic = function (battle, u, target) {
-    if (u.clone || u.drone || !u.alive) return;
+    if (u.clone || u.drone || !u.alive || off(battle, u)) return;
     A.traits(u.id).forEach((t, i) => {
       if (t.g !== "H") return;
       u.hN = (u.hN || 0) + 1;
@@ -428,6 +528,21 @@
     });
   };
 
+  // v17 DG-604: whenever an ally applies Poison to an enemy she is charged by v% of her own full CD (she is not a charge giver, so she can receive it). Her own poison does not count.
+  A.onPoisonApplied = function (battle, src, target) {
+    if (!src || src.clone || src.drone || src.side === target.side || battle.archDepth === 9) return;
+    battle.units.forEach((o) => {
+      if (!o.alive || o.clone || o.drone || o.side !== src.side || o.uid === src.uid || off(battle, o) || o.poGate > 0) return;
+      A.traits(o.id).forEach((t, i) => {
+        if (t.e !== "chargeOnPoison") return;
+        const v = val(t, o.level);
+        o.poGate = 0.25; // one charge per 0.25 s (design worst case 4 applications per second)
+        I().cdPct(o, v / 100, 0.05);
+        fire(battle, o.side, key(o.id, i));
+      });
+    });
+  };
+
   A.onShieldBreak = function (battle, u) {
     if (u.clone || u.drone || !u.alive) return;
     A.traits(u.id).forEach((t, i) => {
@@ -449,7 +564,16 @@
       if (u.clone || u.drone) return;
       if (u.sbT > 0) u.sbT -= dt;
       if (u.mcT > 0) u.mcT -= dt;
+      if (u.catchT > 0) u.catchT -= dt;
+      if (u.poGate > 0) u.poGate -= dt;
       if (!u.alive) return;
+      if (u.tT !== undefined && !off(battle, u)) { // v17 DG-507: every 5 s the repeat meter grows for this battle
+        A.traits(u.id).forEach((t, i) => {
+          if (t.g !== "T") return;
+          u.tT += dt;
+          while (u.tT >= t.every) { u.tT -= t.every; const v = val(t, u.level); u.repBattle += v / 100; fire(battle, u.side, key(u.id, i)); I().floatText(battle, u.x, u.z, "ซ้ำฟรี +" + v + "%", "#ff5ad9"); }
+        });
+      }
       if (u.perT) {
         Object.keys(u.perT).forEach((i) => {
           u.perT[i] -= dt;
@@ -471,7 +595,7 @@
         let pw = 0, fr = 0;
         u.live.forEach(({ t }) => {
           const n = countFor(battle, u, t.per);
-          const x = Math.min(t.cap, val(t, u.level) * n) / 100;
+          const x = val(t, u.level) * n / 100 * (AMPABLE[t.e] ? ampOf(battle, u) : 1);
           if (t.e === "powPer") pw += x; else if (t.e === "frPer") fr += x;
         });
         if (pw > u.archPowLive + 1e-9 && !u.liveFired) { u.liveFired = true; fire(battle, u.side, key(u.id, 0)); }

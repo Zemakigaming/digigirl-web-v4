@@ -6,6 +6,7 @@
   const E = global.DigiEco;
   const Run = {};
   const cm = (st) => RD.COMMANDERS.find((c) => c.id === st.commander) || null;
+  const C10_POW_PER_10G = 0.005; // B3: Banker team POW per 10 gold held at battle start (0.5%, no cap)
   const C15_POW = 0; // v16 Treasure Hunter team POW (commander text in rundata.js must match; checked by notes/audit_v16/tools/text_check.js)
   const bagN = (st, id) => (st.relics || []).filter((x) => x === id).length;
   const D = () => E.getData();
@@ -149,14 +150,13 @@
   // ------------------------------------------------------------------ gold
   Run.income = function (st) {
     let g = RD.BASE_INCOME;
-    if (st.commander === "C04") g += 0;
-    if (st.commander === "C10") g += 2;
+    if (st.commander === "C04") g += 1; // v17: Gentleman (no tier 1-2 bodies from round 4) +1 income, sims 8.7% -> 18%
+    if (st.commander === "C10") g += 0; // v17 (12 units make gold worth ~+10% 10-win per gold/round): Banker income +2 -> 0; sims 56% -> ~25%
     // v15 balance: C12 income penalty (-1) removed
     return g;
   };
   Run.addUnitGold = function (st, n) {
-    const room = Math.max(0, RD.UNIT_GOLD_CAP - (st.unitGold || 0));
-    const g = Math.min(room, n);
+    const g = Math.max(0, n); // v17: no per-round unit-gold cap (was RD.UNIT_GOLD_CAP 6)
     st.unitGold = (st.unitGold || 0) + g;
     st.gold += g;
     return g;
@@ -164,7 +164,8 @@
   Run.sellValue = function (st, u) {
     const def = D().byId[u.id];
     const fast = E.fastNeed(st, u.id) === 2;
-    const copies = u.level <= 1 ? 1 : u.level === 2 ? (fast ? 2 : 3) : u.level === 3 ? (fast ? 4 : 6) : 9;
+    // v17 B2: DG-101 has no level cap and needs 2 copies per level at any level (LV5 = 16 copies); other LV4+ units keep 9
+    const copies = A.fastMergeSpecies(u.id) && u.level >= 2 ? Math.pow(2, u.level - 1) : u.level <= 1 ? 1 : u.level === 2 ? (fast ? 2 : 3) : u.level === 3 ? (fast ? 4 : 6) : 9;
     const full = (st.commander === "C04" && def.tier <= 2) || st.commander === "C10";
     let v = full ? def.cost * copies : Math.max(1, Math.floor(def.cost * copies * 0.5));
     if (typeof u.paid === "number") v = Math.min(v, Math.max(0, u.paid));
@@ -194,21 +195,21 @@
     let relicG = st.round <= 1 ? 0 : base.relic;
     st.gold += interest + income + relicG;
     let extra = 0;
-    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 8; if (st.commander === "C13") extra += 2; /* v15 balance: +4 -> +2 */ }
+    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 0; if (st.commander === "C13") extra += 0; /* v15 balance: +4 -> +2 */ }
     if (st.commander === "C11" && (st.streak || 0) >= 2) { extra += 3; notes.push("นักล่าสตรีค: ได้ทอง +3"); }
     if (st.commander === "C14" && st.round === 8) {
-      extra += 25; // v16 final sims 28.4% -> +30 gold cut to +25
+      extra += 5; // v16 final sims 28.4% -> +30 gold cut to +25; v17 (12 units, no caps) 38.7% -> +15 -> +5
       const id = st.flags.gamerMythic || Run.randomMythic(Math.random);
       Run.giveUnit(st, id, 1, 0); notes.push("เกมเมอร์: ได้ยูนิตมิธิก " + D().byId[id].th);
     }
     st.gold += extra;
-    // unit trait gold (capped), commander / relic gifts
+    // unit trait gold (v17: uncapped), commander / relic gifts
     if (st.round >= 1) {
       const h = A.runHook(st, "RS", { rng });
       const g = Run.addUnitGold(st, h.gold);
-      if (g) notes.push("ยูนิตสายเศรษฐกิจ: ทอง +" + g);
+      if (g) notes.push("ยูนิตหาทอง: ทอง +" + g);
     }
-    if (st.commander === "C13" && st.round > 1 && st.round % 3 === 0 /* v15 final: every 2 -> every 3 rounds */ && st.flags.rangerId) { if (Run.giveUnit(st, st.flags.rangerId, 1, 0, true)) notes.push("เรนเจอร์: ได้ " + D().byId[st.flags.rangerId].th + " เพิ่ม 1 ตัว"); }
+    if (st.commander === "C13" && st.round > 1 && st.round % 5 === 0 /* v15 final: every 2 -> every 3 rounds; v17 (12 units) every 5 */ && st.flags.rangerId) { if (Run.giveUnit(st, st.flags.rangerId, 1, 0, true)) notes.push("เรนเจอร์: ได้ " + D().byId[st.flags.rangerId].th + " เพิ่ม 1 ตัว"); }
     // eggs hatch
     st.eggs = (st.eggs || []).filter((e) => { e.t -= 1; if (e.t > 0) return true; Run.giveUnit(st, e.id, 1, 0); notes.push("ไข่ฟัก: " + D().byId[e.id].th); return false; });
     const due = Run.eventDue(st);
@@ -310,22 +311,22 @@
     const c = st.commander, streak = st.streak || 0, relicN = (st.relics || []).length;
     m.pow += 0.16 * bagN(st, "RL-2-11") + 0.40 * bagN(st, "RL-3-09") + 0.95 * bagN(st, "RL-4-09") + 2.0 * bagN(st, "RL-5-01");
     if (bagN(st, "RL-5-02")) m.hp += 0.4;
-    m.haste += 0.10 * Math.min(3, bagN(st, "RL-2-12"));
-    m.pow += Math.min(0.4, 0.04 * streak) * bagN(st, "RL-2-14");
-    if (c === "C01") m.pow += Math.min(0.35, 0.025 * relicN);
-    if (c === "C02") { m.haste += Math.min(1.0, 0.35 + 0.05 * st.wins); m.pow += 0.20; } // v15 balance: POW 6% -> 10%; v16 Batomon CD rule: haste 15%+4%/win (max 50%) -> 35%+5%/win (max 100%)
+    m.haste += 0.10 * bagN(st, "RL-2-12"); // v17: no 3-copy cap
+    m.pow += 0.04 * streak * bagN(st, "RL-2-14"); // v17: no +40% cap
+    if (c === "C01") m.pow += 0.025 * relicN; // v17: no +35% cap
+    if (c === "C02") { m.haste += 0.10 + 0.03 * st.wins; m.pow += 0.06; } // v15 balance: POW 6% -> 10%; v16 Batomon CD rule: haste 15%+4%/win (max 50%) -> 35%+5%/win (max 100%)
     if (c === "C03") { m.respawnMult = 0.9; /* v15 balance: 15% -> 10% */ m.respawnShield = 0.10; m.firstDeath = 0.8; }
-    if (c === "C06") { m.pow += 0.04; m.burnPlus = 1.5; m.typePow.fire = 0.16 + Math.min(0.18, 0.03 * st.wins); } // v15 balance: fire POW 20% -> 16%
-    if (c === "C07") { m.poisonPlus = 1 + Math.min(2, Math.floor((st.levelUps || 0) / 3)); m.typePow.poison = 0.18; /* v15 balance: 25% -> 18% */ m.rowHp.front = 0.10; m.rowHp.back = 0.10; }
+    if (c === "C06") { m.pow += 0.04; m.burnPlus = 0.75; /* v17: burn is uncapped now, x2.5 -> x1.75 */ m.typePow.fire = 0.13 + 0.02 * st.wins; } // v15 balance: fire POW 20% -> 16%
+    if (c === "C07") { m.poisonPlus = 1 + Math.floor((st.levelUps || 0) / 3); m.typePow.poison = 0.18; /* v15 balance: 25% -> 18% */ m.rowHp.front = 0.10; m.rowHp.back = 0.10; }
     if (c === "C08") { m.boomR = 0.25; m.boomPow = 0.12; /* v16 skill x2 sweep: 30.0% -> 0.20 cut to 0.12 */ m.typePow.explosion = 0.08; }
     if (c === "C09") { m.shieldMult = 0.4; m.startShield = 0.16; m.baseShield = 0.08; m.hp += 0.15; } // v15 balance: HP 10% -> 15%, start shield 12% -> 16%
-    if (c === "C10") m.pow += 0 /* v16 skill x2 sweep: 30.3% -> +5% base cut to +2%; v16 final (Batomon CD) 26.7-29.7% -> base 0 */ + Math.min(0.04, 0.02 * Math.floor(st.gold / 10)); // v15 balance: +5% base, 1%/10 gold (max 4%) -> 2% (max 8%); v16 final sims 28.4% -> gold bonus max 4%
-    if (c === "C11") m.pow += 0.05 + Math.min(0.8, 0.08 * streak); // v15 balance: +5% base, 10%/streak (max 100%) -> 8% (max 80%)
+    if (c === "C10") m.pow += C10_POW_PER_10G * Math.floor(st.gold / 10); // B3 (B4b): Banker keeps a POW perk in the old spirit, small and uncapped (was 2% per 10 gold, cap 4%, removed in Phase A); text in rundata.js must match (text_check17)
+    if (c === "C11") m.pow += 0.05 + 0.05 * streak; // v17: no +80% cap // v15 balance: +5% base, 10%/streak (max 100%) -> 8% (max 80%)
     if (c === "C15") m.pow += C15_POW; // v16 Treasure Hunter (was Gambler +20%)
-    if (c === "C04") m.pow += 0.14; // v15 balance: new team POW +14%
+    if (c === "C04") m.pow += 0.05; // v15 balance: new team POW +14%
     if (c === "C12") m.pow += 0.05; // v15 balance: new team POW +5%
     // v15 final: C13 team POW bonus removed (was +6%; it ramps late through Ranger copies)
-    if (c === "C16") { m.pow += 0.14; /* v15 outlier pass: new team POW +10%; v16 final sims 13.5% -> +14% */ m.baseHp = 1.5; /* v15 balance: 1.3 -> 1.5 */ m.garrisonMult = 1.6; m.rowPow.back = 0.16; /* v15: 12% -> 16% */ m.rowHp.front = 0.08; }
+    if (c === "C16") { m.pow += 0.14; /* v15 outlier pass: new team POW +10%; v16 final sims 13.5% -> +14% */ m.baseHp = 1.5; /* v15 balance: 1.3 -> 1.5 */ m.garrisonMult = 1.3; /* v17: garrison has no 40% cap: 8% x 1.6 x 6 back = 77% base DR -> 1.3 (62% ~ the old capped 64%) */ m.rowPow.back = 0.16; /* v15: 12% -> 16% */ m.rowHp.front = 0.08; }
     if (st.flags && st.flags.phoenix) m.phoenix = 0.4;
     if (bagN(st, "RL-5-05")) { m.goldenFeather = true; m.respawnMult = (m.respawnMult || 1) * 0.2; }
     return m;
@@ -337,14 +338,15 @@
     st.lastWon = !!won;
     if (won) {
       st.streak = (st.streak || 0) + 1;
-      const h = A.runHook(st, "W", { rng, giveRelic: (stage) => !!Run.giveRandomRelic(st, stage, rng) });
+      const h = A.runHook(st, "W", { rng, byId: D().byId, giveRelic: (stage) => !!Run.giveRandomRelic(st, stage, rng) });
       if (bagN(st, "RL-1-11")) { st.rl11 = (st.rl11 || 0) + 1; if (st.rl11 % 2 === 0 && Run.giveRandomRelic(st, 1, rng)) notes.push("สมุดสะสมเล็ก: ได้ Relic ระดับ 1"); }
       if (bagN(st, "RL-5-02")) { st.gold += 6; notes.push("จอกศักดิ์สิทธิ์: ทอง +6"); }
     } else {
       const keeps = A.streakKeeps(st);
       if (st.streak > 0 && (st.keepUsed || 0) < keeps) { st.keepUsed += 1; notes.push("กัน Streak ไว้ได้ (" + st.keepUsed + "/" + keeps + ")"); }
       else st.streak = 0;
-      A.runHook(st, "L", { rng });
+      // v17 DG-204: lost round -> the win traits of the units next to Missila run again (no streak / gold / interest / win counter; DG-408's streak step is skipped)
+      { const hl = A.runHook(st, "L", { rng, byId: D().byId, giveRelic: (stage) => !!Run.giveRandomRelic(st, stage, rng) }); hl.notes.forEach((x) => notes.push(x)); }
       if (st.flags.nextLossGold) { st.gold += st.flags.nextLossGold; notes.push("เพชรปลอม: ทอง +" + st.flags.nextLossGold); st.flags.nextLossGold = 0; }
     }
     const gains = battle && battle.arch ? battle.arch[0].gains : null;
@@ -353,8 +355,9 @@
   };
   Run.afterBattleAi = function (ai, won, battle, rng) {
     ai.lastWon = !!won;
-    if (won) { ai.streak = (ai.streak || 0) + 1; A.runHook(ai, "W", { rng, giveRelic: (stage) => !!Run.giveRandomRelic(ai, stage, rng) }); }
-    else { if (!(A.streakKeeps(ai) > (ai.keepUsed || 0))) ai.streak = 0; else ai.keepUsed = (ai.keepUsed || 0) + 1; }
+    if (!battle) A.runHook(ai, "BS", { rng, byId: D().byId }); // v17 B2: a pool deck that was not the opponent still gets its per-battle-start growth (DG-105)
+    if (won) { ai.streak = (ai.streak || 0) + 1; A.runHook(ai, "W", { rng, byId: D().byId, giveRelic: (stage) => !!Run.giveRandomRelic(ai, stage, rng) }); }
+    else { if (!(A.streakKeeps(ai) > (ai.keepUsed || 0))) ai.streak = 0; else ai.keepUsed = (ai.keepUsed || 0) + 1; A.runHook(ai, "L", { rng, byId: D().byId, giveRelic: (stage) => !!Run.giveRandomRelic(ai, stage, rng) }); }
   };
   Run.checkSecondChance = function (st) {
     if (st.lives > 0 || st.flags.scUsed) return null;
@@ -417,7 +420,7 @@
         let added = 0;
         const have = {};
         st.relics.slice().forEach((id) => { have[id] = (have[id] || 0) + 1; });
-        Object.keys(have).forEach((id) => { if (E.RELIC_UNIQUE.indexOf(id) < 0 && have[id] < f.dupRelics) { st.relics.push(id); added += 1; } });
+        Object.keys(have).forEach((id) => { if (E.RELIC_UNIQUE.indexOf(id) < 0) { st.relics.push(id); added += 1; } }); // v17: no copy-count limit (was have[id] < 4)
         notes.push("สำเนา Relic " + added + " ชิ้น");
       }
       else if (f.gamble !== undefined) {
