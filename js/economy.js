@@ -26,12 +26,16 @@
     } else bag.push(id);
     return events;
   }
-  // Locked Box (RL-2-01): after a loss, grants a random stage-2 relic (not Locked Box / Mini Duplicator, not an owned Unique) and is consumed.
+  // Locked Box (RL-2-01): after a loss, grants a random relic of the highest unit tier the shop can roll right now (Batomon Locked Box; max tier 5, min 2), not Locked Box / Mini Duplicator / Treasure Map, not an owned Unique, then is consumed.
   function onLoss(st, rng) {
     const bag = bagOf(st);
     if (bag.indexOf("RL-2-01") < 0) return null;
     bag.splice(bag.indexOf("RL-2-01"), 1);
-    const pool = DATA.relics.filter((r) => r.stage === 2 && r.id !== "RL-2-01" && r.id !== "RL-2-02" && !(RELIC_UNIQUE.indexOf(r.id) >= 0 && bag.indexOf(r.id) >= 0)).map((r) => r.id);
+    const Run = global.DigiRun; let tier = 2;
+    if (Run && Run.oddsRow) { const o = Run.oddsRow(st); for (let i = 0; i < 6; i++) if (o[i] > 0) tier = i + 1; }
+    tier = Math.max(2, Math.min(5, tier));
+    let pool = [];
+    for (let t = tier; t >= 1 && !pool.length; t--) pool = DATA.relics.filter((r) => r.stage === t && r.id !== "RL-2-01" && r.id !== "RL-2-02" && r.id !== "RL-1-13" && !(RELIC_UNIQUE.indexOf(r.id) >= 0 && bag.indexOf(r.id) >= 0)).map((r) => r.id);
     if (!pool.length) return null;
     const id = pool[Math.floor(rng() * pool.length)];
     addRelic(st, id);
@@ -119,25 +123,23 @@
   function boardCount(b) { return b.filter(Boolean).length; }
 
   // ------------------------------------------------------------ relic offers
-  // 3 distinct relics from the stage pool. Unique relics already in the bag are skipped.
+  // v16: 3 distinct relics, ALL of the gift's tier (Batomon: one shared rarity per gift). Unique relics already in the bag are skipped.
   function relicUsable() { return true; }
   function offerRelics(stage, def, owned, rng, count) {
-    const st = Math.max(1, Math.min(4, stage | 0));
-    const prefix = "RL-" + st + "-";
+    const st = Math.max(1, Math.min(6, stage | 0));
     const bag = Array.isArray(owned) ? owned : [];
-    let pool = DATA.relics.filter((r) => r.id.indexOf(prefix) === 0).map((r) => r.id);
+    let pool = DATA.relics.filter((r) => r.stage === st).map((r) => r.id);
     pool = pool.filter((id) => !(RELIC_UNIQUE.indexOf(id) >= 0 && bag.indexOf(id) >= 0));
     shuffle(pool, rng);
     return pool.slice(0, count || 3);
   }
-  // v12 relic tier "ตามขั้น": depends on BOTH the merged unit's tier and the new merge level.
-  //   LV2: T1-T2 -> 1 (ธรรมดา), T3-T4 -> 2 (หายาก), T5-T6 -> 3 (เอพิก)
-  //   LV3: T1-T2 -> 2 (หายาก), T3-T4 -> 3 (เอพิก), T5-T6 -> 4 (ตำนาน)
-  const RELIC_TIER_TH = { 1: "ธรรมดา", 2: "หายาก", 3: "เอพิก", 4: "ตำนาน" };
-  function relicStageFor(unitTier, newLevel) {
+  // v16 Batomon gift rule (approved 2027-01-01): gift tier = the merged unit's tier, the SAME for LV2 and LV3.
+  //   Unit tier 1-5 -> relic tier 1-5 · unit tier 6 -> 5 (tier 6 is the top relic tier, only via +1 or special sources) · Mythic unit (tier 7) -> 6.
+  //   Relic tier names = the unit shop tier names (units.json tierLabel).
+  const RELIC_TIER_TH = { 1: "ทั่วไป", 2: "หายาก", 3: "เอพิก", 4: "ตำนาน", 5: "มหัศจรรย์", 6: "สูงสุด" };
+  function relicStageFor(unitTier) {
     const t = unitTier || 1;
-    const band = t <= 2 ? 0 : t <= 4 ? 1 : 2;
-    return Math.min(4, 1 + band + (newLevel >= 3 ? 1 : 0));
+    return t >= 7 ? 6 : Math.min(5, t);
   }
   function shuffle(a, rng) {
     for (let i = a.length - 1; i > 0; i--) {
@@ -230,9 +232,10 @@
     "RL-2-01": 3, "RL-2-02": 3, "RL-2-03": 5, "RL-2-04": 4.5, "RL-2-05": 3, "RL-2-06": 2.5, "RL-2-07": 2.5, "RL-2-08": 2.5, "RL-2-09": 3, "RL-2-10": 3,
     "RL-3-01": 5, "RL-3-02": 4.5, "RL-3-03": 4.5, "RL-3-04": 5, "RL-3-05": 4.5, "RL-3-06": 4.5, "RL-3-07": 4.5, "RL-3-08": 5,
     "RL-4-01": 6.5, "RL-4-02": 6, "RL-4-03": 6.5, "RL-4-04": 6, "RL-4-05": 6, "RL-4-06": 6, "RL-4-07": 6.5, "RL-4-08": 6,
-    "RL-1-11": 3, "RL-1-12": 2, "RL-2-11": 5.5, "RL-2-12": 4, "RL-2-13": 2.5, "RL-2-14": 3.5, "RL-3-09": 6.5, "RL-3-10": 2, "RL-3-11": 3, "RL-4-09": 8 };
+    "RL-1-11": 3, "RL-1-12": 2, "RL-2-11": 5.5, "RL-2-12": 4, "RL-2-13": 2.5, "RL-2-14": 3.5, "RL-3-09": 6.5, "RL-3-10": 2, "RL-3-11": 3, "RL-4-09": 8,
+    "RL-1-13": 3.5, "RL-5-01": 12, "RL-5-02": 9, "RL-5-03": 6, "RL-5-04": 8, "RL-5-05": 7 }; // v16: Treasure Map + top-tier relics can now be offered
   // v15: relics that feed each archetype (the AI's level-up gift and event picks prefer these).
-  const ARCH_RELIC = { relic: ["RL-1-11", "RL-2-02", "RL-1-02", "RL-1-03"], cd: ["RL-3-01", "RL-2-12", "RL-3-04", "RL-2-04", "RL-4-01", "RL-3-06", "RL-4-04"],
+  const ARCH_RELIC = { relic: ["RL-1-11", "RL-2-02", "RL-1-02", "RL-1-03", "RL-1-13"], cd: ["RL-3-01", "RL-2-12", "RL-3-04", "RL-2-04", "RL-4-01", "RL-3-06", "RL-4-04"],
     rev: ["RL-2-10", "RL-4-08", "RL-5-05", "RL-2-09"], lux: ["RL-3-10", "RL-2-13", "RL-1-03"], lv3: ["RL-3-11", "RL-5-04", "RL-2-03"],
     fire: ["RL-2-06", "RL-4-05", "RL-3-03"], poison: ["RL-2-07", "RL-3-06", "RL-4-07"], boom: ["RL-2-08", "RL-4-02", "RL-3-08"],
     shield: ["RL-2-05", "RL-4-03", "RL-1-05", "RL-1-10"], eco: ["RL-1-12", "RL-1-03", "RL-2-01"], streak: ["RL-2-14", "RL-1-02", "RL-1-03"] };
@@ -258,12 +261,12 @@
     const d = DATA.byId[u.id];
     return d.cost * (u.level === 1 ? 1 : u.level === 2 ? 2.6 : 6);
   }
-  // Combat value: real HP and POW scaled by the level multiplier (LV2 x1.6, LV3 x2.4), front units get the front-slot POW bonus.
+  // Combat value: real HP and POW scaled by the level multiplier (combat.js levelMult), front units get the front-slot POW bonus.
   // v12 combat value: HP + real DPS (POW x FR), level multiplier, and the v11 tier power curve, so the AI upgrades into higher tiers.
   const TIER_CURVE = { 1: 1, 2: 1.3, 3: 1.65, 4: 2.15, 5: 3.0, 6: 3.7, 7: 6.0 };
   function aiPower(id, level) {
     const d = DATA.byId[id];
-    const lm = level >= 4 ? 3.4 : level >= 3 ? 2.4 : level === 2 ? 1.6 : 1;
+    const lm = global.DigiCombat.levelMult(level || 1); // v16: same table as combat (LV2 x2.2 · LV3 x4.8 · LV4 x6.0)
     const tierBonus = Math.sqrt(TIER_CURVE[d.tier] || 1);
     return (d.hp / 250 + (d.pow * d.fr) / 14) * lm * tierBonus * (d.row_key === "front" ? 1.1 : 1);
   }
@@ -355,7 +358,8 @@
     let rerolls = 0;
     const onMerge = (merged, lvl) => {
       const def = DATA.byId[merged.id];
-      const offer = offerRelics(relicStageFor(def.tier, lvl), def, ai.relics || [], rng, Run.offerCount(ai));
+      const g = Run.openGift(ai, Run.giftStage(def.tier, lvl)); // v16: AI gifts use the same tier rule and +1 boosts (Treasure Map / Treasure Hunter)
+      const offer = offerRelics(g.tier, def, ai.relics || [], rng, Run.offerCount(ai));
       if (offer.length) { Run.giveRelic(ai, aiPickRelic(offer, ai, rng), rng); ai.relicPicks += 1; }
     };
     for (let guard = 0; guard < 40; guard++) {
@@ -430,6 +434,7 @@
         ai.gold -= 1; ai.spent += 1; rec.spent += 1; rec.rerolls += 1; rerolls += 1;
         shop = [];
         for (let i = 0; i < 5; i++) shop.push(Run.rollId(ai, rng, i));
+        Run.rollGiftBox(ai, rng); // v16: rerolls roll the gift box too (same as the player)
         focusShop();
         continue;
       }
@@ -442,6 +447,11 @@
       const sid = (ai.shop || []).find((id) => DATA.byId[id] && DATA.byId[id].tier === 7);
       if (sid && Run.giveUnit(ai, sid, 1, mc)) { ai.gold -= mc; ai.spent += mc; rec.buys.push(sid); Run.mergeAll(ai, rng, onMerge); }
     }
+    // v16: shop gift box -> the AI buys it with spare gold (tier 5/6 always when it can pay; tier 4 when 3 gold stays).
+    if (ai.giftBox && ai.gold >= ai.giftBox.cost + (ai.giftBox.tier >= 5 ? 0 : 3)) {
+      const c = ai.giftBox.cost, got = Run.buyGiftBox(ai, rng);
+      if (got) { ai.spent += c; rec.spent += c; rec.giftBox = got.id; }
+    }
     aiTakeGifts(ai, rng);
     aiArrange(ai);
     rec.endGold = ai.gold;
@@ -452,7 +462,7 @@
   }
 
   // v15 event scoring for the AI (gold value falls as the run goes on; LV4 only when an LV3 exists; archetype fits score extra).
-  const STAGE_V = [0, 3, 5, 8, 12, 18];
+  const STAGE_V = [0, 3, 5, 7, 10, 14, 20]; // v16: 6 relic tiers
   function fxScore(ai, fx, round) {
     const A = global.DigiArch;
     const own = ownedList(ai);
@@ -486,7 +496,8 @@
     const q = ai.pendingGifts || [];
     ai.pendingGifts = [];
     q.forEach((g) => {
-      const offer = offerRelics(g.stage, DATA.byId[g.id], ai.relics || [], rng, Run.offerCount(ai));
+      const gt = Run.openGift(ai, g.stage);
+      const offer = offerRelics(gt.tier, DATA.byId[g.id], ai.relics || [], rng, Run.offerCount(ai));
       if (offer.length) { Run.giveRelic(ai, aiPickRelic(offer, ai, rng), rng); ai.relicPicks += 1; }
     });
   }

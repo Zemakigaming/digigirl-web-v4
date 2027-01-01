@@ -67,7 +67,7 @@
     const p = ref.perm; p.k = p.k || {};
     let add = amount;
     if (capFrac !== undefined && capFrac !== null) add = Math.max(0, Math.min(amount, capFrac - (p.k[srcKey] || 0)));
-    if (field === "haste") add = Math.max(0, Math.min(add, 1.5 - (p.haste || 0)));
+    // v16 Batomon CD rule: no +150% permanent cooldown-speed cap any more (diminishing returns come from CD / (1 + speed)).
     if (add <= 0) return 0;
     p.k[srcKey] = (p.k[srcKey] || 0) + add;
     p[field] = (p[field] || 0) + add;
@@ -151,7 +151,7 @@
         const g = A.cellGcol(c), s = c % 3;
         // "ahead" = same lane, lower grid column (toward the front)
         const ahead = [];
-        cells.forEach((o, c2) => { if (o && c2 !== c && c2 % 3 === s && A.cellGcol(c2) < g) ahead.push({ c2, g: A.cellGcol(c2) }); });
+        cells.forEach((o, c2) => { if (o && c2 !== c && c2 % 3 === s && A.cellGcol(c2) < g && (!t.maxTier || (byId[o.id] && byId[o.id].tier <= t.maxTier))) ahead.push({ c2, g: A.cellGcol(c2) }); }); // v16: t.maxTier - only allies up to that tier can be lifted
         ahead.sort((a, b) => b.g - a.g);
         ahead.slice(0, n).forEach((x) => { if (lvl[x.c2] < 2) lvl[x.c2] = 2; }); // v15 outlier pass: temporary level-up now stops at LV2 (was LV3: a free LV3 every fight was the main cause of the lv3 archetype outlier, notes/audit_v15/lv3_ablate/)
       });
@@ -263,12 +263,12 @@
           case "copyFoe": {
             const foes = battle.units.filter((o) => o.side !== u.side && !o.clone && !o.drone);
             let top = null; foes.forEach((o) => { if (!top || I().powOf(o) > I().powOf(top)) top = o; });
-            if (top) { u.archPowAbs += I().powOf(top) * v / 100; u.hpBonus += (top.maxHp * v / 100) / Math.max(1, u.hpBase); I().applyMaxHp(u, true); fire(battle, u.side, k); I().floatText(battle, u.x, u.z, "ก๊อป " + top.def.th, "#ff5ad9"); }
+            if (top) { const lk = global.DigiCombat.levelMult(u.level || 1) / global.DigiCombat.levelMult(top.level || 1); /* v16 fair duel: copy at OWN level (2 x LV1 copied a LV2) */ const tp = I().powOf(top) - (top.copyPowAdd || 0), th0 = top.maxHp - (top.copyHpAdd || 0); /* v16 fairness: copy the foe's stats BEFORE its own copy (side 1 used to copy side 0's already-copied stats) */ u.copyPowAdd = tp * v / 100 * lk; u.copyHpAdd = th0 * v / 100 * lk; u.archPowAbs += u.copyPowAdd; u.hpBonus += u.copyHpAdd / Math.max(1, u.hpBase); I().applyMaxHp(u, true); fire(battle, u.side, k); I().floatText(battle, u.x, u.z, "ก๊อป " + top.def.th, "#ff5ad9"); }
             break;
           }
           case "mythRelic": {
             const n = Math.min(v, team(battle, u.side).filter((o) => o.def.tier >= 5 && o.uid !== u.uid).length);
-            for (let c = 0; c < n; c++) S.gains.relics.push(3);
+            for (let c = 0; c < n; c++) S.gains.relics.push(4); // v16: old stage 3 = new tier 4
             if (n) fire(battle, u.side, k);
             break;
           }
@@ -489,40 +489,40 @@
   // Mythic skills (castBase of tier-7 units): distinct from every other skill.
   A.mythicCast = function (battle, u) {
     const lvl = u.level, side = u.side;
-    const L3 = (a, b, c) => (lvl >= 3 ? c : lvl === 2 ? b : a);
+    const SKV = I().SKV; // v16: per-level skill numbers come from units.json skill_lv
     const foes = frontFoes(battle, u);
     const pw = I().powOf(u);
     switch (u.id) {
       case "DG-701": { // prism volley: every enemy front takes 70% POW, plus the strongest gets 120%
         foes.forEach((o) => { I().shoot(battle, u, o, 0, "normal"); I().hurtUnit(battle, o, pw * 0.7, "normal", u, true); });
         const top = foes.slice().sort((a, b) => I().powOf(b) - I().powOf(a))[0];
-        if (top) I().hurtUnit(battle, top, pw * L3(1.2, 1.5, 1.9), "normal", u, true);
+        if (top) I().hurtUnit(battle, top, pw * SKV(u, "top"), "normal", u, true);
         break;
       }
       case "DG-702": { // gilded rain: 3 shots at the highest-HP foes, each also heals the lowest ally
-        foes.slice().sort((a, b) => b.hp - a.hp).slice(0, 3).forEach((o) => { I().shoot(battle, u, o, 0, "normal"); I().hurtUnit(battle, o, pw * L3(1.1, 1.4, 1.8), "normal", u, true); });
+        foes.slice().sort((a, b) => b.hp - a.hp).slice(0, 3).forEach((o) => { I().shoot(battle, u, o, 0, "normal"); I().hurtUnit(battle, o, pw * SKV(u, "dmg"), "normal", u, true); });
         const low = team(battle, side).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (low) I().healUnit(battle, low, low.maxHp * 0.12);
         break;
       }
       case "DG-703": { // time fold: every ally's skill bar +1.5 s, herself fires 4 rapid shots
-        team(battle, side).forEach((o) => { if (o.uid !== u.uid) o.skillCd = Math.max(0.05, o.skillCd - L3(1.5, 2, 2.6)); });
+        team(battle, side).forEach((o) => { if (o.uid !== u.uid) I().cdCut(o, SKV(u, "cd_cut"), 0.05); }); // v16 Batomon charge, no cap
         for (let n = 0; n < 4; n++) { const t0 = foes[n % Math.max(1, foes.length)]; if (t0) { I().shoot(battle, u, t0, 0, "normal"); I().hurtUnit(battle, t0, pw * 0.55, "normal", u, true); } }
         break;
       }
       case "DG-704": { // phoenix feather: burn all foes, heal and shield the team
         foes.forEach((o) => { for (let n = 0; n < 2; n++) I().applyBurnUnit(battle, o, u); I().hurtUnit(battle, o, pw * 0.5, "fire", u, true); });
-        team(battle, side).forEach((o) => { I().healUnit(battle, o, o.maxHp * L3(0.1, 0.14, 0.2)); I().addShield(o, o.maxHp * 0.08, 4); });
+        team(battle, side).forEach((o) => { I().healUnit(battle, o, o.maxHp * SKV(u, "heal")); I().addShield(o, o.maxHp * 0.08, 4); });
         break;
       }
       case "DG-705": { // blight bloom: heavy poison on the 3 healthiest foes, poison on backs
-        foes.slice().sort((a, b) => b.hp - a.hp).slice(0, 3).forEach((o) => { I().applyPoison(o, L3(3, 4, 5), u); I().hurtUnit(battle, o, pw * 0.6, "poison", u, true); });
+        foes.slice().sort((a, b) => b.hp - a.hp).slice(0, 3).forEach((o) => { I().applyPoison(o, SKV(u, "poison"), u); I().hurtUnit(battle, o, pw * 0.6, "poison", u, true); });
         const b0 = I().lowestBack(battle, 1 - side); if (b0) I().applyPoison(b0, 2, u);
         break;
       }
       case "DG-706": { // orbital strike: single huge blast on the densest cluster, then base hit
         const c0 = I().densestFront(battle, u, 3, 99, []);
-        if (c0) I().areaDmg(battle, u, c0.x, c0.z, I().rad(u, 3), pw * L3(1.6, 2.1, 2.8), "explosion", false);
+        if (c0) I().areaDmg(battle, u, c0.x, c0.z, I().rad(u, 3), pw * SKV(u, "dmg"), "explosion", false);
         break;
       }
       default: break;

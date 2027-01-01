@@ -7,7 +7,8 @@
   function loadUnits(units) {
     return Promise.all(units.map((u) => new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => { images[u.id] = img; resolve(); };
+      // v16: decode the (detailed) portraits up front, so the first frame that shows a unit does not stall on image decoding.
+      img.onload = () => { images[u.id] = img; if (img.decode) img.decode().then(resolve, resolve); else resolve(); };
       img.onerror = () => resolve();
       img.src = "assets/units/" + u.id.toLowerCase().replace("-", "") + ".png";
     })));
@@ -221,6 +222,8 @@
 
   // Sprites are pre-scaled once per (unit, height bucket) into small canvases: drawing the 640 px portraits straight every frame is the slowest part of a frame.
   const spriteCache = {};
+  // v16: which way each portrait looks in its source PNG (-1 = looks left). All new v16 art and front-facing art count as +1 (right).
+  const NATIVE_FACE = { "DG-101": -1, "DG-102": -1, "DG-103": -1, "DG-104": -1, "DG-203": -1, "DG-204": -1, "DG-205": -1, "DG-207": -1, "DG-303": -1, "DG-306": -1, "DG-307": -1 };
   function sprite(id, tall) {
     const img = images[id];
     if (!img) return null;
@@ -262,7 +265,10 @@
       ctx.beginPath(); ctx.ellipse(0, -tall * 0.5, wide * 0.55, tall * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
     }
     if (spr) {
-      if (u.side === 1) ctx.scale(-1, 1);
+      // v16: face the way the unit walks / aims. faceVis is +1 right, -1 left (combat.js tickFacing); NATIVE_FACE says which way the art itself looks.
+      let fx = (u.faceVis != null ? u.faceVis : (u.facing != null ? u.facing : (u.side === 1 ? -1 : 1))) * (NATIVE_FACE[u.id] || 1);
+      fx = (fx < 0 ? -1 : 1) * Math.max(0.18, Math.abs(fx));
+      ctx.scale(fx, 1);
       ctx.drawImage(spr, -wide / 2, -tall, wide, tall);
       if (u.hitFlash > 0) {
         // hit flash: draw the sprite again additively (cheaper than ctx.filter)
@@ -889,7 +895,7 @@
     if (powUp > 0.001) out.push({ t: "POW+" + pct(powUp), k: "buff" });
     if (u.relay) out.push({ t: "รีเลย์+" + pct(u.relay.v), k: "buff" });
     const frb = C.frBonus ? 0 : 0;
-    let fr = (u.frBuff || 0) + (u.padFR || 0) + (u.frSoloT > 0 ? 0.1 : 0) + (u.throttle > 0 && u.id === "DG-205" ? (u.level >= 3 ? 0.55 : 0.4) : 0);
+    let fr = (u.frBuff || 0) + (u.padFR || 0) + (u.frSoloT > 0 ? (u.frSoloV || 0) : 0) + (u.throttle > 0 && u.id === "DG-205" ? C.SKV(u, "fr") : 0);
     if (battle && battle.bags) fr += 0.06 * ((battle.bags[u.side] || {})["RL-1-04"] || 0);
     if (fr > 0.001) out.push({ t: "FR+" + pct(Math.min(1, fr)), k: "fr" });
     if (u.relay) out.push({ t: "ระยะ+1", k: "fr" });

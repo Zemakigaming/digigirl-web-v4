@@ -23,8 +23,9 @@
     { g: "รอง", k: "resp", th: "CD เกิด (วิ · ต่ำ = ดี)", f: (d) => d.respawn_cd, c: "#e6b43c", fmt: (v) => v.toFixed(1), low: true },
     { g: "พิเศษ", k: "cost", th: "ราคาซื้อ (ทอง)", f: (d) => d.cost, c: "#d9645a", fmt: (v) => Math.round(v), neutral: true },
     { g: "พิเศษ", k: "front", th: "POW เมื่อวางแนวหน้า (x1.45)", f: (d) => d.pow * 1.45, c: "#4ea36a", fmt: (v) => Math.round(v) },
-    { g: "พิเศษ", k: "lv3", th: "POW เมื่อ LV3 (x2.4)", f: (d) => d.pow * 2.4, c: "#4ea36a", fmt: (v) => Math.round(v) },
-    { g: "พิเศษ", k: "lv4", th: "★ POW เมื่อ LV4 (x3.4 · อีเวนต์/Relic)", f: (d) => d.pow * 3.4, c: "#c9a227", fmt: (v) => Math.round(v) },
+    { g: "พิเศษ", k: "lv2", th: "POW เมื่อ LV2 (x2.2)", f: (d) => d.pow * 2.2, c: "#4ea36a", fmt: (v) => Math.round(v) },
+    { g: "พิเศษ", k: "lv3", th: "POW เมื่อ LV3 (x4.8)", f: (d) => d.pow * 4.8, c: "#4ea36a", fmt: (v) => Math.round(v) },
+    { g: "พิเศษ", k: "lv4", th: "★ POW เมื่อ LV4 (x6.0 · อีเวนต์/Relic)", f: (d) => d.pow * 6.0, c: "#c9a227", fmt: (v) => Math.round(v) },
   ];
   let scale = null;
   function getScale() {
@@ -86,13 +87,20 @@
     let html = "<div class='cxHead'><h2>" + esc(def.th) + " <small>" + esc(def.en) + "</small></h2><div class='cxBtns'><button class='cxBtn" + (S.cmpMode ? " on" : "") + "' data-act='compare'>" + (S.cmpMode ? "เลิกเทียบ" : "เทียบยูนิต") + "</button></div></div>";
     html += "<div class='cxBody'><div class='cxLeft'><div class='cxPortrait t" + def.tier + " ty-" + def.type_key + "'><img src='" + imgOf(def.id) + "' alt=''><span class='cxTier'>" + tl + "</span></div>" +
       "<div class='cxStk' title='สติกเกอร์สะสม (ไม่มีผลต่อพลัง)'><span class='" + (stk.won ? "on" : "") + "'>🥉 ชนะด้วย</span><span class='" + (stk.medal10 ? "on" : "") + "'>🏅 10 ชนะ</span><span class='" + (stk.lv3 ? "on" : "") + "'>⭐ LV3 10 ชนะ</span></div></div>";
-    html += "<div class='cxMid'><div class='cxText'><p class='cxSkill'><b>" + esc(def.special_th || "ท่า") + "</b> · " + esc(def.skill_short) + "</p>" +
+    html += "<div class='cxMid'><div class='cxText'><p class='cxSkill'><b>" + esc(def.special_th || "ท่า") + "</b> · " + esc(def.skill_short) + "</p>" + skillLvBlock(def) +
       "<p class='cxAb'><b>ความสามารถสาย</b> " + archPill(def) + "<br>" + esc(lvTxt(1)) + "</p><p class='cxAb2'><i>LV3</i> " + esc(lvTxt(3)) + "</p><p class='cxAb4'><i>★ LV4</i> " + esc(lvTxt(4)) + " <em>(HP/POW x1.42 เทียบ LV3 · ท่าชาร์จเร็ว +20% · ได้จากอีเวนต์ / Relic เท่านั้น ไม่ได้จากการรวมยูนิต)</em></p>" +
       "<div class='cxTags'><span class='cxTag ty-" + def.type_key + "'>" + def.type + "</span>" + (def.combo_tag ? "<span class='cxTag'>คอมโบ " + def.combo_tag + " · " + def.combo_role + "</span>" : "") + "<span class='cxTag'>" + (def.row_key === "front" ? "แนะนำแนวหน้า" : "แนะนำหลังฐาน") + "</span><span class='cxTag'>" + tl + " · " + def.cost + " ทอง</span></div>" +
       unitRelatives(def) + "</div></div>";
     html += "<div class='cxRight'>" + (cmpDef ? "<div class='cxCmpHead'><b>" + esc(def.th) + "</b> เทียบกับ <b>" + esc(cmpDef.th) + "</b> <em>(+ = ดีกว่า)</em></div>" : "") + statBlock(def, cmpDef) +
-      "<p class='cxFoot'>ทุกแถบใช้สเกลเดียวกันกับยูนิตทั้ง 60 ตัว (เต็ม = ค่าสูงสุดของเกม) · 👍 = อยู่ใน 15% สูงสุด (CD: ต่ำสุด 15%) · แถบเขียว/เหลือง/แดง = สูง/กลาง/ต่ำ · ค่าเป็น LV1 ไม่รวมโบนัส Relic · LV2 x1.6 · LV3 x2.4 · LV4 x3.4</p></div></div>";
+      "<p class='cxFoot'>ทุกแถบใช้สเกลเดียวกันกับยูนิตทั้ง " + D().units.length + " ตัว (เต็ม = ค่าสูงสุดของเกม) · 👍 = อยู่ใน 15% สูงสุด (CD: ต่ำสุด 15%) · แถบเขียว/เหลือง/แดง = สูง/กลาง/ต่ำ · ค่าเป็น LV1 ไม่รวมโบนัส Relic · HP/POW: LV2 x2.2 (แรงกว่า LV1 สองตัว) · LV3 x4.8 · LV4 x6.0</p></div></div>";
     return html;
+  }
+  // v16 skill x2: every per-level skill number of the unit (units.json skill_lv), LV1 / LV2 / LV3, generated - never hand-typed.
+  function skillLvBlock(def) {
+    const rows = global.DigiCombat.skillLvRows(def);
+    if (!rows.length) return "";
+    return "<div class='cxSkLv'><div class='cxSkLvH'>ตัวเลขท่า LV1 / LV2 / LV3</div>" + rows.map((r) =>
+      "<div class='cxSkLvR" + (r.pas ? " pas" : "") + "'" + (r.why ? " title='" + esc(r.why) + "'" : "") + "><span>" + esc(r.th) + (r.pas ? " <em>(ไม่ใช่ท่า)</em>" : "") + "</span><b>" + esc(r.txt) + "</b></div>").join("") + "</div>";
   }
   function unitTab() {
     const showMyth = S.sub === 7;
@@ -108,21 +116,24 @@
   }
 
   // ------------------------------------------------------------------ relic tab
-  const STAGE_TH = { 1: "ธรรมดา", 2: "หายาก", 3: "เอพิก", 4: "ตำนาน", 5: "มิธิก" };
+  const STAGE_TH = { 1: "ทั่วไป", 2: "หายาก", 3: "เอพิก", 4: "ตำนาน", 5: "มหัศจรรย์", 6: "สูงสุด" }; // v16: = unit shop tier names (economy.js RELIC_TIER_TH)
+  // v16 footer: numbers come from code (economy.js relicStageFor, run.js giftStage / openGift, run.js GIFT_BOX) - text_check.js verifies them.
+  const FOOT = "ของขวัญเลเวลอัป = Relic ระดับเดียวกับยูนิตที่รวม (LV2 และ LV3 เท่ากัน · ยูนิตระดับ 6 ให้ระดับ 5 · มิธิกให้ระดับ 6 · LV4 = +1) · แผนที่สมบัติ / นักล่าสมบัติ +1 ระดับ (ไม่ซ้อน) · กล่องของขวัญในร้าน: ม่วง ระดับ 4 · ทอง ระดับ 5 · แดง ระดับ 6 · ดาบ: ไม้ +5% (1) → ฮีโร่ +16% (3) → อัศวินสุริยะ +40% (4) → เดอรันดาล +95% (5) → เอกซ์คาลิเบอร์ +200% (6)";
   function relicTab() {
     const m = meta();
-    const stages = [1, 2, 3, 4, 5];
-    const tabs = stages.map((t) => "<button data-sub='" + t + "' class='" + (t === 5 ? "myth " : "") + (S.sub === t ? "on" : "") + "'>" + (t === 5 && !(m && Object.keys(m.book.relics || {}).some((id) => /^RL-5/.test(id))) ? "???" : "ขั้น " + t + " " + STAGE_TH[t]) + "</button>").join("");
+    const stages = [1, 2, 3, 4, 5, 6];
+    const topSeen = !!(m && Object.keys(m.book.relics || {}).some((id) => D().relicById[id] && D().relicById[id].stage === 6));
+    const tabs = stages.map((t) => "<button data-sub='" + t + "' class='rt" + t + (t === 6 ? " myth" : "") + (S.sub === t ? " on" : "") + "'>" + (t === 6 && !topSeen ? "ระดับ 6 ???" : "ระดับ " + t + " " + STAGE_TH[t]) + "</button>").join("");
     const sub = stages.indexOf(S.sub) >= 0 ? S.sub : 1;
     const list = D().relics.filter((r) => r.stage === sub);
     if (!S.selR || D().relicById[S.selR].stage !== sub) S.selR = list[0].id;
-    const known = (r) => r.stage < 5 || !!(m && m.book.relics && m.book.relics[r.id]);
+    const known = (r) => r.stage < 6 || !!(m && m.book.relics && m.book.relics[r.id]);
     const listHtml = list.map((r) => "<button class='cxItem relic s" + r.stage + (S.selR === r.id ? " on" : "") + "' data-relic='" + r.id + "'><span class='cxIcon rl'>" + (known(r) ? "◈" : "?") + "</span><span class='cxNm'>" + (known(r) ? esc(r.name) : "???") + "<em>" + (known(r) ? esc(r.cat) : "ยังไม่พบ") + "</em></span></button>").join("");
     const r = D().relicById[S.selR];
-    const detail = !known(r) ? "<div class='cxHead'><h2>???</h2></div><div class='cxBody one'><div class='cxText'><p>Relic มิธิกไม่ออกจากการรวมยูนิตปกติ ได้จากผู้บัญชาการ เหตุการณ์ ตั๋ว หรือรางวัลพิเศษเท่านั้น</p></div></div>" :
-      "<div class='cxHead'><h2>" + esc(r.name) + " <small>" + r.id + "</small></h2></div><div class='cxBody one'><div class='cxText'><p><span class='axPill rs" + r.stage + "'>ขั้น " + r.stage + " · " + STAGE_TH[r.stage] + "</span> <span class='cxTag'>" + esc(r.cat) + "</span> <span class='cxTag'>" + (r.unique ? "Unique ไม่ซ้อน" : "ซ้อนได้") + "</span></p>" +
+    const detail = !known(r) ? "<div class='cxHead'><h2>???</h2></div><div class='cxBody one'><div class='cxText'><p>Relic ระดับ 6 ไม่ออกจากของขวัญปกติ ได้จาก +1 ระดับเหนือระดับ 5 (แผนที่สมบัติ / นักล่าสมบัติ), ยูนิตมิธิก, LV4, เหตุการณ์ หรือกล่องของขวัญสีแดงในร้าน</p></div></div>" :
+      "<div class='cxHead'><h2>" + esc(r.name) + " <small>" + r.id + "</small></h2></div><div class='cxBody one'><div class='cxText'><p><span class='axPill rs" + r.stage + "'>ระดับ " + r.stage + " · " + STAGE_TH[r.stage] + "</span> <span class='cxTag'>" + esc(r.cat) + "</span> <span class='cxTag'>" + (r.unique ? "Unique ไม่ซ้อน" : "ซ้อนได้") + "</span></p>" +
         "<p class='cxSkill'><b>ผลลัพธ์</b> " + esc(r.effect) + "</p><p><b>เมื่อไหร่</b> " + esc(r.trigger) + "</p><p><b>บทบาท</b> " + esc(r.role) + "</p><p><b>ข้อจำกัด / ตัวต้านทาน</b> " + esc(r.anti) + "</p>" +
-        "<p class='cxFoot'>ได้ Relic จากการรวมยูนิต (LV2 → ขั้น 1–3 ตามระดับยูนิต · LV3 → ขั้น 2–4) และจากเหตุการณ์ · ขั้น 5 มิธิกไม่อยู่ในกองปกติ · ดาบ: ไม้ +5% → ฮีโร่ +16% → อัศวินสุริยะ +40% → เดอรันดาล +95% → เอกซ์คาลิเบอร์ +200%</p></div></div>";
+        "<p class='cxFoot'>" + FOOT + "</p></div></div>";
     return { sub: tabs, list: listHtml, detail };
   }
 
@@ -170,8 +181,10 @@
     }).join("");
     const html = "<div class='cxHelp'><h3>เป้าหมายและรอบการเล่น</h3><p>ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วสู้อัตโนมัติ ชนะ 10 ครั้งก่อนชีวิตหมด (เริ่ม 10 ชีวิต แพ้เสีย 1/2/3 ตามรอบ) · ก่อนรอบ 3, 6, 9 มีเหตุการณ์ให้เลือก 1 จาก 3 · ชีวิตหมดครั้งแรกได้ โอกาสที่สอง</p>" +
       "<h3>ร้านค้าและแรงก์</h3><p>แรงก์ร้าน = รอบ + โบนัส ยิ่งแรงก์สูง ยิ่งเจอยูนิตระดับสูง (ระดับ 3 เริ่มแรงก์ 4 · ระดับ 4 แรงก์ 6 · ระดับ 5 แรงก์ 9 · ระดับ 6 แรงก์ 10) · ยูนิตที่คุณมี LV3 แล้วจะไม่ออกร้านอีก · <b>มิธิก</b>ไม่อยู่ในตารางร้าน ได้จากผู้บัญชาการเกมเมอร์ ธูปมิธิก ตั๋วแดง และเหตุการณ์เท่านั้น</p>" +
+      "<h3>Relic และของขวัญ</h3><p>Relic มี 6 ระดับ ชื่อเดียวกับระดับยูนิต: 1 ทั่วไป · 2 หายาก · 3 เอพิก · 4 ตำนาน · 5 มหัศจรรย์ · 6 สูงสุด · ยูนิตเลเวลอัป (LV2 หรือ LV3) ได้<b>ของขวัญ</b>: เลือก Relic 1 จาก 3 ทุกตัวเลือกระดับเท่ากับระดับยูนิต (ยูนิตระดับ 6 ให้ระดับ 5 · มิธิกให้ระดับ 6 · LV4 = +1) · <b>แผนที่สมบัติ</b> (ใช้ครั้งเดียว) หรือผู้บัญชาการ<b>นักล่าสมบัติ</b> ทำให้ของขวัญสูงขึ้น 1 ระดับ (ไม่ซ้อนกัน) · บางรอบร้านมี<b>กล่องของขวัญ</b>ใต้กระเป๋า Relic: ม่วง ระดับ 4 = 9 ทอง (แรงก์ 4+) · ทอง ระดับ 5 = 11 ทอง (แรงก์ 7+) · แดง ระดับ 6 = 15 ทอง (แรงก์ 10+) ได้ Relic สุ่ม 1 ชิ้นทันที</p>" +
+      "<h3>ความเร็ว CD ท่า</h3><p><b>CD ท่าเร็ว +X%</b> ทุกแหล่งบวกรวมกัน แล้ว CD จริง = CD ฐาน ÷ (1 + X) ปัดเป็น 0.1 วิ ต่ำสุด 0.1 วิ (+100% = CD ครึ่งเดียว, +200% = หนึ่งในสาม) ไม่มีเพดาน · <b>ลด CD / ชาร์จท่า</b> เติมแถบท่าทันที ไม่มีเพดาน เต็มแล้วร่ายเลย ตัวเดียวกันร่ายห่างกันอย่างน้อย 0.1 วิ</p>" +
       "<h3>สายการเล่น 11 สาย</h3><p>ทุกสายมี 3 บทบาท: <b>เปิดสาย</b> สร้างทรัพยากร · <b>ป้อน</b> ขยายผล · <b>เก็บผล</b> แปลงเป็นพลัง ตัวเก็บผลที่ไม่มีตัวเปิดสายจะอ่อน ชี้ยูนิตเพื่อดูว่ามันป้อนหรือรับจากใคร (ไฮไลต์เขียว/ฟ้า)</p>" + arch + "</div>";
-    return { sub: "<button class='on' data-sub='1'>คู่มือ</button>", list: "<div class='cxHelpList'><p>หัวข้อ</p><b>เป้าหมาย</b><b>ร้านค้า</b><b>11 สาย</b></div>", detail: html };
+    return { sub: "<button class='on' data-sub='1'>คู่มือ</button>", list: "<div class='cxHelpList'><p>หัวข้อ</p><b>เป้าหมาย</b><b>ร้านค้า</b><b>Relic และของขวัญ</b><b>ความเร็ว CD</b><b>11 สาย</b></div>", detail: html };
   }
 
   // ------------------------------------------------------------------ shell

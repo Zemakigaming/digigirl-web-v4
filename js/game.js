@@ -237,6 +237,7 @@
 
   function setShopUi(on) {
     ["shopPanel", "bench", "btnReroll", "btnLock", "btnSell", "btnFight"].forEach((id) => show(id, on)); // v15: team archetype panel + combo strip removed (Batomon has no team synergy panel)
+    if (!on) show("giftShop", false); // v16: the gift box shows only in the shop (drawGiftBox)
     show("btnSpeed", !on);
     show("btnPause", !on);
     show("odds", on);
@@ -378,8 +379,37 @@
       }
     }
   }
+  // v16: shop gift box (rare offer outside the 5 unit slots, Run.GIFT_BOX)
+  function drawGiftBox() {
+    const el = document.getElementById("giftShop");
+    if (!el) return;
+    const b = screen === "shop" ? S.giftBox : null;
+    el.classList.toggle("hidden", !b);
+    if (!b) { el.dataset.key = ""; return; }
+    const g = Run.GIFT_BOX[b.tier], up = b.tier < 6 && (commander === "C15" || bag.relics.indexOf("RL-1-13") >= 0);
+    const key = b.tier + "|" + b.cost + "|" + (gold >= b.cost) + "|" + up;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.className = "gb" + b.tier;
+    el.innerHTML = "<span class='rbLabel'>ของขวัญในร้าน</span><button id='btnGiftBox' class='gbBtn'" + (gold >= b.cost ? "" : " disabled") + ">" +
+      "<span class='gbIcon'>🎁</span><span class='gbTxt'><b>" + g.th + "</b><span class='gbLine'><span class='rtier t" + b.tier + "'>" + tierBadge(b.tier) + "</span></span>" +
+      "<span class='gbLine'>Relic สุ่ม 1 ชิ้น · <span class='gbCost'>" + b.cost + " ทอง</span></span>" +
+      (up ? "<span class='gbLine'><i>+1 ระดับ (" + (commander === "C15" ? "นักล่าสมบัติ" : "ใช้แผนที่สมบัติ") + ")</i></span>" : "") + "</span></button>";
+    document.getElementById("btnGiftBox").onclick = buyGiftBox;
+  }
+  function buyGiftBox() {
+    if (screen !== "shop" || relicOffer || !S.giftBox) return false;
+    if (gold < S.giftBox.cost) { hint = "ทองไม่พอซื้อกล่องของขวัญ"; drawShop(); return false; }
+    const got = Run.buyGiftBox(S, Math.random);
+    if (!got) return false;
+    relicLog.push(got.id);
+    hint = "เปิดกล่องของขวัญ: ได้ Relic " + relicName(got.id) + " (ระดับ " + got.tier + ")" + (got.dup ? " x2" : "") + " · เข้ากระเป๋า Relic แล้ว";
+    drawShop();
+    return true;
+  }
   function drawShop() {
     drawRelicBag();
+    drawGiftBox();
     const nF = rowCount(board, "front"), nB = rowCount(board, "back");
     document.getElementById("hudLeft").innerHTML = "<b>" + (mode === "arena" ? "Arena" : "ห้อง " + room.code) + "</b> · รอบ " + round + "<br>" + hudRun() + " · แพ้เสีย " + lossCost(round);
     document.getElementById("hudMid").innerHTML = "<span class='gold'>ทอง " + gold + "</span> · <span class='int'>ดอกเบี้ย +" + interestNow() + "</span><br>" + pipsHtml() + " ผบ." + cmdrName(commander);
@@ -614,8 +644,16 @@
   function tipStats(vals) {
     return "<div class='tS tGrid'>" + vals.map((v) => "<div><span>" + v[0] + "</span><b class='" + (v[2] || "") + "'>" + v[1] + "</b></div>").join("") + "</div>";
   }
+  // v16 skill x2: per-level skill numbers generated from units.json skill_lv (LV1 / LV2 / LV3). Tooltip shows up to 5 lines (changed-by-rule lines first, passives left to the codex).
+  function tipSkillLv(def) {
+    const rows = C.skillLvRows(def).filter((r) => !r.pas);
+    if (!rows.length) return "";
+    const pick = rows.filter((r) => r.cls !== "A").concat(rows.filter((r) => r.cls === "A")).slice(0, 5);
+    const keep = rows.filter((r) => pick.indexOf(r) >= 0);
+    return "<div class='tSkLv'><div class='tSkLvH'>LV1 / LV2 / LV3</div>" + keep.map((r) => "<div class='tSkLvR'><span>" + esc(r.th) + "</span><b>" + esc(r.txt) + "</b></div>").join("") + "</div>";
+  }
   function tipSkill(def) {
-    return "<div class='tS tSkill'><div class='tSkT'>" + (def.special_th || "ท่า") + "</div><div class='tSkD'>" + (def.skill_short || "") + "</div></div>";
+    return "<div class='tS tSkill'><div class='tSkT'>" + (def.special_th || "ท่า") + "</div><div class='tSkD'>" + (def.skill_short || "") + "</div>" + tipSkillLv(def) + "</div>";
   }
   function tipCombo(def) {
     if (!def.combo_tag) return "";
@@ -624,6 +662,13 @@
     return "<div class='tS tCombo'><span class='tLab'>คอมโบ</span> " + step + "</div>";
   }
   function tipFoot(txt) { return "<div class='tS tFoot'>" + txt + "</div>"; }
+  // v16: base HP / POW per level (combat.js levelMult) so the player sees one LV2 > two LV1 and one LV3 > two LV2.
+  function tipLvRow(def, level) {
+    const cur = Math.min(3, level || 1);
+    const col = (lv) => { const s = cardStats(def, lv); return "<span class='tLvC" + (lv === cur ? " on" : "") + "'><em>LV" + lv + (lv > 1 ? " x" + C.levelMult(lv) : "") + "</em>" + s.hp + " / " + s.pow + "</span>"; };
+    return "<div class='tS tLv'><span class='tLvH'>HP / POW ตามเลเวล</span><div class='tLvG'>" + col(1) + col(2) + col(3) + "</div>" +
+      "<i>LV2 1 ตัว แรงกว่า LV1 2 ตัว · LV3 1 ตัว แรงกว่า LV2 2 ตัว</i></div>";
+  }
   function tipHtmlFor(t) {
     let def, owned = null, level = 1;
     if (t.where === "shop") { def = byId[shop[t.index]]; }
@@ -652,7 +697,7 @@
     const fxBlock = fx.length ? "<div class='tS tFxBox'><ul class='tFx'>" + fx.slice(0, 5).map((x) => "<li>" + x + "</li>").join("") + "</ul></div>" : "";
     return tipHead(def, owned ? level : 0) +
       tipStats([["HP", hp, "cHp"], ["⚔ POW", powTxt, "cPow"], ["FR", Number(fr).toFixed(2), "cFr"], ["CD ท่า", def.cd + " วิ", "cCd"], ["CD เกิด", def.respawn_cd + " วิ", "cResp"], ["ระยะ", def.range, "cRg"]]) +
-      tipSkill(def) + tipLv4(level) + tipArch(def, level, owned) + tipCombo(def) + fxBlock + tipFoot(rowTxt + " · คลิกขวา / ⓘ = โคเด็กซ์");
+      tipLvRow(def, level) + tipSkill(def) + tipLv4(level) + tipArch(def, level, owned) + tipCombo(def) + fxBlock + tipFoot(rowTxt + " · คลิกขวา / ⓘ = โคเด็กซ์");
   }
   // v14 highlight: hovering a unit lights the owned units (and shop cards) it feeds / is fed by (research 2.6).
   function hoveredId(t) {
@@ -868,7 +913,7 @@
     tryMerge();
   }
 
-  // Merge rule (v5): 3 x LV1 -> LV2, 2 x LV2 -> LV3. LV2 opens a stage-1 relic pick, LV3 a stage-2 pick (queued when merges chain).
+  // Merge rule (v5): 3 x LV1 -> LV2, 2 x LV2 -> LV3. v16: both open a gift of the merged unit's tier (queued when merges chain).
   // v15: every level-up (merge, event LV up, LV4 source) queues a pick-1-of-3 gift. Gifts queued by Run (events) are drained here.
   function drainGifts() {
     (S.pendingGifts || []).forEach((g) => relicQueue.push({ unit: g.unit, stage: g.stage, lvl: g.lvl }));
@@ -893,20 +938,22 @@
       const q = relicQueue.shift();
       if (!validQueued(q)) continue;
       const def = byId[q.unit.id];
-      relicOffer = { unit: q.unit, stage: q.stage, lvl: q.lvl || q.unit.level, ids: E.offerRelics(q.stage, def, bag.relics, Math.random, Run.offerCount(S)) };
+      const g = Run.openGift(S, q.stage); // v16: +1 tier from Treasure Hunter / Treasure Map is applied when the gift opens
+      relicOffer = { unit: q.unit, stage: g.tier, base: q.stage, boost: g.boost, lvl: q.lvl || q.unit.level, ids: E.offerRelics(g.tier, def, bag.relics, Math.random, Run.offerCount(S)) };
       renderRelicModal();
       return;
     }
     document.getElementById("relicModal").classList.remove("show");
   }
   function stackLabel(r) { return r.unique ? "Unique · ไม่ซ้อน" : "ซ้อนได้"; }
-  function tierBadge(stage) { return "ขั้น " + stage + " · " + (E.RELIC_TIER_TH[stage] || ""); }
+  function tierBadge(stage) { return "ระดับ " + stage + " · " + (E.RELIC_TIER_TH[stage] || ""); }
+  const BOOST_TH = { C15: "+1 ระดับ · นักล่าสมบัติ", map: "+1 ระดับ · ใช้แผนที่สมบัติแล้ว" };
   function renderRelicModal() {
     const o = relicOffer;
     const def = byId[o.unit.id];
-    document.getElementById("relicTitle").textContent = "ของขวัญเลเวลอัป · " + def.th + " (T" + def.tier + ") ขึ้น LV" + o.lvl + " · Relic " + tierBadge(o.stage);
+    document.getElementById("relicTitle").textContent = "ของขวัญเลเวลอัป · " + def.th + " (ระดับ " + def.tier + ") ขึ้น LV" + o.lvl + " · Relic " + tierBadge(o.stage);
     document.getElementById("relicTitle").className = "rt" + o.stage;
-    document.getElementById("relicSub").textContent = "เลือก 1 จาก " + o.ids.length + " · เข้ากระเป๋า Relic อยู่ทั้งรัน (ไม่หายเมื่อขายตัว)" + (relicQueue.length ? " · ยังมีของขวัญรออีก " + relicQueue.length : "");
+    document.getElementById("relicSub").textContent = (o.boost ? "✦ " + BOOST_TH[o.boost] + " (ระดับ " + o.base + " → " + o.stage + ") · " : "") + "เลือก 1 จาก " + o.ids.length + " · ทุกตัวเลือกระดับ " + o.stage + " เท่ากัน · เข้ากระเป๋า Relic อยู่ทั้งรัน" + (relicQueue.length ? " · ยังมีของขวัญรออีก " + relicQueue.length : "");
     document.getElementById("relicNote").textContent = "ต้องเลือกก่อนเริ่มรบ · Relic แบบ Unique มีได้ชิ้นเดียวและจะไม่ถูกเสนอซ้ำ · แบบซ้อนได้ สะสมได้หลายชิ้น · ในกระเป๋าตอนนี้ " + bag.relics.length + " ชิ้น";
     const box = document.getElementById("relicCards");
     box.innerHTML = "";
@@ -1192,7 +1239,8 @@
     if (!me) return null;
     const pills = [], fx = [];
     const lv = me.u.level;
-    const L3 = (a, b, c) => (lv >= 3 ? c : lv === 2 ? b : a);
+    // v16: per-level skill numbers come from units.json skill_lv (C.SKV), same table as the combat code
+    const skvOf = (e, key) => C.SKV({ def: e.def || byId[e.u.id], level: e.u.level }, key);
     // --- POW
     const powParts = [];
     let powMul = 1;
@@ -1238,15 +1286,15 @@
     // --- positional / mode effects
     const mates = all.filter((e) => e.i !== me.i && e.lane === me.lane);
     if (me.u.id === "DG-401") {
-      if (me.row === "front") { pills.push({ t: "⚔ โหมดลุย", k: "mode" }); fx.push(["mode", "โหมดลุย (วางแนวหน้า): ยิงปืนกลมือคู่ + ตีฐานศัตรูแรงขึ้น " + Math.round(L3(0.3, 0.4, 0.5) * 100) + "% นาน 4 วิ"]);
-      } else { pills.push({ t: "✚ โหมดซัพ", k: "support" }); fx.push(["support", "โหมดซัพ (วางหลังฐาน): ซ่อมฐานตัวเอง + เพื่อนแนวหน้า FR +" + Math.round(L3(0.2, 0.28, 0.36) * 100) + "%"]);
+      if (me.row === "front") { pills.push({ t: "⚔ โหมดลุย", k: "mode" }); fx.push(["mode", "โหมดลุย (วางแนวหน้า): ยิงปืนกลมือคู่ + ตีฐานศัตรูแรงขึ้น " + Math.round(skvOf(me, "assault") * 100) + "% นาน 4 วิ"]);
+      } else { pills.push({ t: "✚ โหมดซัพ", k: "support" }); fx.push(["support", "โหมดซัพ (วางหลังฐาน): ซ่อมฐานตัวเอง + เพื่อนแนวหน้า FR +" + Math.round(skvOf(me, "fr") * 100) + "%"]);
       }
     }
     if (me.u.id === "DG-303") pills.push({ t: "1/3", k: "fr" });
     // lane buffers
     mates.forEach((o) => {
-      if (o.u.id === "DG-107") { pills.push({ t: "ลิงก์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-107): POW +" + Math.round(L3o(o, 0.12, 0.15, 0.18) * 100) + "% นาน 4 วิ เมื่อเธอร่ายสกิล"]); }
-      if (o.u.id === "DG-506" && me.row === "front" && o.row === "back") { pills.push({ t: "รีเลย์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-506): นัดถัดไปแรงขึ้น +" + Math.round(L3o(o, 0.6, 0.8, 1) * 100) + "% และระยะ +1 ม."]); }
+      if (o.u.id === "DG-107") { pills.push({ t: "ลิงก์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-107): POW +" + Math.round(skvOf(o, "pow_buff") * 100) + "% นาน " + skvOf(o, "buff_t") + " วิ เมื่อเธอร่ายสกิล"]); }
+      if (o.u.id === "DG-506" && me.row === "front" && o.row === "back") { pills.push({ t: "รีเลย์เลน", k: "buff" }); fx.push(["buff", "เพื่อนร่วมเลน " + o.def.th + " (DG-506): นัดถัดไปแรงขึ้น +" + Math.round(skvOf(o, "relay") * 100) + "% และระยะ +1 ม."]); }
       if (o.u.id === "DG-310") { fx.push(["fr", "เพื่อนร่วมเลน " + o.def.th + " (DG-310): คูลดาวน์สกิล -1.5 วิ เมื่อเธอร่าย"]); pills.push({ t: "ลิงก์เลน", k: "fr" }); }
       if (o.u.id === "DG-510") { fx.push(["gold", "เพื่อนร่วมเลน " + o.def.th + " (DG-510): สั่งให้ร่ายสกิลทันทีเมื่อเธอร่าย"]); pills.push({ t: "ลิงก์เลน", k: "gold" }); }
       if (o.u.id === "DG-501" && o.gcol === me.gcol - 1) { pills.push({ t: "บอดี้การ์ด", k: "cover" }); fx.push(["cover", "บอดี้การ์ดช่องหน้า (DG-501): รับดาเมจ -8% ตลอดไฟต์ และรับดาเมจแทนเมื่อเธอร่าย"]); }
@@ -1310,7 +1358,6 @@
       glow: relicHover ? relicAffects(relicHover, me) : false,
     };
   }
-  function L3o(o, a, b, c) { return o.u.level >= 3 ? c : o.u.level === 2 ? b : a; }
   function relicAffects(id, e) {
     if (["RL-1-02", "RL-1-04", "RL-1-05", "RL-1-06", "RL-2-03", "RL-2-04", "RL-2-10"].indexOf(id) >= 0) return id !== "RL-1-02" || bag.permPow > 0;
     if (id === "RL-1-09") return e.row === "front";
@@ -1544,6 +1591,8 @@
     selectBoard: (cell) => { selected = board[cell] ? { where: "board", index: cell } : null; drawShop(); return !!selected; },
     setArena: (id) => { arena = C.getArena(id); if (screen === "shop") drawShop(); },
     reroll: () => document.getElementById("btnReroll").click(),
+    setGiftBox: (tier) => { S.giftBox = tier ? { tier, cost: Run.GIFT_BOX[tier].cost } : null; drawShop(); return S.giftBox; },
+    buyGiftBox: () => buyGiftBox(),
     pause: () => document.getElementById("btnPause").click(),
     okModal: () => document.getElementById("modalOk").click(),
     state: () => ({

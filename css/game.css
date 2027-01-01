@@ -629,3 +629,70 @@ button.locked { opacity: 0.5; cursor: not-allowed; }
   #fxLegend { left: 454px; max-width: calc(100vw - 470px); }
 }
 
+
+/* v16 relic tiers 1-6: same names and colors as the unit shop tiers (#odds .t1-.t6). */
+.rbChip.s1 { border-color: #d5e7ff; background: #1b2633; box-shadow: none; } .rbChip.s2 { border-color: #9be7ff; background: #0f2a3d; box-shadow: none; }
+.rbChip.s3 { border-color: #d7a6ff; background: #2a1740; box-shadow: none; } .rbChip.s4 { border-color: #ffd98a; background: #3a2a08; box-shadow: none; }
+.rbChip.s5 { border-color: #ff9ac2; background: #3d1028; box-shadow: 0 0 8px rgba(255, 154, 194, 0.5); } .rbChip.s6 { border-color: #ff8a5a; background: #3d1a0a; box-shadow: 0 0 10px rgba(255, 138, 90, 0.7); }
+.rcard.t1 { border-color: #d5e7ff; box-shadow: none; } .rcard.t2 { border-color: #9be7ff; box-shadow: inset 0 0 0 1px rgba(155, 231, 255, 0.35); }
+.rcard.t3 { border-color: #d7a6ff; box-shadow: inset 0 0 0 1px rgba(215, 166, 255, 0.4); } .rcard.t4 { border-color: #ffd98a; box-shadow: 0 0 12px rgba(255, 217, 138, 0.4), inset 0 0 0 1px rgba(255, 217, 138, 0.5); }
+.rcard.t5 { border-color: #ff9ac2; box-shadow: 0 0 14px rgba(255, 154, 194, 0.5), inset 0 0 0 1px rgba(255, 154, 194, 0.5); } .rcard.t6 { border-color: #ff8a5a; box-shadow: 0 0 18px rgba(255, 138, 90, 0.65), inset 0 0 0 1px rgba(255, 138, 90, 0.6); }
+.rtier.t1 { background: #33404d; color: #e8f1ff; } .rtier.t2 { background: #0c4a6e; color: #c9f2ff; } .rtier.t3 { background: #581c87; color: #f1e2ff; }
+.rtier.t4 { background: #78350f; color: #ffe6b0; } .rtier.t5 { background: #831843; color: #ffd3e4; } .rtier.t6 { background: #7c2d12; color: #ffd0bb; }
+#relicTitle.rt1 { color: #d5e7ff; } #relicTitle.rt2 { color: #9be7ff; } #relicTitle.rt3 { color: #d7a6ff; } #relicTitle.rt4 { color: #ffd98a; text-shadow: 0 0 10px rgba(255, 217, 138, 0.5); }
+#relicTitle.rt5 { color: #ff9ac2; text-shadow: 0 0 10px rgba(255, 154, 194, 0.55); } #relicTitle.rt6 { color: #ff8a5a; text-shadow: 0 0 12px rgba(255, 138, 90, 0.7); }
+.axPill.rs1 { color: #4b5a6b; } .axPill.rs2 { color: #0e7490; } .axPill.rs3 { color: #7b3fb0; } .axPill.rs4 { color: #a8741a; } .axPill.rs5 { color: #be185d; } .axPill.rs6 { color: #c2410c; }
+.cxSub button.rt1 { color: #4b5a6b; } .cxSub button.rt2 { color: #0e7490; } .cxSub button.rt3 { color: #7b3fb0; } .cxSub button.rt4 { color: #a8741a; } .cxSub button.rt5 { color: #be185d; } .cxSub button.rt6 { color: #c2410c; }
+.cxSub button.rt1.on, .cxSub button.rt2.on, .cxSub button.rt3.on, .cxSub button.rt4.on, .cxSub button.rt5.on, .cxSub button.rt6.on { border-bottom-color: currentColor; }
+
+
+/* v16 shop gift box (Batomon Purple / Golden / Crimson Gift), under the relic bag, outside the 5 unit slots */
+#giftShop { position: relative; z-index: 6; flex: 0 0 auto; pointer-events: auto; display: flex; flex-direction: column; gap: 4px;
+  background: rgba(8, 14, 24, 0.9); border: 1px solid rgba(255, 217, 138, 0.35); border-radius: 12px; padding: 5px 8px 7px; }
+#giftShop.hidden { display: none; }
+.gbBtn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 10px; cursor: pointer;
+  border: 2px solid #d7a6ff; background: linear-gradient(135deg, #3b1d5c, #1c1030); color: #f4ecff; font: inherit; font-size: 13px; line-height: 1.3; }
+.gbBtn:hover:not([disabled]) { filter: brightness(1.15); transform: translateY(-1px); }
+.gbBtn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.gbBtn .gbIcon { font-size: 24px; flex: 0 0 auto; }
+.gbBtn .gbTxt { flex: 1 1 auto; min-width: 0; }
+.gbBtn .gbTxt i { color: #9be7ff; font-style: normal; font-size: 12px; }
+.gbBtn .gbCost { flex: 0 0 auto; font-weight: 800; color: #ffd98a; white-space: nowrap; }
+.gbBtn .rtier { font-size: 11px; padding: 0 5px; border-radius: 6px; }
+#giftShop.gb4 .gbBtn { border-color: #b77cff; background: linear-gradient(135deg, #4a2276, #1f1035); box-shadow: 0 0 10px rgba(183, 124, 255, 0.45); }
+#giftShop.gb5 .gbBtn { border-color: #ffd98a; background: linear-gradient(135deg, #6b4a0c, #2a1c05); box-shadow: 0 0 12px rgba(255, 217, 138, 0.55); }
+#giftShop.gb6 .gbBtn { border-color: #ff6a4a; background: linear-gradient(135deg, #7a1a12, #2c0806); box-shadow: 0 0 14px rgba(255, 106, 74, 0.65); }
+
+
+/* v16 tooltip: HP / POW per level */
+#unitTip .tLv { font-size: 12px; line-height: 1.45; color: #cfe3f3; }
+#unitTip .tLv .tLvH { color: #9be7ff; font-weight: 700; }
+#unitTip .tLv b { color: #ffd98a; }
+#unitTip .tLv i { color: #a9c3d6; font-style: normal; font-size: 11px; }
+
+/* v16 ui pass 2: gift box text stacks in lines (left column is 170-236 px wide), tooltip level grid */
+.gbBtn { align-items: flex-start; }
+.gbBtn .gbTxt { display: flex; flex-direction: column; gap: 2px; }
+.gbBtn .gbTxt b { font-size: 13px; line-height: 1.25; }
+.gbBtn .gbLine { display: block; font-size: 12px; line-height: 1.3; white-space: normal; }
+.gbBtn .gbCost { font-weight: 800; color: #ffd98a; white-space: nowrap; }
+.gbBtn .gbIcon { font-size: 22px; margin-top: 2px; }
+#unitTip .tLvG { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 3px 0 2px; }
+#unitTip .tLvC { display: flex; flex-direction: column; align-items: center; padding: 2px 3px; border-radius: 6px; background: rgba(155, 231, 255, 0.07); font-size: 12px; white-space: nowrap; }
+#unitTip .tLvC em { font-style: normal; font-size: 11px; color: #9be7ff; }
+#unitTip .tLvC.on { background: rgba(255, 217, 138, 0.16); outline: 1px solid rgba(255, 217, 138, 0.55); color: #ffd98a; }
+
+/* v16 skill x2: generated per-level skill numbers (tooltip + codex) */
+#unitTip .tSkLv { margin-top: 5px; padding-top: 4px; border-top: 1px dashed rgba(255, 217, 138, 0.35); }
+#unitTip .tSkLvH { font-size: 11px; color: #9be7ff; margin-bottom: 2px; }
+#unitTip .tSkLvR { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; line-height: 1.35; }
+#unitTip .tSkLvR span { color: #d5e7ff; min-width: 0; }
+#unitTip .tSkLvR b { color: #ffd98a; font-weight: 700; white-space: nowrap; text-align: right; }
+@media (max-height: 700px), (max-width: 1100px) { #unitTip .tSkLvR:nth-child(n+5) { display: none; } }
+.cxSkLv { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #b5482f; background: rgba(181, 72, 47, 0.06); border-radius: 0 8px 8px 0; }
+.cxSkLvH { font-size: 12px; font-weight: 700; color: #b5482f; margin-bottom: 2px; }
+.cxSkLvR { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 13px; line-height: 1.5; }
+.cxSkLvR span { min-width: 0; overflow-wrap: anywhere; }
+.cxSkLvR b { white-space: nowrap; text-align: right; font-weight: 700; }
+.cxSkLvR.pas { opacity: 0.65; } .cxSkLvR em { font-style: normal; font-size: 11px; }
+

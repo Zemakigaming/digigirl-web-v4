@@ -6,6 +6,7 @@
   const E = global.DigiEco;
   const Run = {};
   const cm = (st) => RD.COMMANDERS.find((c) => c.id === st.commander) || null;
+  const C15_POW = 0; // v16 Treasure Hunter team POW (commander text in rundata.js must match; checked by notes/audit_v16/tools/text_check.js)
   const bagN = (st, id) => (st.relics || []).filter((x) => x === id).length;
   const D = () => E.getData();
   Run.cmdr = cm;
@@ -22,7 +23,7 @@
     opts = opts || {};
     return {
       commander, round: 1, gold: 0, lives: RD.START_LIVES, wins: 0, streak: 0, keepUsed: 0, lastWon: false,
-      board: new Array(12).fill(null), bench: [], shop: [], shopLock: false, relics: [], permPow: 0, bargainUsed: false,
+      board: new Array(12).fill(null), bench: [], shop: [], shopLock: false, giftBox: null, relics: [], permPow: 0, bargainUsed: false,
       rerollsThisRound: 0, tickets: 0, eventRank: 0, levelUps: 0, sells: 0, unitGold: 0, archFired: {}, extended: !!opts.extended,
       flags: { phoenix: false, nextLossGold: 0, scUsed: false, mythicSlots: 0, mythicBought: false, gamerMythic: null, gamblerRefunds: 0, rangerId: null },
       eggs: [], events: {}, eventsDone: [], eventLog: [], gainLog: [],
@@ -64,7 +65,6 @@
   }
   Run.rollId = function (st, rng, slot) {
     let tier = Run.rollTier(st, rng);
-    if (st.commander === "C15" && slot === 4) tier = Math.min(6, tier + 1);
     const ex = lv3Owned(st);
     let pool = D().units.filter((u) => u.tier === tier && !ex[u.id]);
     if (!pool.length) pool = D().units.filter((u) => u.tier === tier);
@@ -82,9 +82,43 @@
       for (let k = 0; k < n; k++) { const i = 4 - k; const id = Run.randomMythic(rng); used[id] = 1; next[i] = id; }
       st.flags.mythicSlots = 0;
     }
+    if (!(st.shopLock && st.giftBox)) Run.rollGiftBox(st, rng); // v16: a locked shop keeps its gift box too
     st.shop = next;
     st.shopLock = false;
     return next;
+  };
+  // v16 shop gift boxes (Batomon Purple / Golden / Crimson Gift): a rare offer OUTSIDE the 5 unit slots.
+  // Buying one gives ONE random relic of its tier (no choice). Batomon prices $40/$50/$70 keep their ratio; anchored so the
+  // Golden box = 11 gold (~1.1 rounds of BASE_INCOME 10, under a Mythic unit 12). Treasure Hunter / Treasure Map raise it by 1 tier like any gift.
+  Run.GIFT_BOX = { 4: { th: "กล่องของขวัญสีม่วง", en: "Purple Gift", cost: 9 }, 5: { th: "กล่องของขวัญสีทอง", en: "Golden Gift", cost: 11 }, 6: { th: "กล่องของขวัญสีแดง", en: "Crimson Gift", cost: 15 } };
+  Run.GIFT_BOX_CHANCE = 0.15; // per shop roll (round start and every reroll)
+  Run.GIFT_BOX_RANK = { purple: 4, golden: 7, crimson: 10 }; // shop rank needed before each box can appear
+  Run.rollGiftBox = function (st, rng) {
+    const rk = Run.rank(st), R = Run.GIFT_BOX_RANK;
+    st.giftBox = null;
+    if (rk < R.purple || rng() >= Run.GIFT_BOX_CHANCE) return null;
+    const t = rng();
+    const tier = rk >= R.crimson ? (t < 0.4 ? 4 : t < 0.8 ? 5 : 6) : rk >= R.golden ? (t < 0.6 ? 4 : 5) : 4;
+    st.giftBox = { tier, cost: Run.GIFT_BOX[tier].cost };
+    return st.giftBox;
+  };
+  function boxPool(st, tier) {
+    return D().relics.filter((r) => r.stage === tier && r.id !== "RL-1-13" && !(E.RELIC_UNIQUE.indexOf(r.id) >= 0 && st.relics.indexOf(r.id) >= 0)).map((r) => r.id);
+  }
+  Run.buyGiftBox = function (st, rng) {
+    const b = st.giftBox;
+    if (!b || st.gold < b.cost) return null;
+    if (!boxPool(st, b.tier).length) return null;
+    const g = Run.openGift(st, b.tier);
+    let pool = boxPool(st, g.tier);
+    if (!pool.length) pool = boxPool(st, b.tier);
+    st.gold -= b.cost;
+    st.giftBox = null;
+    const id = pool[Math.floor(rng() * pool.length)];
+    const n0 = st.relics.length;
+    Run.giveRelic(st, id, rng);
+    st.flags.giftBoxes = (st.flags.giftBoxes || 0) + 1;
+    return { id, tier: g.tier, boost: g.boost, cost: b.cost, dup: st.relics.length - n0 >= 2 };
   };
   // Crimson Ticket: the whole shop becomes Mythic (5 slots, distinct) once.
   Run.useTicket = function (st, rng) {
@@ -105,12 +139,10 @@
     const def = D().byId[st.shop[idx]];
     if (!def) return 0;
     let p = E.buyCost(st, def);
-    if (st.commander === "C15" && idx === 4 && p > 0) p = Math.max(1, p - 1);
     if (st.commander === "C04" && def.tier >= 4 && def.tier < 7 && p > 1) p -= 1;
     return p;
   };
   Run.afterBuy = function (st, idx) {
-    if (st.commander === "C15" && idx === 4 && (st.flags.gamblerRefunds || 0) < 2) { st.flags.gamblerRefunds += 1; st.gold += 1; }
     if (D().byId[st.shop[idx]] && D().byId[st.shop[idx]].tier === 7) st.flags.mythicBought = true;
   };
 
@@ -162,10 +194,10 @@
     let relicG = st.round <= 1 ? 0 : base.relic;
     st.gold += interest + income + relicG;
     let extra = 0;
-    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 8; if (st.commander === "C15") extra += 6; if (st.commander === "C13") extra += 2; /* v15 balance: +4 -> +2 */ }
+    if (st.round === 1) { if (st.commander === "C12") extra += 10; if (st.commander === "C14") extra += 8; if (st.commander === "C13") extra += 2; /* v15 balance: +4 -> +2 */ }
     if (st.commander === "C11" && (st.streak || 0) >= 2) { extra += 3; notes.push("นักล่าสตรีค: ได้ทอง +3"); }
     if (st.commander === "C14" && st.round === 8) {
-      extra += 30;
+      extra += 25; // v16 final sims 28.4% -> +30 gold cut to +25
       const id = st.flags.gamerMythic || Run.randomMythic(Math.random);
       Run.giveUnit(st, id, 1, 0); notes.push("เกมเมอร์: ได้ยูนิตมิธิก " + D().byId[id].th);
     }
@@ -242,8 +274,18 @@
   };
   Run.offerCount = (st) => (st.commander === "C01" ? 4 : 3);
   // v15 level-up gift (Batomon-style): EVERY unit level-up (merge LV2/LV3, event LV up, LV4 sources) opens a pick-1-of-3 relic gift.
-  // Stage follows the v12 merge table; LV4 is one stage above the LV3 stage (max 4).
-  Run.giftStage = (unitTier, lvl) => (lvl >= 4 ? Math.min(4, E.relicStageFor(unitTier, 3) + 1) : E.relicStageFor(unitTier, lvl));
+  // v16: tier = merged unit's tier (economy.js relicStageFor, LV2 = LV3). LV4 is a special source: unit tier +1 (max 6).
+  Run.giftStage = (unitTier, lvl) => (lvl >= 4 ? Math.min(6, Math.min(6, unitTier || 1) + 1) : E.relicStageFor(unitTier));
+  // v16: +1 tier boosts, applied when a gift is opened. Treasure Hunter (C15) always; else one Treasure Map (RL-1-13) is spent.
+  // They do not stack, and nothing is spent on a gift that is already tier 6. Returns { tier, boost: "" | "C15" | "map" }.
+  Run.openGift = function (st, tier) {
+    tier = Math.max(1, Math.min(6, tier | 0));
+    if (tier >= 6) return { tier: 6, boost: "" };
+    if (st.commander === "C15") return { tier: tier + 1, boost: "C15" };
+    const i = (st.relics || []).indexOf("RL-1-13");
+    if (i >= 0) { st.relics.splice(i, 1); return { tier: tier + 1, boost: "map" }; }
+    return { tier, boost: "" };
+  };
   Run.queueGift = function (st, unit, lvl) {
     (st.pendingGifts = st.pendingGifts || []).push({ id: unit.id, unit, lvl, stage: Run.giftStage(D().byId[unit.id].tier, lvl) });
   };
@@ -271,19 +313,19 @@
     m.haste += 0.10 * Math.min(3, bagN(st, "RL-2-12"));
     m.pow += Math.min(0.4, 0.04 * streak) * bagN(st, "RL-2-14");
     if (c === "C01") m.pow += Math.min(0.35, 0.025 * relicN);
-    if (c === "C02") { m.haste += Math.min(0.5, 0.15 + 0.04 * st.wins); m.pow += 0.10; } // v15 balance: POW 6% -> 10%
+    if (c === "C02") { m.haste += Math.min(1.0, 0.35 + 0.05 * st.wins); m.pow += 0.20; } // v15 balance: POW 6% -> 10%; v16 Batomon CD rule: haste 15%+4%/win (max 50%) -> 35%+5%/win (max 100%)
     if (c === "C03") { m.respawnMult = 0.9; /* v15 balance: 15% -> 10% */ m.respawnShield = 0.10; m.firstDeath = 0.8; }
     if (c === "C06") { m.pow += 0.04; m.burnPlus = 1.5; m.typePow.fire = 0.16 + Math.min(0.18, 0.03 * st.wins); } // v15 balance: fire POW 20% -> 16%
     if (c === "C07") { m.poisonPlus = 1 + Math.min(2, Math.floor((st.levelUps || 0) / 3)); m.typePow.poison = 0.18; /* v15 balance: 25% -> 18% */ m.rowHp.front = 0.10; m.rowHp.back = 0.10; }
-    if (c === "C08") { m.boomR = 0.25; m.boomPow = 0.20; m.typePow.explosion = 0.08; }
+    if (c === "C08") { m.boomR = 0.25; m.boomPow = 0.12; /* v16 skill x2 sweep: 30.0% -> 0.20 cut to 0.12 */ m.typePow.explosion = 0.08; }
     if (c === "C09") { m.shieldMult = 0.4; m.startShield = 0.16; m.baseShield = 0.08; m.hp += 0.15; } // v15 balance: HP 10% -> 15%, start shield 12% -> 16%
-    if (c === "C10") m.pow += 0.05 + Math.min(0.08, 0.02 * Math.floor(st.gold / 10)); // v15 balance: +5% base, 1%/10 gold (max 4%) -> 2% (max 8%)
+    if (c === "C10") m.pow += 0 /* v16 skill x2 sweep: 30.3% -> +5% base cut to +2%; v16 final (Batomon CD) 26.7-29.7% -> base 0 */ + Math.min(0.04, 0.02 * Math.floor(st.gold / 10)); // v15 balance: +5% base, 1%/10 gold (max 4%) -> 2% (max 8%); v16 final sims 28.4% -> gold bonus max 4%
     if (c === "C11") m.pow += 0.05 + Math.min(0.8, 0.08 * streak); // v15 balance: +5% base, 10%/streak (max 100%) -> 8% (max 80%)
-    if (c === "C15") m.pow += 0.20; // v15 balance: 5% -> 20%
+    if (c === "C15") m.pow += C15_POW; // v16 Treasure Hunter (was Gambler +20%)
     if (c === "C04") m.pow += 0.14; // v15 balance: new team POW +14%
     if (c === "C12") m.pow += 0.05; // v15 balance: new team POW +5%
     // v15 final: C13 team POW bonus removed (was +6%; it ramps late through Ranger copies)
-    if (c === "C16") { m.pow += 0.10; /* v15 outlier pass: new team POW +10% */ m.baseHp = 1.5; /* v15 balance: 1.3 -> 1.5 */ m.garrisonMult = 1.6; m.rowPow.back = 0.16; /* v15: 12% -> 16% */ m.rowHp.front = 0.08; }
+    if (c === "C16") { m.pow += 0.14; /* v15 outlier pass: new team POW +10%; v16 final sims 13.5% -> +14% */ m.baseHp = 1.5; /* v15 balance: 1.3 -> 1.5 */ m.garrisonMult = 1.6; m.rowPow.back = 0.16; /* v15: 12% -> 16% */ m.rowHp.front = 0.08; }
     if (st.flags && st.flags.phoenix) m.phoenix = 0.4;
     if (bagN(st, "RL-5-05")) { m.goldenFeather = true; m.respawnMult = (m.respawnMult || 1) * 0.2; }
     return m;
@@ -296,7 +338,7 @@
     if (won) {
       st.streak = (st.streak || 0) + 1;
       const h = A.runHook(st, "W", { rng, giveRelic: (stage) => !!Run.giveRandomRelic(st, stage, rng) });
-      if (bagN(st, "RL-1-11")) { st.rl11 = (st.rl11 || 0) + 1; if (st.rl11 % 2 === 0 && Run.giveRandomRelic(st, 1, rng)) notes.push("สมุดสะสมเล็ก: ได้ Relic ขั้น 1"); }
+      if (bagN(st, "RL-1-11")) { st.rl11 = (st.rl11 || 0) + 1; if (st.rl11 % 2 === 0 && Run.giveRandomRelic(st, 1, rng)) notes.push("สมุดสะสมเล็ก: ได้ Relic ระดับ 1"); }
       if (bagN(st, "RL-5-02")) { st.gold += 6; notes.push("จอกศักดิ์สิทธิ์: ทอง +6"); }
     } else {
       const keeps = A.streakKeeps(st);
@@ -331,7 +373,7 @@
     const notes = [];
     fx.forEach((f) => {
       if (f.gold !== undefined) { st.gold = Math.max(0, st.gold + f.gold); notes.push((f.gold >= 0 ? "ทอง +" : "ทอง ") + f.gold); }
-      else if (f.relic) { const id = Run.giveRandomRelic(st, f.relic, rng); if (id) notes.push("Relic " + D().relicById[id].name); }
+      else if (f.relic) { const g = Run.openGift(st, f.relic); /* v16: event gifts get the +1 tier boost too (Batomon: Treasure Hunter raises event gifts) */ const id = Run.giveRandomRelic(st, g.tier, rng) || Run.giveRandomRelic(st, f.relic, rng); if (id) notes.push("Relic " + D().relicById[id].name + (g.boost ? " (+1 ระดับ)" : "")); }
       else if (f.relicId) { Run.giveRelic(st, f.relicId, rng); notes.push("Relic " + D().relicById[f.relicId].name); }
       else if (f.unitTier) { const id = randUnitTier(st, f.unitTier, rng); const u = Run.giveUnit(st, id, f.level || 1, 0); notes.push("ยูนิต " + D().byId[id].th + (u ? "" : " (ที่เต็ม ขายเป็นทอง)")); Run.mergeAll(st, rng); }
       else if (f.unitId) { Run.giveUnit(st, f.unitId, f.level || 1, 0); notes.push("ยูนิต " + D().byId[f.unitId].th); Run.mergeAll(st, rng); }

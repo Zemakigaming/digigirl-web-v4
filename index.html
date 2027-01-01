@@ -4,7 +4,7 @@
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Digigirl v15</title>
+  <title>Digigirl v16</title>
   <link rel="stylesheet" href="css/game.css" />
 </head>
 <body>
@@ -12,10 +12,10 @@
     <canvas id="arena"></canvas>
     <div id="title" class="screen">
       <div class="titleBox">
-        <h1>DIGIGIRL <span class="ver">v15</span></h1>
+        <h1>DIGIGIRL <span class="ver">v16</span></h1>
         <p>ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ · วางได้ 6 ตัว แบ่งแนวหน้า / หลังฐานได้อิสระ</p>
-        <p class="news"><b>ใหม่ใน v15:</b> คู่แข่ง Arena 11 สาย สลับหน้าทุกรอบ (ไม่เจอสายเดิมติดกัน) และแข็งขึ้นทั้งเกม · พิษสะสมทั้งไฟต์ไม่หมดเวลา · เลเวลอัปทุกครั้งได้เลือกของขวัญ Relic 1 จาก 3 · ร้านค้ากับม้านั่งอยู่ติดกันข้างกระดาน ลากสั้นลง</p>
-        <p class="news dim"><b>จาก v14:</b> 11 สายการเล่น (Relic · คูลดาวน์ · ตายแล้วเกิด · ตัวแพง · LV3 · ไฟ · พิษ · ระเบิด · โล่ · เศรษฐกิจ · ชนะติดกัน) ทุกยูนิตมีป้าย เปิดสาย / ป้อน / เก็บผล · เริ่มรันเลือกผู้บัญชาการ 1 จาก 3 (16 คน) · เหตุการณ์ก่อนรอบ 3 / 6 / 9 · แรงก์ร้านค้าไล่ระดับยูนิตตามรอบ · ระดับ <b>มิธิก</b> · โคเด็กซ์ · โปรไฟล์ แรงก์ และสติกเกอร์ถาวร</p>
+        <p class="news"><b>ใหม่ใน v16:</b> ยูนิตหันหน้าตามทางเดิน · ภาพยูนิตชุดใหม่ · LV2 แรงกว่า LV1 สองตัว, สกิลแรงขึ้น 2 เท่าทุกเลเวล · คูลดาวน์แบบ Batomon ไม่มีเพดาน (ต่ำสุด 0.1 วิ) · Relic 6 ระดับ ของขวัญ = ระดับยูนิต (LV2 = LV3) · แผนที่สมบัติ / นักล่าสมบัติ +1 ระดับ · กล่องของขวัญ ม่วง / ทอง / แดง ในร้าน · สองฝั่งยุติธรรมเท่ากัน</p>
+        <p class="news dim"><b>จาก v15:</b> คู่แข่ง Arena 11 สาย สลับหน้าทุกรอบ (ไม่เจอสายเดิมติดกัน) และแข็งขึ้นทั้งเกม · พิษสะสมทั้งไฟต์ไม่หมดเวลา · เลเวลอัปทุกครั้งได้เลือกของขวัญ Relic 1 จาก 3 · ร้านค้ากับม้านั่งอยู่ติดกันข้างกระดาน ลากสั้นลง</p>
         <div id="profileBrief"></div>
         <div class="row" id="modeRow"></div>
         <p id="levelNote" class="dim"></p>
@@ -51,6 +51,7 @@
       <div id="leftCol">
         <div id="bench"><h2>ม้านั่ง (4)</h2><div id="benchCards"></div><div class="hlLegend">ชี้ยูนิต: <b class="hlg">▶ เขียว</b> รับจากตัวที่ชี้ · <b class="hlb">◀ ฟ้า</b> ป้อนตัวที่ชี้ · ◆ บัฟ Relic</div></div>
         <div id="relicBag"><span class="rbLabel">กระเป๋า Relic</span><div id="relicBagChips"></div></div>
+        <div id="giftShop" class="hidden"></div>
       </div>
       <div id="shopPanel"><h2>ร้านค้า · ลากตัวมาที่นี่เพื่อขาย</h2><div id="odds"></div><div id="shopCards"></div></div>
       <div id="actions">
