@@ -2,6 +2,9 @@
 (function () {
   const canvas = document.getElementById("arena");
   const ctx = canvas.getContext("2d");
+  // v17.1: if the main canvas loses its GPU backing (Android), the offscreen sprite / background caches are rebuilt too.
+  canvas.addEventListener("contextrestored", () => { if (window.DigiRender) DigiRender.dropCaches("main-restored"); });
+  canvas.addEventListener("contextlost", () => { if (window.DigiRender) DigiRender.dropCaches("main-lost"); });
   const C = DigiCombat;
   const E = DigiEco;
   const Run = DigiRun, A = DigiArch, Meta = DigiMeta, RD = DigiRunData, AD = DigiArchData;
@@ -516,7 +519,39 @@
     drawComboPanel();
     drawComboStrip();
     refreshTip();
+    fitShopArt();
   }
+  // v17.1: narrow shop cards (magazine layout, css/ui17.css v17.1 block): give each card the tallest full-body art stage that still leaves room
+  // for its whole skill text above the stats line (binary search on --ah, a few px steps). Wide cards: the art spans the card, nothing to fit.
+  function fitShopArt() {
+    const box = document.getElementById("shopCards");
+    if (!box) return;
+    if (box.clientWidth >= 1150) { // wide cards: a very long skill text gets a slimmer art column (37% -> down to 27%) instead of running into the stats line
+      box.querySelectorAll(".card:not(.empty)").forEach((card) => {
+        const sp = card.querySelector(".sp"), foot = card.querySelector(".cFoot");
+        if (!sp || !foot) return;
+        card.style.removeProperty("--aw");
+        for (let aw = 35; aw >= 27 && sp.getBoundingClientRect().bottom > foot.getBoundingClientRect().top - 2; aw -= 2) card.style.setProperty("--aw", aw + "%");
+      });
+      return;
+    }
+    box.querySelectorAll(".card:not(.empty)").forEach((card) => {
+      const sp = card.querySelector(".sp"), foot = card.querySelector(".cFoot"), pt = card.querySelector(".portrait");
+      if (!sp || !foot || !pt) return;
+      const fits = () => { const lim = foot.getBoundingClientRect().top - 2; return sp.getBoundingClientRect().bottom <= lim && pt.getBoundingClientRect().bottom <= lim + 1; };
+      card.classList.remove("dense");
+      const inner = card.clientHeight - 26;
+      let lo = 64, hi = Math.max(64, Math.floor(inner * 0.8));
+      card.style.setProperty("--ah", hi + "px");
+      if (fits()) return;
+      card.style.setProperty("--ah", lo + "px");
+      if (!fits()) card.classList.add("dense"); // very long skill text on a small card: 1 px smaller text, art keeps its minimum
+      while (hi - lo > 2) { const mid = (lo + hi) >> 1; card.style.setProperty("--ah", mid + "px"); if (fits()) lo = mid; else hi = mid; }
+      card.style.setProperty("--ah", lo + "px");
+    });
+  }
+  window.addEventListener("resize", () => { if (screen === "shop") fitShopArt(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (screen === "shop") fitShopArt(); });
 
   // v12: shop and bench cards show effective HP and POW (level + bag relics). Bench/shop are not in a front slot, so no front-row POW bonus.
   function cardStats(def, level, bonus) {
@@ -555,9 +590,13 @@
     const stats = "<span class='cHp' title='HP'><i>♥</i>" + cst.hp + "</span><span class='cPow' title='พลังโจมตี'><i>⚔</i>" + cst.pow + "</span>" + (def.siege ? "" : "<span class='cCd' title='CD ท่า (วินาที)'><i>⏱</i>" + def.cd + "</span>");
     const typeChip = "<span class='tchip type-" + def.type_key + "'>" + def.type + "</span>";
     if (where === "shop") {
-      meta.innerHTML = "<div class='name'>" + esc(def.th) + "</div><div class='tags'>" + typeChip + "<span class='tchip row'>" + (def.row_key === "front" ? "หน้า" : "หลัง") + "</span></div>" +
+      // v17.1: name on its own top line (full card width), tier gem on the art stage, tags beside / under the big full-body art
+      meta.innerHTML = "<div class='tags'>" + typeChip + "<span class='tchip row'>" + (def.row_key === "front" ? "หน้า" : "หลัง") + "</span></div>" +
         archPill(def) + comboPill(def, true);
-      el.appendChild(gem); el.appendChild(portrait); el.appendChild(meta);
+      const nm = document.createElement("div");
+      nm.className = "name"; nm.textContent = def.th;
+      portrait.appendChild(gem);
+      el.appendChild(nm); el.appendChild(portrait); el.appendChild(meta);
       const sp = document.createElement("div");
       sp.className = "sp"; sp.textContent = A.abilityText(def.id, 1) || ((def.special_th ? def.special_th + ": " : "") + String(def.skill_short || "").split(" · ").slice(0, 2).join(" · ")); // 4 units have no passive line: show their skill instead of an empty box
       el.appendChild(sp);

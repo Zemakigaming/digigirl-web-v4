@@ -57,20 +57,23 @@
   let bgCache = null;
   function drawStaticBg(ctx, w, h, battle, theme, arena) {
     const key = [w, h, cam.mode, (arena && arena.id) || "bunkers", cam.laneGap, cam.cy, cam.unitH, cam.x0, cam.x1, cam.L, cam.R, cam.ppm, insets.top, insets.bottom].join("|");
+    if (bgCache && (bgCache.g.isContextLost && bgCache.g.isContextLost())) bgCache = null; // v17.1: GPU backing lost -> repaint
     if (!bgCache || bgCache.key !== key) {
       const c = (bgCache && bgCache.c) || document.createElement("canvas");
+      if (!c.__v171) { c.__v171 = 1; c.addEventListener("contextlost", () => { bgCache = null; cacheStats.lost++; }); }
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const g = c.getContext("2d");
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, h);
       drawSky(g, w, h, theme);
       drawFloor(g, battle, theme);
-      bgCache = { key, c };
+      bgCache = { key, c, g };
     }
     ctx.drawImage(bgCache.c, 0, 0);
   }
   function drawArena(ctx, w, h, battle, shopUnits, mode, extra) {
     cam = camera(w, h, mode);
+    cacheHealth();
     const arena = battle ? battle.arena : extra && extra.arena;
     const theme = THEMES[(arena && arena.id) || "bunkers"] || THEMES.bunkers;
     drawStaticBg(ctx, w, h, battle, theme, arena);
@@ -400,26 +403,61 @@
   function clampX(x, bw) { return Math.max(bw / 2 + 6, Math.min(cam.w - bw / 2 - 6, x)); }
 
   // Sprites are pre-scaled once per (unit, height bucket) into small canvases: drawing the 640 px portraits straight every frame is the slowest part of a frame.
+  // v17.1 (tablet fix): cached canvases live in GPU memory. On Android Chrome the GPU backing of a canvas can be dropped (tab in the background,
+  // GPU memory pressure, GPU process restart); per the HTML "context lost" steps the canvas comes back BLANK and no code repainted it, so every
+  // cached sprite drew as nothing while the per-frame drawing (shadows, LV / HP plates) still showed. Now: contextlost listener + isContextLost()
+  // check per use, all caches dropped when the page is shown again, a 1-pixel self-test that rebuilds blanked caches, and the source image as fallback.
   const spriteCache = {};
+  let spriteN = 0, healthI = 0, healthFrame = 0;
+  const cacheStats = { built: 0, dropped: 0, lost: 0, blank: 0, fallback: 0 };
+  function dropCaches(why) {
+    for (const k in spriteCache) delete spriteCache[k];
+    spriteN = 0; bgCache = null; cacheStats.dropped++; cacheStats.last = why;
+  }
+  // every 90 frames test ONE cached canvas (round robin) at a pixel that was opaque when it was built; a blank read means the backing was lost silently.
+  function cacheHealth() {
+    if (++healthFrame < 90) return;
+    healthFrame = 0;
+    try {
+      if (bgCache && bgCache.c.width > 4 && bgCache.g.getImageData(bgCache.c.width >> 1, 2, 1, 1).data[3] < 200) { cacheStats.blank++; dropCaches("bg-blank"); return; }
+      const keys = Object.keys(spriteCache);
+      if (!keys.length) return;
+      const e = spriteCache[keys[healthI++ % keys.length]];
+      if (e.sx >= 0 && e.g.getImageData(e.sx, e.sy, 1, 1).data[3] < 100) { cacheStats.blank++; dropCaches("sprite-blank"); }
+    } catch (err) { dropCaches("read-error"); }
+  }
+  if (global.addEventListener) {
+    global.addEventListener("pageshow", () => dropCaches("pageshow"));
+    if (global.document) global.document.addEventListener("visibilitychange", () => { if (global.document.visibilityState === "visible") dropCaches("visible"); });
+  }
   // v16: which way each portrait looks in its source PNG (-1 = looks left). All new v16 art and front-facing art count as +1 (right).
   const NATIVE_FACE = { "DG-101": -1, "DG-102": -1, "DG-103": -1, "DG-104": -1, "DG-203": -1, "DG-204": -1, "DG-205": -1, "DG-207": -1, "DG-303": -1, "DG-306": -1, "DG-307": -1 };
+  // Sprites are pre-scaled once per (unit, height bucket) into small canvases: drawing the 640 px portraits straight every frame is the slowest part of a frame.
   function sprite(id, tall) {
     const img = images[id];
     if (!img) return null;
     const hb = Math.max(16, Math.round(tall / 4) * 4);
     const key = id + "|" + hb;
-    let c = spriteCache[key];
-    if (!c) {
-      c = document.createElement("canvas");
+    let e = spriteCache[key];
+    if (e && e.g.isContextLost && e.g.isContextLost()) { delete spriteCache[key]; spriteN--; e = null; cacheStats.lost++; }
+    if (!e) {
+      if (spriteN >= 400) dropCaches("cap");
+      const c = document.createElement("canvas");
       c.height = hb;
       c.width = Math.max(1, Math.round(hb * (img.width / img.height)));
       const g = c.getContext("2d");
+      if (!g) { cacheStats.fallback++; return img; } // no 2D context available: draw the (decoded) source image directly
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = "high";
       g.drawImage(img, 0, 0, c.width, c.height);
-      spriteCache[key] = c;
+      let sx = -1;
+      const sy = Math.floor(hb * 0.55);
+      try { const row = g.getImageData(0, sy, c.width, 1).data; for (let i = Math.floor(c.width * 0.3); i < c.width; i++) if (row[i * 4 + 3] > 220) { sx = i; break; } } catch (err) { sx = -1; }
+      c.addEventListener("contextlost", () => { if (spriteCache[key] && spriteCache[key].c === c) { delete spriteCache[key]; spriteN--; } cacheStats.lost++; });
+      e = { c, g, sx, sy };
+      spriteCache[key] = e; spriteN++; cacheStats.built++;
     }
-    return c;
+    return e.c;
   }
 
   const SIEGE_SWING_T = 0.55; // = combat.js SIEGE_SWING
@@ -1411,5 +1449,5 @@
     return best ? best.uid : null;
   }
 
-  global.DigiRender = { setInsets, chipReport: () => ({ chips: chipReport.chips.slice(), heads: chipReport.hard.slice(), bars: barLabelRects.slice() }), unitStatuses, hitUnitAt, loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
+  global.DigiRender = { setInsets, dropCaches, cacheInfo: () => Object.assign({ sprites: spriteN, bg: !!bgCache }, cacheStats), _blankCachesForTest: () => { for (const k in spriteCache) spriteCache[k].g.clearRect(0, 0, spriteCache[k].c.width, spriteCache[k].c.height); if (bgCache) bgCache.g.clearRect(0, 0, bgCache.c.width, bgCache.c.height); }, chipReport: () => ({ chips: chipReport.chips.slice(), heads: chipReport.hard.slice(), bars: barLabelRects.slice() }), unitStatuses, hitUnitAt, loadUnits, drawArena, cellRects, cellPos, project: (x, z, w, h, mode) => { cam = camera(w, h, mode || "battle"); return project(x, z); }, camera };
 })(window);

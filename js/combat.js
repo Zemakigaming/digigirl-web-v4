@@ -31,9 +31,13 @@
   // v13: every unit (battle start and every respawn) charges its skill bar from 0, so the first cast comes at its FULL skill_cd (v12: 0.5 = half).
   const FIRST_CAST = 1;
   const HASTE_CAP = Infinity; // v16 Batomon rule: no cooldown-speed cap (was 4); kept only for the export list. Effective CD floor 0.1 s, see skillHaste.
-  const BASE_START = 1500;
-  const BASE_STEP = 400; // v17: 250 -> 400 per round (12 v 12 fights ended in 5-9 s from round 10 on; now ~11-16 s)
-  function baseFor(round) { return BASE_START + BASE_STEP * (Math.max(1, round) - 1); }
+  // v17.1 base HP grows by a PERCENT per round (Thongchai 2027-01-02 04:27/04:28: flat +400 could not keep up with uncapped late damage).
+  // Was: 1500 + 400 x (round - 1). Now: 800 x 1.28^(round - 1), rounded to 10. 28% matches the measured growth of a normal board's damage on the
+  // base per round (sims, notes/audit_v17/REPORT.md v17.1); 800 at round 1 lets early fights break a base (~77% of fights vs 48% before).
+  const BASE_START = 800;
+  const BASE_GROWTH = 0.28;
+  const BASE_STEP = BASE_GROWTH; // export name kept for old callers; it is a growth rate now, not a flat step
+  function baseFor(round) { return Math.round(BASE_START * Math.pow(1 + BASE_GROWTH, Math.max(1, round) - 1) / 10) * 10; }
   function sideX(side, x) { return side === 0 ? x : W - x; }
   function slotPos(side, row, col, lane) {
     const xs = row === "front" ? FRONT_X : BACK_X;
@@ -922,22 +926,23 @@
       u.pierce = 0;
     }
     if (u.id === "DG-201") troyaReturn(u);
+    // v17.1 nearest target (Thongchai 2027-01-02 04:21): a unit that may hit both the enemy base and enemy units attacks whichever is NEAREST:
+    // distance to the base's front face (a wall across every lane) vs distance to the nearest valid enemy unit (enemy FRONTS only: the back row
+    // behind the base is still not a target for normal attacks). Ties go to the unit. Was: own-lane foe > adjacent-lane cover foe > base.
+    // Exceptions kept: Sledgia (siege) = base only (above); Poison (never damages the base) = units only; taunt / wall / hack / Backdoor above.
+    const near = nearestFront(battle, u, 1 - u.side, 99);
+    const baseOk = u.row === "back" ? u.dtype !== "poison" : !(u.dtype === "poison" && u.kindle <= 0);
     if (u.row === "back") {
-      const t = nearestFront(battle, u, 1 - u.side, rangeOf(u) + 0.5);
-      if (t) return t;
-      if (u.dtype !== "poison" && livingFront(battle, 1 - u.side).length === 0) return baseTarget(u);
+      if (baseOk && (!near || baseFaceDist(u) < dist(u, near))) return baseTarget(u);
+      if (near && dist(u, near) <= rangeOf(u) + 0.5) return near;
       return null;
     }
-    const opp = laneFoe(battle, u);
-    if (opp) return opp;
-    const cover = coverFoe(battle, u);
-    if (cover) return cover;
-    if (u.dtype === "poison" && u.kindle <= 0) {
-      const near = nearestFront(battle, u, 1 - u.side, 99);
-      if (near) return near;
-    }
+    if (!baseOk) return near || baseTarget(u); // poison front: units only (with no enemy front left it walks on; its hits on the base deal 0)
+    if (near && dist(u, near) <= baseFaceDist(u)) return near;
     return baseTarget(u);
   }
+  // v17.1: distance from a unit to the enemy base front face (the x where baseTarget stands; the wall spans every lane, so only x counts).
+  function baseFaceDist(u) { return Math.abs(u.x - sideX(1 - u.side, BASE_X + 0.6)); }
 
   function basic(battle, u, target) {
     let dmg = powOf(u);
@@ -3014,7 +3019,7 @@
     return r;
   }
 
-  const INTERNAL = { SKV, cdCut, cdPct, castBase, applyMaxHp, adjacentAllies, addShield, floatText, kill, powOf, applyBurnUnit, applyPoison, nearestFront, areaDmg, rad, burst, livingFront, shoot, hurtUnit, cast, reviveNow, healUnit, lowestBack, densestFront, respawn, note, oppositeOf, isOff, ulvMult, doRepeats };
-  global.DigiCombat = { GARRISON, DEATH_COST, COVER_R, NEAR_COVER, COVER_DR, BASE_START, BASE_STEP, baseFor, FRONT_MULT, TIMEOUT, W, LANE_Z, BACK_X, BASE_X, FRONT_X,
+  const INTERNAL = { pickTarget, SKV, cdCut, cdPct, castBase, applyMaxHp, adjacentAllies, addShield, floatText, kill, powOf, applyBurnUnit, applyPoison, nearestFront, areaDmg, rad, burst, livingFront, shoot, hurtUnit, cast, reviveNow, healUnit, lowestBack, densestFront, respawn, note, oppositeOf, isOff, ulvMult, doRepeats };
+  global.DigiCombat = { GARRISON, DEATH_COST, COVER_R, NEAR_COVER, COVER_DR, BASE_START, BASE_STEP, BASE_GROWTH, baseFor, FRONT_MULT, TIMEOUT, W, LANE_Z, BACK_X, BASE_X, FRONT_X,
     MAX_UNITS, HASTE_CAP, reviveNow, smOf, teamShield, CMB_K, SKV, skillLvFmt, skillLvRows, get I() { return INTERNAL; }, sideX, slotPos, createBattle, step, simulate, levelMult, ulvMult, unitMult, ULV_IDS, FIRST_LIFE, RESPAWN_GROW, ARENAS, getArena, RELIC_UNIQUE, relicCounts, mulberry, powOf, dmgReduction, hurtUnit, makeBase };
 })(typeof window !== "undefined" ? window : globalThis);
