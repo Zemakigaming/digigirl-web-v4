@@ -4,9 +4,10 @@
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Digigirl v17.1</title>
+  <title>Digigirl v18</title>
   <link rel="stylesheet" href="css/ui17.css" />
   <link rel="stylesheet" href="css/codex17.css" />
+  <link rel="stylesheet" href="css/appendix18.css" />
 </head>
 <body>
   <div id="game">
@@ -14,24 +15,26 @@
     <div id="title" class="screen">
       <div class="titleWrap">
         <div class="titleHero">
-          <div class="logo"><span class="logoMain">DIGIGIRL</span><span class="ver">v17.1</span></div>
+          <div class="logo"><span class="logoMain">DIGIGIRL</span><span class="ver">v18</span></div>
           <p class="tagline">ออโต้แบตเทิลเลอร์ ร้านค้าไม่จับเวลา ซื้อยูนิต รวมตัวซ้ำเพื่อเพิ่มเลเวล แล้วเริ่มรบ · วางได้ 12 ตัว แบ่งแนวหน้า / หลังฐานได้อิสระ</p>
           <div id="profileBrief"></div>
         </div>
         <div class="titleMenu">
           <div class="modeBox"><div class="row" id="modeRow"></div><p id="levelNote" class="dim"></p></div>
           <button class="primary playBtn" id="btnArena"><span class="playIcon">▶</span> เล่น Arena</button>
+          <button class="bookBtn" id="btnCodex" aria-label="สมุดยูนิต · Units"><span class="bkIc">📚</span><span class="bkTx"><b>สมุดยูนิต · Units</b><small id="bookSub">ดูยูนิตครบทุกตัว อ่านท่า ความสามารถ และคำศัพท์</small></span></button>
           <div class="tileRow">
             <button class="tile" id="btnRoom"><span class="tIc">🏠</span><span>ตั้งห้องเล่น</span></button>
-            <button class="tile" id="btnCodex"><span class="tIc">📖</span><span>โคเด็กซ์ยูนิต</span></button>
+            <button class="tile" id="btnHelp"><span class="tIc">📖</span><span>วิธีเล่น · Relic</span></button>
             <button class="tile" id="btnProfile"><span class="tIc">🏅</span><span>โปรไฟล์ &amp; สติกเกอร์</span></button>
           </div>
           <p class="dim menuNote">Arena สู้กับคู่แข่งเอไอ 11 สายที่ได้ทองเท่ากับคุณและซื้อของจริงทุกรอบ จับคู่ตามผลงานแบบบอร์ดผู้เล่นใน Batomon ห้องเล่นเป็นห้องในเครื่องนี้ ผู้เล่นอื่นยังเข้าด้วยรหัสจากเครื่องอื่นไม่ได้ · ความก้าวหน้าถาวรไม่ให้พลังเพิ่มในเกม</p>
         </div>
         <aside class="newsCard">
-          <h3><span class="newsDot"></span>ใหม่ใน v17.1</h3>
+          <h3><span class="newsDot"></span>ใหม่ใน v18</h3>
           <ul class="newsScroll">
-            <li class="newsItem"><b>v17.1:</b> แก้รูปยูนิตบนสนามหายในแท็บเล็ต · การ์ดร้านโชว์รูปเต็มตัวใหญ่ · ยูนิตตีเป้าที่ใกล้ที่สุด (ฐานหรือยูนิต) · HP ฐานโตรอบละ 28%</li>
+            <li class="newsItem"><b>v18:</b> ปรับยูนิต 21 ตัวตามตารางใหม่ · มัลวีน่ายิงแนวหลังทุกตัว · พีโรเลนเผาเลนตรงข้าม (ลุกไหม้) · แม็กเนเทียดึงแล้วตรึง · ซิตาเดลแปลง HP เป็นโล่ · ข้อความสกิลและความสามารถอ่านง่ายขึ้นทุกตัว (มีภาษาอังกฤษ) · ใหม่: สมุดยูนิต ดูยูนิตครบทุกตัวพร้อมคำศัพท์ (ปุ่มบนเมนูและปุ่มในเกม)</li>
+            <li class="newsItem"><b>v17.1:</b> แก้รูปยูนิตบนสนามหายในแท็บเล็ต · การ์ดร้านโชว์รูปเต็มตัวใหญ่ · ยูนิตตีเป้าที่ใกล้ที่สุด (ฐานหรือยูนิต · สเลดเจียตีแต่ฐาน) · HP ฐานโตรอบละ 28%</li>
             <li class="newsItem"><b>กระดาน 12 ช่อง:</b> วางได้ 12 ตัว (หน้า 6 · หลัง 6) · ไม่มีเพดานจำกัดพลัง · ชาร์จสกิลเป็น % ของคูลดาวน์เป้าหมาย</li>
             <li class="newsItem"><b>ความสามารถใหม่ 37 ตัว:</b> ทีม KO · ชีวิตแรกแรงแต่เกิดใหม่อ่อนลง · เกิดใหม่แล้วแรงขึ้น · เลเวลไม่จำกัด · ตีเลนฝั่งตรงข้าม</li>
             <li class="newsItem"><b>ยูนิตใหม่ สเลดเจีย:</b> สาวค้อนเดินช้าที่สุด ไม่สนยูนิต เดินไปทุบฐานอย่างเดียว</li>
@@ -60,6 +63,7 @@
       <div id="sysBtns">
         <button id="btnPause" class="hidden iconBtn">หยุดชั่วคราว</button>
         <button id="btnSpeed" class="hidden iconBtn">ความเร็ว x1</button>
+        <button id="btnBook" class="iconBtn bookIn" aria-label="สมุดยูนิต" title="สมุดยูนิต · Units">📚 <span>สมุดยูนิต</span></button>
         <button id="btnLegend" class="iconBtn" aria-label="ป้ายสถานะ" title="ป้ายสถานะ">?</button>
         <button id="btnMenu" class="iconBtn">เมนู</button>
       </div>
@@ -118,6 +122,7 @@
     </div>
     <div id="profile"></div>
     <div id="codex"></div>
+    <div id="appendix"></div>
     <div id="unitTip" role="tooltip"></div>
     <img id="dragGhost" alt="" />
   </div>
@@ -133,6 +138,8 @@
   <script src="js/relicicons.js"></script>
   <script src="js/render.js"></script>
   <script src="js/codex.js"></script>
+  <script src="js/appendixdata.js"></script>
+  <script src="js/appendix.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@
    "pow": 28,
    "hp": 778,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 4.2 วิ): ได้โล่ 150/300/600 นาน 4 วิ ยั่วยุศัตรูหน้ารัศมี 4/5.6/8 ม. 2/2.5/3 วิ · ขณะมีโล่ ศัตรูหน้าในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: โล่เพื่อนเลือดน้อย",
+   "skill": "ใช้ท่า (CD 4.2 วิ): ได้โล่ 150/300/600 นาน 4 วิ และยั่วยุศัตรูแนวหน้าในรัศมี 4/5.6/8 ม. นาน 2/2.5/3 วิ · ขณะมีโล่ ศัตรูในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: ให้โล่เพื่อนที่เลือดน้อยสุด",
    "passive": "—",
    "upgrade": "LV2: โล่ 300, ยั่วยุนาน 2.5, รัศมียั่วยุ (ยืนหน้า) 5.6, เป้ายั่วยุ (ยืนหลังฐาน) 2 · LV3: โล่ 600, ยั่วยุนาน 3, รัศมียั่วยุ (ยืนหน้า) 8, เป้ายั่วยุ (ยืนหลังฐาน) 4",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -30,7 +30,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 4.2 วิ): ได้โล่ 150/300/600 นาน 4 วิ ยั่วยุศัตรูหน้ารัศมี 4/5.6/8 ม. 2/2.5/3 วิ · ขณะมีโล่ ศัตรูหน้าในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: โล่เพื่อนเลือดน้อย",
+   "skill_short": "ใช้ท่า (CD 4.2 วิ): ได้โล่ 150/300/600 นาน 4 วิ และยั่วยุศัตรูแนวหน้าในรัศมี 4/5.6/8 ม. นาน 2/2.5/3 วิ · ขณะมีโล่ ศัตรูในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: ให้โล่เพื่อนที่เลือดน้อยสุด",
    "skill_old_cd": 8,
    "skill_mult": 0.363,
    "pow_v12": 36,
@@ -86,34 +86,16 @@
      "why": "single-target taunt flare: targets 1 -> 2 -> 4 (limited by enemy fronts present)"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ได้โล่ {shield} นาน 4 วิ ยั่วยุศัตรูหน้ารัศมี {taunt_r} ม. {taunt_dur} วิ · ขณะมีโล่ ศัตรูหน้าในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: โล่เพื่อนเลือดน้อย",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ได้โล่ {shield} นาน 4 วิ และยั่วยุศัตรูแนวหน้าในรัศมี {taunt_r} ม. นาน {taunt_dur} วิ · ขณะมีโล่ ศัตรูในเลนเดียวกันเดินผ่านไม่ได้ · หลังท่า: ให้โล่เพื่อนที่เลือดน้อยสุด",
    "skill_lits": [
     {
      "n": "4 วิ",
      "file": "js/combat.js",
      "re": "addShield\\(u, SKV\\(u, \"shield\"\\), 4\\)"
-    },
-    {
-     "n": "2 ตัว",
-     "file": "js/economy.js",
-     "re": "fastMergeSpecies\\(id\\)\\) return 2;"
-    },
-    {
-     "n": "LV4",
-     "file": "js/combat.js",
-     "re": "x >= 3 \\? 4\\.8 \\* Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "2.05",
-     "file": "js/combat.js",
-     "re": "Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "×2",
-     "file": "js/combat.js",
-     "re": "isPow \\? Math\\.pow\\(2, Lv - 3\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Gain a {shield} Shield for 4s and Taunt front enemies within {taunt_r}m for {taunt_dur}s. While Shielded, enemies in this lane can't walk past. Combo: Shield the lowest-HP ally.",
+   "skill_short_en": "Skill (CD 4.2s): Gain a 150/300/600 Shield for 4s and Taunt front enemies within 4/5.6/8m for 2/2.5/3s. While Shielded, enemies in this lane can't walk past. Combo: Shield the lowest-HP ally."
   },
   {
    "id": "DG-102",
@@ -132,7 +114,7 @@
    "pow": 34,
    "hp": 196,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 9.5 วิ): ตีครั้งถัดไปเล็งศัตรูหน้า HP% ต่ำสุด 1/2/4 ตัว ตัวละ 250/300/350% POW · ตัวที่รอดแต่ HP ต่ำกว่า 30/50/50% ถูกปลิด · หลังท่า: ยิงเพิ่มตัวเลือดน้อย",
+   "skill": "ใช้ท่า (CD 9.5 วิ): นัดถัดไปยิงศัตรูแนวหน้าที่ HP% ต่ำสุด 1/2/4 ตัว ตัวละ 250/300/350% POW · ถ้ายังไม่ตายแต่ HP เหลือต่ำกว่า 30/50/50% ตายทันที · LV3: ฆ่าได้ ชาร์จท่าตัวเอง 50%",
    "passive": "—",
    "upgrade": "LV2: ดาเมจนัดเล็ง 300, ปลิดเมื่อ HP ต่ำกว่า 50, เป้านัดเล็ง 2 · LV3: ดาเมจนัดเล็ง 350, เป้านัดเล็ง 4, ฆ่าได้ ชาร์จท่าตัวเอง 50",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -144,7 +126,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า (CD 9.5 วิ): ตีครั้งถัดไปเล็งศัตรูหน้า HP% ต่ำสุด 1/2/4 ตัว ตัวละ 250/300/350% POW · ตัวที่รอดแต่ HP ต่ำกว่า 30/50/50% ถูกปลิด · หลังท่า: ยิงเพิ่มตัวเลือดน้อย",
+   "skill_short": "ใช้ท่า (CD 9.5 วิ): นัดถัดไปยิงศัตรูแนวหน้าที่ HP% ต่ำสุด 1/2/4 ตัว ตัวละ 250/300/350% POW · ถ้ายังไม่ตายแต่ HP เหลือต่ำกว่า 30/50/50% ตายทันที · LV3: ฆ่าได้ ชาร์จท่าตัวเอง 50%",
    "skill_old_cd": 10,
    "skill_mult": 0.701,
    "pow_v12": 48,
@@ -204,14 +186,16 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ตีครั้งถัดไปเล็งศัตรูหน้า HP% ต่ำสุด {hs_n} ตัว ตัวละ {hs_mult}% POW · ตัวที่รอดแต่ HP ต่ำกว่า {exec_pct}% ถูกปลิด · หลังท่า: ยิงเพิ่มตัวเลือดน้อย",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): นัดถัดไปยิงศัตรูแนวหน้าที่ HP% ต่ำสุด {hs_n} ตัว ตัวละ {hs_mult}% POW · ถ้ายังไม่ตายแต่ HP เหลือต่ำกว่า {exec_pct}% ตายทันที · LV3: ฆ่าได้ ชาร์จท่าตัวเอง 50%",
    "skill_lits": [
     {
-     "n": "1 ชิ้น",
-     "file": "js/arch.js",
-     "re": "info\\.giveRelic && info\\.giveRelic\\(stage\\)"
+     "n": "50%",
+     "file": "units.json",
+     "re": "\"k\": \"hs_refund\",[\\s\\S]{0,200}?\"v\": \\[\\s*0,\\s*0,\\s*0\\.5"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Next shot hits the {hs_n} lowest-HP% front enemies for {hs_mult}% POW each. Survivors below {exec_pct}% HP are executed. LV3: on kill, charge own skill 50%.",
+   "skill_short_en": "Skill (CD 9.5s): Next shot hits the 1/2/4 lowest-HP% front enemies for 250/300/350% POW each. Survivors below 30/50/50% HP are executed. LV3: on kill, charge own skill 50%."
   },
   {
    "id": "DG-103",
@@ -230,7 +214,7 @@
    "pow": 22,
    "hp": 654,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 3.5 วิ): พุ่งหน้า 5/6/6 ม. ทิ้งรอยไฟ 3/4/5 วิ ศัตรูบนรอยติด Burn · ตีแรกของแต่ละชีวิตทำ 200/200/250% POW · หลังท่า: จุด Burn ศัตรูใกล้",
+   "skill": "ใช้ท่า (CD 3.5 วิ): พุ่งไปข้างหน้า 5/6/6 ม. ทิ้งรอยไฟ 3/4/5 วิ ศัตรูที่เหยียบติด Burn · ตีแรกของแต่ละชีวิตทำ 200/200/250% POW · หลังท่า: จุด Burn ศัตรูใกล้สุด",
    "passive": "—",
    "upgrade": "LV2: ระยะพุ่ง 6, รอยไฟนาน 4 · LV3: ตีครั้งแรกของแต่ละชีวิต 250, รอยไฟนาน 5",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -242,7 +226,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 3.5 วิ): พุ่งหน้า 5/6/6 ม. ทิ้งรอยไฟ 3/4/5 วิ ศัตรูบนรอยติด Burn · ตีแรกของแต่ละชีวิตทำ 200/200/250% POW · หลังท่า: จุด Burn ศัตรูใกล้",
+   "skill_short": "ใช้ท่า (CD 3.5 วิ): พุ่งไปข้างหน้า 5/6/6 ม. ทิ้งรอยไฟ 3/4/5 วิ ศัตรูที่เหยียบติด Burn · ตีแรกของแต่ละชีวิตทำ 200/200/250% POW · หลังท่า: จุด Burn ศัตรูใกล้สุด",
    "skill_old_cd": 9,
    "skill_mult": 0.382,
    "pow_v12": 24,
@@ -287,8 +271,10 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พุ่งหน้า {dash} ม. ทิ้งรอยไฟ {trail_t} วิ ศัตรูบนรอยติด Burn · ตีแรกของแต่ละชีวิตทำ {first_hit}% POW · หลังท่า: จุด Burn ศัตรูใกล้",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พุ่งไปข้างหน้า {dash} ม. ทิ้งรอยไฟ {trail_t} วิ ศัตรูที่เหยียบติด Burn · ตีแรกของแต่ละชีวิตทำ {first_hit}% POW · หลังท่า: จุด Burn ศัตรูใกล้สุด",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Dash {dash}m, leaving a fire trail for {trail_t}s that Burns enemies on it. First hit each life deals {first_hit}% POW. Combo: Burn the nearest enemy.",
+   "skill_short_en": "Skill (CD 3.5s): Dash 5/6/6m, leaving a fire trail for 3/4/5s that Burns enemies on it. First hit each life deals 200/200/250% POW. Combo: Burn the nearest enemy."
   },
   {
    "id": "DG-104",
@@ -307,7 +293,7 @@
    "pow": 31,
    "hp": 259,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 3.8 วิ): เพื่อนช่องติดกันชาร์จท่า 15/30/60% ของ CD เต็มตัวนั้น · ไม่มีเพื่อนติดกัน: FR +10/20/40% นาน 4 วิ · หลังท่า: ชาร์จเพื่อนในเลน",
+   "skill": "ใช้ท่า (CD 3.8 วิ): เพื่อนช่องติดกันชาร์จท่า 15/30/60% ของ CD เต็ม · ไม่มีเพื่อนติดกัน: ตัวเอง FR +10/20/40% นาน 4 วิ · หลังท่า: ชาร์จท่าเพื่อนในเลน",
    "passive": "—",
    "upgrade": "LV2: ชาร์จท่าเพื่อนข้างเคียง (ของ CD เต็ม) 30, ไม่มีเพื่อน FR เพิ่ม 20 · LV3: ชาร์จท่าเพื่อนข้างเคียง (ของ CD เต็ม) 60, ไม่มีเพื่อน FR เพิ่ม 40",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -320,7 +306,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 3.8 วิ): เพื่อนช่องติดกันชาร์จท่า 15/30/60% ของ CD เต็มตัวนั้น · ไม่มีเพื่อนติดกัน: FR +10/20/40% นาน 4 วิ · หลังท่า: ชาร์จเพื่อนในเลน",
+   "skill_short": "ใช้ท่า (CD 3.8 วิ): เพื่อนช่องติดกันชาร์จท่า 15/30/60% ของ CD เต็ม · ไม่มีเพื่อนติดกัน: ตัวเอง FR +10/20/40% นาน 4 วิ · หลังท่า: ชาร์จท่าเพื่อนในเลน",
    "skill_old_cd": 10,
    "skill_mult": 0.391,
    "pow_v12": 36,
@@ -357,14 +343,16 @@
     }
    ],
    "gives_charge": true,
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนช่องติดกันชาร์จท่า {cd_cut}% ของ CD เต็มตัวนั้น · ไม่มีเพื่อนติดกัน: FR +{solo_fr}% นาน 4 วิ · หลังท่า: ชาร์จเพื่อนในเลน",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนช่องติดกันชาร์จท่า {cd_cut}% ของ CD เต็ม · ไม่มีเพื่อนติดกัน: ตัวเอง FR +{solo_fr}% นาน 4 วิ · หลังท่า: ชาร์จท่าเพื่อนในเลน",
    "skill_lits": [
     {
      "n": "4 วิ",
      "file": "js/combat.js",
      "re": "u\\.frSoloT = 4;"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Adjacent allies charge {cd_cut}% of their full CD. No adjacent ally: gain +{solo_fr}% FR for 4s. Combo: charge a lane ally.",
+   "skill_short_en": "Skill (CD 3.8s): Adjacent allies charge 15/30/60% of their full CD. No adjacent ally: gain +10/20/40% FR for 4s. Combo: charge a lane ally."
   },
   {
    "id": "DG-105",
@@ -383,7 +371,7 @@
    "pow": 35,
    "hp": 882,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 4 วิ): ตี 3/4/5 ครั้งถัดไปใส่พิษ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด 1/1/2 ตัวใน 4 ม. · หลังท่า: พิษ 2 ตัวใกล้สุด",
+   "skill": "ใช้ท่า (CD 4 วิ): 3/4/5 ครั้งถัดไปที่ตี ใส่พิษครั้งละ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด 1/1/2 ตัวในรัศมี 4 ม. · หลังท่า: ใส่พิษ 2 ตัวที่ใกล้สุด",
    "passive": "—",
    "upgrade": "LV2: ตีติดพิษ 4 · LV3: ตีติดพิษ 5, พิษย้ายต่อ (ตัว) 2",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -395,7 +383,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 4 วิ): ตี 3/4/5 ครั้งถัดไปใส่พิษ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด 1/1/2 ตัวใน 4 ม. · หลังท่า: พิษ 2 ตัวใกล้สุด",
+   "skill_short": "ใช้ท่า (CD 4 วิ): 3/4/5 ครั้งถัดไปที่ตี ใส่พิษครั้งละ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด 1/1/2 ตัวในรัศมี 4 ม. · หลังท่า: ใส่พิษ 2 ตัวที่ใกล้สุด",
    "skill_old_cd": 10,
    "skill_mult": 0.498,
    "pow_v12": 35,
@@ -426,7 +414,7 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ตี {infect_n} ครั้งถัดไปใส่พิษ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด {spread_n} ตัวใน 4 ม. · หลังท่า: พิษ 2 ตัวใกล้สุด",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): {infect_n} ครั้งถัดไปที่ตี ใส่พิษครั้งละ 3 ชั้น · ศัตรูติดพิษตาย: พิษย้ายไปศัตรูใกล้สุด {spread_n} ตัวในรัศมี 4 ม. · หลังท่า: ใส่พิษ 2 ตัวที่ใกล้สุด",
    "skill_lits": [
     {
      "n": "3 ชั้น",
@@ -443,7 +431,9 @@
      "file": "js/combat.js",
      "re": "case \"DG-105\": near\\(2\\)\\.forEach\\(\\(o\\) => applyPoison\\(o, 2 \\+ plus, u\\)\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Next {infect_n} hits apply 3 Poison each. When a Poisoned enemy dies, its Poison jumps to {spread_n} nearest enemies within 4m. Combo: Poison the 2 nearest enemies.",
+   "skill_short_en": "Skill (CD 4s): Next 3/4/5 hits apply 3 Poison each. When a Poisoned enemy dies, its Poison jumps to 1/1/2 nearest enemies within 4m. Combo: Poison the 2 nearest enemies."
   },
   {
    "id": "DG-106",
@@ -462,7 +452,7 @@
    "pow": 64,
    "hp": 410,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 4.5 วิ): ยิงกระสุนหนัก 1200/2400/4800% POW ใส่ศัตรูหน้าใกล้สุด (รัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรู POW สูง",
+   "skill": "ใช้ท่า (CD 4.5 วิ): ยิงกระสุนหนัก 1200/2400/4800% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด (ระเบิดรัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรูที่ POW สูงสุด",
    "passive": "—",
    "upgrade": "LV2: กระสุนหนัก 2400 · LV3: กระสุนหนัก 4800",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -474,7 +464,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 4.5 วิ): ยิงกระสุนหนัก 1200/2400/4800% POW ใส่ศัตรูหน้าใกล้สุด (รัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรู POW สูง",
+   "skill_short": "ใช้ท่า (CD 4.5 วิ): ยิงกระสุนหนัก 1200/2400/4800% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด (ระเบิดรัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรูที่ POW สูงสุด",
    "skill_old_cd": 12,
    "skill_mult": 1.164,
    "pow_v12": 32,
@@ -497,7 +487,7 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงกระสุนหนัก {shell_mult}% POW ใส่ศัตรูหน้าใกล้สุด (รัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรู POW สูง",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงกระสุนหนัก {shell_mult}% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด (ระเบิดรัศมี 2 ม.) แล้วตัวเองถูกน็อก · หลังท่า: มาร์กศัตรูที่ POW สูงสุด",
    "skill_lits": [
     {
      "n": "2 ม.",
@@ -509,7 +499,9 @@
      "file": "js/arch.js",
      "re": "case \"boomNear\": \\{ const t0 = I\\(\\)\\.nearestFront\\(battle, u, 1 - side, 99\\); if \\(t0\\) \\{ I\\(\\)\\.areaDmg\\(battle, u, t0\\.x, t0\\.z, I\\(\\)\\.rad\\(u, 2\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire a heavy shell for {shell_mult}% POW at the nearest front enemy (2m blast), then Knock Out self. Combo: Mark the highest-POW enemy.",
+   "skill_short_en": "Skill (CD 4.5s): Fire a heavy shell for 1200/2400/4800% POW at the nearest front enemy (2m blast), then Knock Out self. Combo: Mark the highest-POW enemy."
   },
   {
    "id": "DG-107",
@@ -528,7 +520,7 @@
    "pow": 42,
    "hp": 769,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 6 วิ): เพื่อนในเลนเดียวกันได้ POW +12/24/48% นาน 4/4/5 วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +20/40/80% · หลังท่า: POW เพื่อนที่มีโล่",
+   "skill": "ใช้ท่า (CD 6 วิ): เพื่อนในเลนเดียวกันได้ POW +12/24/48% นาน 4/4/5 วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +20/40/80% · หลังท่า: เพิ่ม POW เพื่อนที่มีโล่",
    "passive": "—",
    "upgrade": "LV2: POW เพื่อนในเลนเพิ่ม 24, ไม่มีเพื่อน POW ตัวเองเพิ่ม 40 · LV3: POW เพื่อนในเลนเพิ่ม 48, นาน 5, ไม่มีเพื่อน POW ตัวเองเพิ่ม 80",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -540,7 +532,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า (CD 6 วิ): เพื่อนในเลนเดียวกันได้ POW +12/24/48% นาน 4/4/5 วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +20/40/80% · หลังท่า: POW เพื่อนที่มีโล่",
+   "skill_short": "ใช้ท่า (CD 6 วิ): เพื่อนในเลนเดียวกันได้ POW +12/24/48% นาน 4/4/5 วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +20/40/80% · หลังท่า: เพิ่ม POW เพื่อนที่มีโล่",
    "skill_old_cd": 9,
    "skill_mult": 0.735,
    "pow_v12": 42,
@@ -585,8 +577,10 @@
      "why": "alternative branch (no lane mate) is the whole skill; doubles per level"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนในเลนเดียวกันได้ POW +{pow_buff}% นาน {buff_t} วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +{solo_pow}% · หลังท่า: POW เพื่อนที่มีโล่",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนในเลนเดียวกันได้ POW +{pow_buff}% นาน {buff_t} วิ · ไม่มีเพื่อนในเลน: ตัวเองได้ POW +{solo_pow}% · หลังท่า: เพิ่ม POW เพื่อนที่มีโล่",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Lane allies gain +{pow_buff}% POW for {buff_t}s. No lane ally: gain +{solo_pow}% POW. Combo: buff POW of a Shielded ally.",
+   "skill_short_en": "Skill (CD 6s): Lane allies gain +12/24/48% POW for 4/4/5s. No lane ally: gain +20/40/80% POW. Combo: buff POW of a Shielded ally."
   },
   {
    "id": "DG-108",
@@ -605,7 +599,7 @@
    "pow": 31,
    "hp": 660,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 7 วิ): ยิงระเบิดเพลิง 150/300/600% POW ใส่ศัตรูหน้าใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
+   "skill": "ใช้ท่า (CD 7 วิ): ยิงระเบิดเพลิง 150/300/600% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวที่โดนติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
    "passive": "—",
    "upgrade": "LV2: ลูกระเบิดเพลิง 300 · LV3: ลูกระเบิดเพลิง 600",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -617,7 +611,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า (CD 7 วิ): ยิงระเบิดเพลิง 150/300/600% POW ใส่ศัตรูหน้าใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
+   "skill_short": "ใช้ท่า (CD 7 วิ): ยิงระเบิดเพลิง 150/300/600% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวที่โดนติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
    "skill_old_cd": 10,
    "skill_mult": 0.387,
    "pow_v12": 30,
@@ -640,19 +634,16 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงระเบิดเพลิง {shell}% POW ใส่ศัตรูหน้าใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงระเบิดเพลิง {shell}% POW ใส่ศัตรูแนวหน้าที่ใกล้สุด กระจายรอบเป้า 2 ม. ทุกตัวที่โดนติด Burn · หลังท่า: ใส่ Burn ฐานศัตรู",
    "skill_lits": [
     {
      "n": "2 ม.",
      "file": "js/combat.js",
      "re": "splash\\(battle, u, t, p \\* SKV\\(u, \"shell\"\\), 2, \"skill\", \"fire\", true\\)"
-    },
-    {
-     "n": "1 ตัว",
-     "file": "js/arch.js",
-     "re": "u\\.archHaste \\+= n \\* v / 100"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Lob a firebomb at the nearest front enemy for {shell}% POW in 2m; all hit are Burned. Combo: Burn the enemy base.",
+   "skill_short_en": "Skill (CD 7s): Lob a firebomb at the nearest front enemy for 150/300/600% POW in 2m; all hit are Burned. Combo: Burn the enemy base."
   },
   {
    "id": "DG-109",
@@ -671,7 +662,7 @@
    "pow": 55,
    "hp": 400,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 5.5 วิ): ยิงศัตรูหน้า POW สูงสุดในเลน 190/260/340% + พิษ 3 ชั้น เป้ารับดาเมจ +10/20/40% 4 วิ · ไม่มีในเลน: เลือกทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูพิษ",
+   "skill": "ใช้ท่า (CD 5.5 วิ): ยิงศัตรูแนวหน้า POW สูงสุดในเลน 190/260/340% POW + พิษ 3 ชั้น เป้ารับดาเมจ +10/20/40% นาน 4 วิ · ไม่มีศัตรูในเลน: เลือกจากทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูที่ติดพิษ",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ 260, เป้ารับดาเมจเพิ่ม 20 · LV3: ดาเมจ 340, เป้ารับดาเมจเพิ่ม 40",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -683,7 +674,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า (CD 5.5 วิ): ยิงศัตรูหน้า POW สูงสุดในเลน 190/260/340% + พิษ 3 ชั้น เป้ารับดาเมจ +10/20/40% 4 วิ · ไม่มีในเลน: เลือกทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูพิษ",
+   "skill_short": "ใช้ท่า (CD 5.5 วิ): ยิงศัตรูแนวหน้า POW สูงสุดในเลน 190/260/340% POW + พิษ 3 ชั้น เป้ารับดาเมจ +10/20/40% นาน 4 วิ · ไม่มีศัตรูในเลน: เลือกจากทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูที่ติดพิษ",
    "skill_old_cd": 11,
    "skill_mult": 1.697,
    "pow_v12": 37,
@@ -717,7 +708,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงศัตรูหน้า POW สูงสุดในเลน {dmg}% + พิษ 3 ชั้น เป้ารับดาเมจ +{vuln}% 4 วิ · ไม่มีในเลน: เลือกทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูพิษ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงศัตรูแนวหน้า POW สูงสุดในเลน {dmg}% POW + พิษ 3 ชั้น เป้ารับดาเมจ +{vuln}% นาน 4 วิ · ไม่มีศัตรูในเลน: เลือกจากทุกเลน พิษ 2 ชั้น · หลังท่า: ชะลอท่าศัตรูที่ติดพิษ",
    "skill_lits": [
     {
      "n": "3 ชั้น",
@@ -734,7 +725,9 @@
      "file": "js/combat.js",
      "re": "t\\.vuln = Math\\.max\\(t\\.vuln, 4\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Shoot the highest-POW front enemy in lane for {dmg}% POW + 3 Poison; it takes +{vuln}% damage for 4s. None in lane: pick from all lanes, 2 Poison. Combo: slow Poisoned enemies' skills.",
+   "skill_short_en": "Skill (CD 5.5s): Shoot the highest-POW front enemy in lane for 190/260/340% POW + 3 Poison; it takes +10/20/40% damage for 4s. None in lane: pick from all lanes, 2 Poison. Combo: slow Poisoned enemies' skills."
   },
   {
    "id": "DG-110",
@@ -753,7 +746,7 @@
    "pow": 33,
    "hp": 822,
    "cost": 3,
-   "skill": "ใช้ท่า (CD 8.5 วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + 30/35/40% ต่อเพื่อนข้างเคียง 1 ตัว · ไม่มีเพื่อนข้างเคียง: โล่ 100/200/400 นาน 5 วิ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill": "ใช้ท่า (CD 8.5 วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + 30/35/40% POW ต่อเพื่อนช่องติดกัน 1 ตัว · ไม่มีเพื่อนติดกัน: ได้โล่ 100/200/400 นาน 5 วิ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "passive": "—",
    "upgrade": "LV2: ต่อเพื่อนข้างเคียง 35, โล่ (ไม่มีเพื่อน) 200 · LV3: ต่อเพื่อนข้างเคียง 40, โล่ (ไม่มีเพื่อน) 400",
    "tierLabel": "ระดับ 1 · ทั่วไป",
@@ -765,7 +758,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า (CD 8.5 วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + 30/35/40% ต่อเพื่อนข้างเคียง 1 ตัว · ไม่มีเพื่อนข้างเคียง: โล่ 100/200/400 นาน 5 วิ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill_short": "ใช้ท่า (CD 8.5 วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + 30/35/40% POW ต่อเพื่อนช่องติดกัน 1 ตัว · ไม่มีเพื่อนติดกัน: ได้โล่ 100/200/400 นาน 5 วิ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_old_cd": 10,
    "skill_mult": 1.345,
    "pow_v12": 32,
@@ -797,7 +790,7 @@
      "cls": "B"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + {coef}% ต่อเพื่อนข้างเคียง 1 ตัว · ไม่มีเพื่อนข้างเคียง: โล่ {shield} นาน 5 วิ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ระเบิดรอบตัว 2.5 ม. 120% POW + {coef}% POW ต่อเพื่อนช่องติดกัน 1 ตัว · ไม่มีเพื่อนติดกัน: ได้โล่ {shield} นาน 5 วิ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_lits": [
     {
      "n": "2.5 ม.",
@@ -824,7 +817,9 @@
      "file": "js/arch.js",
      "re": "const o = cand\\[0\\];"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Blast 2.5m around self for 120% POW +{coef}% per adjacent ally. No adjacent ally: gain a {shield} Shield for 5s. Combo: blast Marked enemies.",
+   "skill_short_en": "Skill (CD 8.5s): Blast 2.5m around self for 120% POW +30/35/40% per adjacent ally. No adjacent ally: gain a 100/200/400 Shield for 5s. Combo: blast Marked enemies."
   },
   {
    "id": "DG-201",
@@ -843,7 +838,7 @@
    "pow": 41,
    "hp": 933,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 6.5 วิ): วาร์ปหลังศัตรู ตี 3/4/5 ครั้งใส่แนวหลัง HP ต่ำสุด 150/175/225% + พิษ 3/4/6 ชั้น · ไม่มีแนวหลัง: ยิงหน้า HP สูงสุด 220/265/320% + พิษ 4/5/6 ชั้น",
+   "skill": "ใช้ท่า (CD 6.5 วิ): วาร์ปไปหลังศัตรู ตีแนวหลังที่ HP ต่ำสุด 3/4/5 ครั้ง ครั้งละ 150/175/225% POW + พิษ 3/4/6 ชั้น · ไม่มีแนวหลัง: ตีแนวหน้าที่ HP สูงสุด 220/265/320% POW + พิษ 4/5/6 ชั้น",
    "passive": "—",
    "upgrade": "LV2: ดาเมจแนวหลัง 175, ยิงแนวหลัง (นัด) 4, พิษแนวหลัง 4, ดาเมจแนวหน้า 265, พิษแนวหน้า 5 · LV3: ดาเมจแนวหลัง 225, ยิงแนวหลัง (นัด) 5, พิษแนวหลัง 6, ดาเมจแนวหน้า 320, พิษแนวหน้า 6",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -855,7 +850,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า (CD 6.5 วิ): วาร์ปหลังศัตรู ตี 3/4/5 ครั้งใส่แนวหลัง HP ต่ำสุด 150/175/225% + พิษ 3/4/6 ชั้น · ไม่มีแนวหลัง: ยิงหน้า HP สูงสุด 220/265/320% + พิษ 4/5/6 ชั้น",
+   "skill_short": "ใช้ท่า (CD 6.5 วิ): วาร์ปไปหลังศัตรู ตีแนวหลังที่ HP ต่ำสุด 3/4/5 ครั้ง ครั้งละ 150/175/225% POW + พิษ 3/4/6 ชั้น · ไม่มีแนวหลัง: ตีแนวหน้าที่ HP สูงสุด 220/265/320% POW + พิษ 4/5/6 ชั้น",
    "skill_old_cd": 12,
    "skill_mult": 0.35,
    "pow_v12": 59,
@@ -921,24 +916,10 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): วาร์ปหลังศัตรู ตี {bd_n} ครั้งใส่แนวหลัง HP ต่ำสุด {bd_mult}% + พิษ {bd_poison} ชั้น · ไม่มีแนวหลัง: ยิงหน้า HP สูงสุด {fb_mult}% + พิษ {fb_poison} ชั้น",
-   "skill_lits": [
-    {
-     "n": "LV4",
-     "file": "js/combat.js",
-     "re": "x >= 3 \\? 4\\.8 \\* Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "2.05",
-     "file": "js/combat.js",
-     "re": "Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "×2",
-     "file": "js/combat.js",
-     "re": "isPow \\? Math\\.pow\\(2, Lv - 3\\)"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): วาร์ปไปหลังศัตรู ตีแนวหลังที่ HP ต่ำสุด {bd_n} ครั้ง ครั้งละ {bd_mult}% POW + พิษ {bd_poison} ชั้น · ไม่มีแนวหลัง: ตีแนวหน้าที่ HP สูงสุด {fb_mult}% POW + พิษ {fb_poison} ชั้น",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Warp behind enemies and hit the lowest-HP backliner {bd_n} times for {bd_mult}% POW + {bd_poison} Poison. No backliner: hit the highest-HP front enemy for {fb_mult}% POW + {fb_poison} Poison.",
+   "skill_short_en": "Skill (CD 6.5s): Warp behind enemies and hit the lowest-HP backliner 3/4/5 times for 150/175/225% POW + 3/4/6 Poison. No backliner: hit the highest-HP front enemy for 220/265/320% POW + 4/5/6 Poison."
   },
   {
    "id": "DG-202",
@@ -949,7 +930,7 @@
    "row_key": "back",
    "type": "พิษ",
    "type_key": "poison",
-   "role": "ดีบัฟ ลดพลังตัวเก่งศัตรู",
+   "role": "ยิงพิษใส่ศัตรูแนวหลังทุกตัว",
    "range": 10,
    "spd": 2,
    "fr": 1,
@@ -957,9 +938,9 @@
    "pow": 29,
    "hp": 480,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 4.4 วิ): ยิง 3 นัดใส่ศัตรูหน้าใกล้สุด นัดละ 60/120/240% POW · หลังท่า: ใส่พิษศัตรูแนวหลัง",
+   "skill": "ใช้ท่า (CD 4.4 วิ): ยิงศัตรูแนวหลังทุกตัว ตัวละ 60/120/240% POW + พิษ 2/3/5 ชั้น · ไม่มีแนวหลัง: ยิงแนวหน้าที่ใกล้สุดแทน",
    "passive": "—",
-   "upgrade": "LV2: ดาเมจต่อนัด 120 · LV3: ดาเมจต่อนัด 240",
+   "upgrade": "LV2: ดาเมจต่อตัว 120, พิษ 3 · LV3: ดาเมจต่อตัว 240, พิษ 5",
    "tierLabel": "ระดับ 2 · หายาก",
    "special_th": "ซ่อมด่วนรัวกระสุน",
    "normal": "ยิงไกลใส่ศัตรูแนวหน้าที่ใกล้สุดในระยะ ดาเมจพิษ = POW + พิษ 1 สแต็ก · FR 1.0",
@@ -969,7 +950,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 4.4 วิ): ยิง 3 นัดใส่ศัตรูหน้าใกล้สุด นัดละ 60/120/240% POW · หลังท่า: ใส่พิษศัตรูแนวหลัง",
+   "skill_short": "ใช้ท่า (CD 4.4 วิ): ยิงศัตรูแนวหลังทุกตัว ตัวละ 60/120/240% POW + พิษ 2/3/5 ชั้น · ไม่มีแนวหลัง: ยิงแนวหน้าที่ใกล้สุดแทน",
    "skill_old_cd": 8,
    "skill_mult": 1.7,
    "pow_v12": 22,
@@ -979,42 +960,34 @@
    "skill_lv": [
     {
      "k": "dmg",
-     "th": "ดาเมจต่อนัด",
+     "th": "ดาเมจต่อตัว",
      "v": [
       0.6,
       1.2,
       2.4,
       4.8
      ],
-     "u": "% POW",
+     "u": "%",
      "cls": "V",
      "pct": true,
-     "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
+     "why": "v18 Sheet: 60/120/240% per back-row target (value kept from v17; x2 per level beyond LV3 still applies via ULV_POW_KEYS)"
+    },
+    {
+     "k": "poison",
+     "th": "พิษ",
+     "v": [
+      2,
+      3,
+      5
+     ],
+     "u": " ชั้น",
+     "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิง 3 นัดใส่ศัตรูหน้าใกล้สุด นัดละ {dmg}% POW · หลังท่า: ใส่พิษศัตรูแนวหลัง",
-   "skill_lits": [
-    {
-     "n": "3 นัด",
-     "file": "js/combat.js",
-     "re": "u\\.id === \"DG-202\"\\) \\{[\\s\\S]{0,260}?for \\(let i = 0; i < 3; i\\+\\+\\)"
-    },
-    {
-     "n": "LV4",
-     "file": "js/combat.js",
-     "re": "x >= 3 \\? 4\\.8 \\* Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "2.05",
-     "file": "js/combat.js",
-     "re": "Math\\.pow\\(2\\.05, x - 3\\)"
-    },
-    {
-     "n": "×2",
-     "file": "js/combat.js",
-     "re": "isPow \\? Math\\.pow\\(2, Lv - 3\\)"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงศัตรูแนวหลังทุกตัว ตัวละ {dmg}% POW + พิษ {poison} ชั้น · ไม่มีแนวหลัง: ยิงแนวหน้าที่ใกล้สุดแทน",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Hit every enemy backliner for {dmg}% POW + {poison} Poison. No backliners: hit the nearest front enemy instead.",
+   "skill_short_en": "Skill (CD 4.4s): Hit every enemy backliner for 60/120/240% POW + 2/3/5 Poison. No backliners: hit the nearest front enemy instead."
   },
   {
    "id": "DG-203",
@@ -1033,7 +1006,7 @@
    "pow": 34,
    "hp": 790,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 3.9 วิ): พุ่งหาศัตรู ยิง 160/215/270% POW กระจาย 2.5/3/3.4 ม. มึน 0.5/0.75/1 วิ 1/2/4 เป้า · ตายระเบิด 100/125/180% รัศมี 2/2.4/2.4 ม. · หลังท่า: มาร์กศัตรู",
+   "skill": "ใช้ท่า (CD 3.9 วิ): พุ่งหาศัตรู ยิง 160/215/270% POW กระจาย 2.5/3/3.4 ม. ทำให้มึน 0.5/0.75/1 วิ สูงสุด 1/2/4 ตัว",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ 215, รัศมีกระจาย 3, มึนนาน 0.75, เป้ามึน 2, ระเบิดตอนตาย 125, รัศมีระเบิดตอนตาย 2.4 · LV3: ดาเมจ 270, รัศมีกระจาย 3.4, มึนนาน 1, เป้ามึน 4, ระเบิดตอนตาย 180",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1045,7 +1018,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 3.9 วิ): พุ่งหาศัตรู ยิง 160/215/270% POW กระจาย 2.5/3/3.4 ม. มึน 0.5/0.75/1 วิ 1/2/4 เป้า · ตายระเบิด 100/125/180% รัศมี 2/2.4/2.4 ม. · หลังท่า: มาร์กศัตรู",
+   "skill_short": "ใช้ท่า (CD 3.9 วิ): พุ่งหาศัตรู ยิง 160/215/270% POW กระจาย 2.5/3/3.4 ม. ทำให้มึน 0.5/0.75/1 วิ สูงสุด 1/2/4 ตัว",
    "skill_old_cd": 10,
    "skill_mult": 0.35,
    "pow_v12": 49,
@@ -1128,19 +1101,10 @@
      "why": "passive; unchanged"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พุ่งหาศัตรู ยิง {dmg}% POW กระจาย {splash_r} ม. มึน {stun_t} วิ {stun_n} เป้า · ตายระเบิด {dn_mult}% รัศมี {dn_r} ม. · หลังท่า: มาร์กศัตรู",
-   "skill_lits": [
-    {
-     "n": "100%",
-     "file": "js/combat.js",
-     "re": "u\\.repCarry \\+= m; n = Math\\.floor\\(u\\.repCarry \\+ 1e-9\\)"
-    },
-    {
-     "n": "1 ครั้ง",
-     "file": "js/combat.js",
-     "re": "u\\.repCarry \\+= m; n = Math\\.floor\\(u\\.repCarry \\+ 1e-9\\)"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พุ่งหาศัตรู ยิง {dmg}% POW กระจาย {splash_r} ม. ทำให้มึน {stun_t} วิ สูงสุด {stun_n} ตัว",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Charge an enemy and blast for {dmg}% POW in {splash_r}m, Stunning up to {stun_n} enemies for {stun_t}s.",
+   "skill_short_en": "Skill (CD 3.9s): Charge an enemy and blast for 160/215/270% POW in 2.5/3/3.4m, Stunning up to 1/2/4 enemies for 0.5/0.75/1s."
   },
   {
    "id": "DG-204",
@@ -1159,7 +1123,7 @@
    "pow": 70,
    "hp": 418,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 10 วิ): ยิงฐานศัตรู 100/100/150% POW · ศัตรูหน้าใกล้ฐาน (3 ม.) โดน 200/250/300% POW และกระจายต่อ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill": "ใช้ท่า (CD 10 วิ): ยิงขีปนาวุธใส่ฐานศัตรู 100/100/150% POW · ศัตรูแนวหน้าที่อยู่ใกล้ฐาน 3 ม. โดน 200/250/300% POW และระเบิดกระจายต่อ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "passive": "—",
    "upgrade": "LV2: ศัตรูใกล้ฐาน 250 · LV3: ศัตรูใกล้ฐาน 300, ลด HP ฐาน 150",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1171,7 +1135,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า (CD 10 วิ): ยิงฐานศัตรู 100/100/150% POW · ศัตรูหน้าใกล้ฐาน (3 ม.) โดน 200/250/300% POW และกระจายต่อ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill_short": "ใช้ท่า (CD 10 วิ): ยิงขีปนาวุธใส่ฐานศัตรู 100/100/150% POW · ศัตรูแนวหน้าที่อยู่ใกล้ฐาน 3 ม. โดน 200/250/300% POW และระเบิดกระจายต่อ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_old_cd": 14,
    "skill_mult": 1.651,
    "pow_v12": 60,
@@ -1204,14 +1168,16 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงฐานศัตรู {base_mult}% POW · ศัตรูหน้าใกล้ฐาน (3 ม.) โดน {unit_mult}% POW และกระจายต่อ · หลังท่า: ระเบิดเป้ามาร์ก",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงขีปนาวุธใส่ฐานศัตรู {base_mult}% POW · ศัตรูแนวหน้าที่อยู่ใกล้ฐาน 3 ม. โดน {unit_mult}% POW และระเบิดกระจายต่อ · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_lits": [
     {
      "n": "3 ม.",
      "file": "js/combat.js",
      "re": "Math\\.abs\\(o\\.x - baseX\\(base\\)\\) <= rad\\(u, 3\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire a missile at the enemy base for {base_mult}% POW. Front enemies within 3m of the base take {unit_mult}% POW and it splashes on. Combo: blast Marked enemies.",
+   "skill_short_en": "Skill (CD 10s): Fire a missile at the enemy base for 100/100/150% POW. Front enemies within 3m of the base take 200/250/300% POW and it splashes on. Combo: blast Marked enemies."
   },
   {
    "id": "DG-205",
@@ -1230,7 +1196,7 @@
    "pow": 24,
    "hp": 681,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 6 วิ): FR +40/80/100% นาน 2.5/3/5.6 วิ ตีทีไรศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ไม่ลดจนท่าหมด · หลังท่า: Burn ศัตรูเพิ่ม",
+   "skill": "ใช้ท่า (CD 6 วิ): FR +40/80/100% นาน 2.5/3/5.6 วิ ทุกครั้งที่ตี ศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ช่วงนี้ไม่ลดลงจนท่าหมด · หลังท่า: เพิ่ม Burn ศัตรู",
    "passive": "—",
    "upgrade": "LV2: FR เพิ่ม 80, นาน 3 · LV3: FR เพิ่ม 100, นาน 5.6",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1242,7 +1208,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า (CD 6 วิ): FR +40/80/100% นาน 2.5/3/5.6 วิ ตีทีไรศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ไม่ลดจนท่าหมด · หลังท่า: Burn ศัตรูเพิ่ม",
+   "skill_short": "ใช้ท่า (CD 6 วิ): FR +40/80/100% นาน 2.5/3/5.6 วิ ทุกครั้งที่ตี ศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ช่วงนี้ไม่ลดลงจนท่าหมด · หลังท่า: เพิ่ม Burn ศัตรู",
    "skill_old_cd": 9,
    "skill_mult": 0.527,
    "pow_v12": 31,
@@ -1276,14 +1242,16 @@
      "why": "duration x1.6 at LV3 = the factor lost to FR_BUFF_CAP; buff x duration 1.0 / 2.4 / 5.6"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): FR +{fr}% นาน {dur} วิ ตีทีไรศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ไม่ลดจนท่าหมด · หลังท่า: Burn ศัตรูเพิ่ม",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): FR +{fr}% นาน {dur} วิ ทุกครั้งที่ตี ศัตรูรอบเป้า 2 ม. ติด Burn · Burn ที่ใส่ช่วงนี้ไม่ลดลงจนท่าหมด · หลังท่า: เพิ่ม Burn ศัตรู",
    "skill_lits": [
     {
      "n": "2 ม.",
      "file": "js/combat.js",
      "re": "o\\.uid !== target\\.uid && dist\\(o, target\\) <= 2\\) applyBurnUnit"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): +{fr}% FR for {dur}s; each hit Burns enemies within 2m of the target. Burn applied now doesn't decay until it ends. Combo: add Burn to enemies.",
+   "skill_short_en": "Skill (CD 6s): +40/80/100% FR for 2.5/3/5.6s; each hit Burns enemies within 2m of the target. Burn applied now doesn't decay until it ends. Combo: add Burn to enemies."
   },
   {
    "id": "DG-206",
@@ -1302,7 +1270,7 @@
    "pow": 24,
    "hp": 450,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 4.2 วิ): ฟื้น HP 150/300/600 ให้เพื่อนหน้า HP% ต่ำสุด (LV3 ล้าง Burn/พิษ) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: โล่เพื่อนแนวหน้า",
+   "skill": "ใช้ท่า (CD 4.2 วิ): ฟื้น HP 150/300/600 ให้เพื่อนแนวหน้าที่ HP% ต่ำสุด (LV3 ล้าง Burn และพิษด้วย) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: ให้โล่เพื่อนแนวหน้า",
    "passive": "—",
    "upgrade": "LV2: ฟื้น HP 300 · LV3: ฟื้น HP 600, ล้าง Burn/พิษ ✓",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1314,7 +1282,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 4.2 วิ): ฟื้น HP 150/300/600 ให้เพื่อนหน้า HP% ต่ำสุด (LV3 ล้าง Burn/พิษ) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: โล่เพื่อนแนวหน้า",
+   "skill_short": "ใช้ท่า (CD 4.2 วิ): ฟื้น HP 150/300/600 ให้เพื่อนแนวหน้าที่ HP% ต่ำสุด (LV3 ล้าง Burn และพิษด้วย) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: ให้โล่เพื่อนแนวหน้า",
    "skill_old_cd": 9,
    "skill_mult": 0.394,
    "pow_v12": 20,
@@ -1348,7 +1316,7 @@
      "why": "LV3-only flag, unchanged"
     }
    ],
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ฟื้น HP {heal} ให้เพื่อนหน้า HP% ต่ำสุด (LV3 ล้าง Burn/พิษ) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: โล่เพื่อนแนวหน้า",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ฟื้น HP {heal} ให้เพื่อนแนวหน้าที่ HP% ต่ำสุด (LV3 ล้าง Burn และพิษด้วย) · เพื่อนเกิดใหม่เร็วขึ้น 1 วิ · หลังท่า: ให้โล่เพื่อนแนวหน้า",
    "skill_lits": [
     {
      "n": "LV3",
@@ -1359,13 +1327,10 @@
      "n": "1 วิ",
      "file": "js/combat.js",
      "re": "if \\(battle\\.bases\\[u\\.side\\]\\.restora\\) cd -= 1;"
-    },
-    {
-     "n": "1 ชิ้น",
-     "file": "js/arch.js",
-     "re": "info\\.giveRelic && info\\.giveRelic\\(stage\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Heal the lowest-HP% front ally for {heal} (LV3 also cleanses Burn and Poison). Allies respawn 1s faster. Combo: Shield a front ally.",
+   "skill_short_en": "Skill (CD 4.2s): Heal the lowest-HP% front ally for 150/300/600 (LV3 also cleanses Burn and Poison). Allies respawn 1s faster. Combo: Shield a front ally."
   },
   {
    "id": "DG-207",
@@ -1384,7 +1349,7 @@
    "pow": 46,
    "hp": 764,
    "cost": 4,
-   "skill": "ใช้ท่า (CD 3.6 วิ): ดึงศัตรูหน้าในเลน (ไม่เกิน 5/5/6 ม.) 1/2/4 ตัวมาตรงหน้า ตัวใกล้สุดโดน 180/220/260% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
+   "skill": "ใช้ท่า (CD 3.6 วิ): ดึงศัตรูแนวหน้าในเลน (ไม่เกิน 5/5/6 ม.) 1/2/4 ตัวมาตรงหน้า ตัวที่ใกล้สุดโดน 180/220/260% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ 220, เป้าที่ดึง 2 · LV3: ดาเมจ 260, ระยะดึง 6, เป้าที่ดึง 4",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1396,7 +1361,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า (CD 3.6 วิ): ดึงศัตรูหน้าในเลน (ไม่เกิน 5/5/6 ม.) 1/2/4 ตัวมาตรงหน้า ตัวใกล้สุดโดน 180/220/260% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
+   "skill_short": "ใช้ท่า (CD 3.6 วิ): ดึงศัตรูแนวหน้าในเลน (ไม่เกิน 5/5/6 ม.) 1/2/4 ตัวมาตรงหน้า ตัวที่ใกล้สุดโดน 180/220/260% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
    "skill_old_cd": 10,
    "skill_mult": 0.384,
    "pow_v12": 59,
@@ -1441,8 +1406,10 @@
     }
    ],
    "gives_charge": true,
-   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ดึงศัตรูหน้าในเลน (ไม่เกิน {reach} ม.) {pull_n} ตัวมาตรงหน้า ตัวใกล้สุดโดน {dmg}% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ดึงศัตรูแนวหน้าในเลน (ไม่เกิน {reach} ม.) {pull_n} ตัวมาตรงหน้า ตัวที่ใกล้สุดโดน {dmg}% POW และถูกตัดการร่าย · หลังท่า: ชาร์จท่าเพื่อนแนวหน้า",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Pull {pull_n} front enemies in lane (within {reach}m) to her; the nearest takes {dmg}% POW and is Interrupted. Combo: charge a front ally.",
+   "skill_short_en": "Skill (CD 3.6s): Pull 1/2/4 front enemies in lane (within 5/5/6m) to her; the nearest takes 180/220/260% POW and is Interrupted. Combo: charge a front ally."
   },
   {
    "id": "DG-208",
@@ -1453,7 +1420,7 @@
    "row_key": "back",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "ซ่อมฐาน ฮีลฐานตัวเอง",
+   "role": "ชุบเพื่อนที่ถูกน็อก",
    "range": 10,
    "spd": 2,
    "fr": 0.8,
@@ -1461,9 +1428,9 @@
    "pow": 57,
    "hp": 614,
    "cost": 4,
-   "skill": "ใช้ท่า: ชุบเพื่อนที่ถูกน็อกทุกตัวด้วย HP 40/55/75% · ชุบแล้ว CD ท่าเร็ว +15/30/60% (ไฟต์นี้) · หลังใช้ท่า: เพื่อนมีโล่สะท้อนดาเมจ",
+   "skill": "ใช้ท่า (CD 9.5 วิ): ชุบเพื่อนที่ถูกน็อก 1/2/4 ตัว (POW สูงสุดก่อน) ด้วย HP 40/55/75% · เพื่อนที่ชุบได้ CD ท่าเร็วขึ้น 15/30/60% ไฟต์นี้ · หลังท่า: เพื่อนที่มีโล่สะท้อนดาเมจ",
    "passive": "—",
-   "upgrade": "LV2: HP ตอนชุบ 55, CD ท่าเร็วที่ได้ (ไฟต์นี้) 30 · LV3: HP ตอนชุบ 75, CD ท่าเร็วที่ได้ (ไฟต์นี้) 60",
+   "upgrade": "LV2: จำนวนที่ชุบ 2, HP ตอนชุบ 55, CD ท่าเร็วที่ได้ (ไฟต์นี้) 30 · LV3: จำนวนที่ชุบ 4, HP ตอนชุบ 75, CD ท่าเร็วที่ได้ (ไฟต์นี้) 60",
    "tierLabel": "ระดับ 2 · หายาก",
    "special_th": "คลื่นรีบูต",
    "normal": "ยิงไกลใส่ศัตรูแนวหน้าที่ใกล้สุดในระยะ ดาเมจธรรมดา = POW · FR 0.8",
@@ -1473,7 +1440,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: ชุบเพื่อนที่ถูกน็อกทุกตัวด้วย HP 40/55/75% · ชุบแล้ว CD ท่าเร็ว +15/30/60% (ไฟต์นี้) · หลังใช้ท่า: เพื่อนมีโล่สะท้อนดาเมจ",
+   "skill_short": "ใช้ท่า (CD 9.5 วิ): ชุบเพื่อนที่ถูกน็อก 1/2/4 ตัว (POW สูงสุดก่อน) ด้วย HP 40/55/75% · เพื่อนที่ชุบได้ CD ท่าเร็วขึ้น 15/30/60% ไฟต์นี้ · หลังท่า: เพื่อนที่มีโล่สะท้อนดาเมจ",
    "skill_old_cd": 9,
    "skill_mult": 1.7,
    "pow_v12": 44,
@@ -1481,6 +1448,17 @@
    "arch": "rev",
    "arch_role": "E",
    "skill_lv": [
+    {
+     "k": "n",
+     "th": "จำนวนที่ชุบ",
+     "v": [
+      1,
+      2,
+      4
+     ],
+     "u": " ตัว",
+     "cls": "A"
+    },
     {
      "k": "hp_pct",
      "th": "HP ตอนชุบ",
@@ -1509,8 +1487,12 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ชุบเพื่อนที่ถูกน็อกทุกตัวด้วย HP {hp_pct}% · ชุบแล้ว CD ท่าเร็ว +{haste}% (ไฟต์นี้) · หลังใช้ท่า: เพื่อนมีโล่สะท้อนดาเมจ",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ชุบเพื่อนที่ถูกน็อก {n} ตัว (POW สูงสุดก่อน) ด้วย HP {hp_pct}% · เพื่อนที่ชุบได้ CD ท่าเร็วขึ้น {haste}% ไฟต์นี้ · หลังท่า: เพื่อนที่มีโล่สะท้อนดาเมจ",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Revive {n} Knocked-Out allies (highest POW first) at {hp_pct}% HP. Revived allies get {haste}% faster skill CD this fight. Combo: Shielded allies reflect damage.",
+   "skill_short_en": "Skill (CD 9.5s): Revive 1/2/4 Knocked-Out allies (highest POW first) at 40/55/75% HP. Revived allies get 15/30/60% faster skill CD this fight. Combo: Shielded allies reflect damage.",
+   "no_passive_th": "ไม่มีความสามารถติดตัว",
+   "no_passive_en": "No passive."
   },
   {
    "id": "DG-209",
@@ -1529,7 +1511,7 @@
    "pow": 43,
    "hp": 700,
    "cost": 4,
-   "skill": "ใช้ท่า: หน้าสุดยิงเส้น 5 ม. 200/240/280% POW · แถวรองโล่ 200/400/800 ลดดาเมจเพื่อนหน้า −15/30/50% · หลังฐานยิง 150% POW",
+   "skill": "ใช้ท่า (CD 9.5 วิ): ทำงานตามตำแหน่ง · แถวหน้าสุด: ยิงเป็นเส้น 5 ม. 200/240/280% POW · แถวรอง: ได้โล่ 200/400/800 และเพื่อนแถวหน้าสุดรับดาเมจลด 15/30/50% · หลังฐาน: ยิง 150% POW",
    "passive": "—",
    "upgrade": "LV2: โล่ (แถวรอง) 400, เพื่อนแถวหน้าสุดรับดาเมจลด 30, ดาเมจเส้น (แถวหน้าสุด) 240 · LV3: โล่ (แถวรอง) 800, เพื่อนแถวหน้าสุดรับดาเมจลด 50, กำแพงกันนาน 4.9, ดาเมจเส้น (แถวหน้าสุด) 280",
    "tierLabel": "ระดับ 2 · หายาก",
@@ -1541,7 +1523,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: หน้าสุดยิงเส้น 5 ม. 200/240/280% POW · แถวรองโล่ 200/400/800 ลดดาเมจเพื่อนหน้า −15/30/50% · หลังฐานยิง 150% POW",
+   "skill_short": "ใช้ท่า (CD 9.5 วิ): ทำงานตามตำแหน่ง · แถวหน้าสุด: ยิงเป็นเส้น 5 ม. 200/240/280% POW · แถวรอง: ได้โล่ 200/400/800 และเพื่อนแถวหน้าสุดรับดาเมจลด 15/30/50% · หลังฐาน: ยิง 150% POW",
    "skill_old_cd": 10,
    "skill_mult": 0.931,
    "pow_v12": 55,
@@ -1598,7 +1580,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: หน้าสุดยิงเส้น 5 ม. {line_dmg}% POW · แถวรองโล่ {shield} ลดดาเมจเพื่อนหน้า −{wall_dr}% · หลังฐานยิง 150% POW",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ทำงานตามตำแหน่ง · แถวหน้าสุด: ยิงเป็นเส้น 5 ม. {line_dmg}% POW · แถวรอง: ได้โล่ {shield} และเพื่อนแถวหน้าสุดรับดาเมจลด {wall_dr}% · หลังฐาน: ยิง 150% POW",
    "skill_lits": [
     {
      "n": "5 ม.",
@@ -1610,7 +1592,9 @@
      "file": "js/combat.js",
      "re": "hurtUnit\\(battle, t, p \\* 1\\.5, \"normal\", u, true\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Depends on position. Frontmost: 5m line shot for {line_dmg}% POW. Second row: gain a {shield} Shield and the frontmost ally takes {wall_dr}% less damage. Behind base: shoot for 150% POW.",
+   "skill_short_en": "Skill (CD 9.5s): Depends on position. Frontmost: 5m line shot for 200/240/280% POW. Second row: gain a 200/400/800 Shield and the frontmost ally takes 15/30/50% less damage. Behind base: shoot for 150% POW."
   },
   {
    "id": "DG-210",
@@ -1629,11 +1613,11 @@
    "pow": 24,
    "hp": 673,
    "cost": 4,
-   "skill": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า: ระเบิดเชื้อไฟชั้นละ 40/80/160% POW + Burn แล้วตัวเองถูกน็อก · หลังใช้ท่า: จุดระเบิด Burn",
+   "skill": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า (CD 8.5 วิ): จุดเชื้อไฟบนศัตรูทุกตัว ชั้นละ 30/60/120% POW + Burn แล้วเชื้อไฟหมดไป (ไม่พลีชีพ) · หลังท่า: จุดระเบิด Burn",
    "passive": "—",
-   "upgrade": "LV2: ดาเมจต่อชั้นเชื้อไฟ 80 · LV3: ดาเมจต่อชั้นเชื้อไฟ 160",
+   "upgrade": "LV2: ดาเมจต่อชั้นเชื้อไฟ 60 · LV3: ดาเมจต่อชั้นเชื้อไฟ 120",
    "tierLabel": "ระดับ 2 · หายาก",
-   "special_th": "จุดชนวนพลีชีพ",
+   "special_th": "จุดชนวนเชื้อไฟ",
    "normal": "ยิงปืนเชื้อเพลิงระยะ 4.5 ม. ใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจไฟ = POW + ติด Burn และแปะเชื้อไฟ 1 สแต็ก · FR 1.5",
    "positioning": "",
    "skill_cd": 8.5,
@@ -1641,7 +1625,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า: ระเบิดเชื้อไฟชั้นละ 40/80/160% POW + Burn แล้วตัวเองถูกน็อก · หลังใช้ท่า: จุดระเบิด Burn",
+   "skill_short": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า (CD 8.5 วิ): จุดเชื้อไฟบนศัตรูทุกตัว ชั้นละ 30/60/120% POW + Burn แล้วเชื้อไฟหมดไป (ไม่พลีชีพ) · หลังท่า: จุดระเบิด Burn",
    "skill_old_cd": 9,
    "skill_mult": 0.9,
    "pow_v12": 31,
@@ -1653,25 +1637,27 @@
      "k": "per_stack",
      "th": "ดาเมจต่อชั้นเชื้อไฟ",
      "v": [
-      0.4,
-      0.8,
-      1.6,
-      3.2
+      0.3,
+      0.6,
+      1.2,
+      2.4
      ],
-     "u": "% POW",
+     "u": "%",
      "cls": "V",
      "pct": true,
-     "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
+     "why": "v18 Sheet (ยูนิตในร้าน 2027-01-02): 30/60/120% POW per Fuel stack, x2 per level"
     }
    ],
-   "skill_tpl": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า: ระเบิดเชื้อไฟชั้นละ {per_stack}% POW + Burn แล้วตัวเองถูกน็อก · หลังใช้ท่า: จุดระเบิด Burn",
+   "skill_tpl": "ตีปกติ: แปะเชื้อไฟ 1 ชั้นบนเป้า · ใช้ท่า (CD {cd} วิ): จุดเชื้อไฟบนศัตรูทุกตัว ชั้นละ {per_stack}% POW + Burn แล้วเชื้อไฟหมดไป (ไม่พลีชีพ) · หลังท่า: จุดระเบิด Burn",
    "skill_lits": [
     {
      "n": "1 ชั้น",
      "file": "js/combat.js",
      "re": "fm\\[u\\.uid\\] = before \\+ 1;"
     }
-   ]
+   ],
+   "skill_tpl_en": "Attack: apply 1 Fuel to the target. Skill (CD {cd}s): Ignite Fuel on all enemies for {per_stack}% POW per stack + Burn, consuming it (no self-KO). Combo: detonate Burn.",
+   "skill_short_en": "Attack: apply 1 Fuel to the target. Skill (CD 8.5s): Ignite Fuel on all enemies for 30/60/120% POW per stack + Burn, consuming it (no self-KO). Combo: detonate Burn."
   },
   {
    "id": "DG-301",
@@ -1690,7 +1676,7 @@
    "pow": 28,
    "hp": 996,
    "cost": 5,
-   "skill": "ใช้ท่า: ระเบิดไฟรอบตัว 150/180/220% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +12/24/48% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: ไฟลามฐานศัตรู",
+   "skill": "ใช้ท่า (CD 3.6 วิ): ระเบิดไฟรอบตัว 150/180/220% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +12/24/48% ต่อครั้ง ไฟต์นี้ (LV3: ไฟลุกรอบตัว 3 วิหลังเกิด) · หลังท่า: ไฟลามถึงฐานศัตรู",
    "passive": "—",
    "upgrade": "LV2: ดาเมจระเบิดไฟ 180 · LV3: ไฟลุกรอบตัวหลังเกิดใหม่ 3, ดาเมจระเบิดไฟ 220",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -1702,7 +1688,7 @@
    "respawn_step": 2.2,
    "combo_tag": "ไฟ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: ระเบิดไฟรอบตัว 150/180/220% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +12/24/48% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: ไฟลามฐานศัตรู",
+   "skill_short": "ใช้ท่า (CD 3.6 วิ): ระเบิดไฟรอบตัว 150/180/220% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +12/24/48% ต่อครั้ง ไฟต์นี้ (LV3: ไฟลุกรอบตัว 3 วิหลังเกิด) · หลังท่า: ไฟลามถึงฐานศัตรู",
    "skill_old_cd": 10,
    "skill_mult": 0.352,
    "pow_v12": 40,
@@ -1737,7 +1723,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ระเบิดไฟรอบตัว {dmg}% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +12/24/48% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: ไฟลามฐานศัตรู",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ระเบิดไฟรอบตัว {dmg}% POW ติด Burn · เกิดใหม่: ระเบิดไฟ 70% POW และ FR +{resp_fr}% ต่อครั้ง ไฟต์นี้ (LV3: ไฟลุกรอบตัว 3 วิหลังเกิด) · หลังท่า: ไฟลามถึงฐานศัตรู",
    "skill_lits": [
     {
      "n": "70%",
@@ -1745,9 +1731,25 @@
      "re": "nova\\(battle, u, powOf\\(u\\) \\* 0\\.7, 2\\.5, \"fire\"\\)"
     },
     {
-     "n": "12/24/48%",
+     "n": "3 วิ",
      "file": "js/combat.js",
-     "re": "\"DG-301\": \\{ fr: \\[0\\.12, 0\\.24, 0\\.48, 0\\.96\\] \\}"
+     "re": "u\\.auraFire = SKV\\(u, \"aura_t\"\\)"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire blast around self for {dmg}% POW + Burn. On respawn: fire blast for 70% POW and +{resp_fr}% FR per respawn this fight (LV3: flames around self for 3s after respawn). Combo: fire spreads to the enemy base.",
+   "skill_short_en": "Skill (CD 3.6s): Fire blast around self for 150/180/220% POW + Burn. On respawn: fire blast for 70% POW and +12/24/48% FR per respawn this fight (LV3: flames around self for 3s after respawn). Combo: fire spreads to the enemy base.",
+   "text_lv": [
+    {
+     "k": "resp_fr",
+     "th": "เกิดใหม่: FR เพิ่มต่อครั้ง",
+     "v": [
+      0.12,
+      0.24,
+      0.48
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js RESPAWN_GROW DG-301.fr"
     }
    ]
   },
@@ -1768,7 +1770,7 @@
    "pow": 27,
    "hp": 785,
    "cost": 5,
-   "skill": "ใช้ท่า: ลำแสงตามเลนนาน 3/3/4 วิ ทุก 0.5 วิ 150/180/220% POW + Burn · หลังใช้ท่า: ระเบิด Burn ฐานศัตรู",
+   "skill": "ใช้ท่า (CD 8.6 วิ): ยิงลำแสงตามเลนนาน 3/3/4 วิ ทุก 0.5 วิ โดน 150/180/220% POW + Burn · หลังท่า: ระเบิด Burn ที่ฐานศัตรู",
    "passive": "—",
    "upgrade": "LV2: ดาเมจต่อครั้ง 180 · LV3: ดาเมจต่อครั้ง 220, ยิงนาน 4",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -1780,7 +1782,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: ลำแสงตามเลนนาน 3/3/4 วิ ทุก 0.5 วิ 150/180/220% POW + Burn · หลังใช้ท่า: ระเบิด Burn ฐานศัตรู",
+   "skill_short": "ใช้ท่า (CD 8.6 วิ): ยิงลำแสงตามเลนนาน 3/3/4 วิ ทุก 0.5 วิ โดน 150/180/220% POW + Burn · หลังท่า: ระเบิด Burn ที่ฐานศัตรู",
    "skill_old_cd": 13,
    "skill_mult": 1.7,
    "pow_v12": 21,
@@ -1812,14 +1814,16 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ลำแสงตามเลนนาน {beam_t} วิ ทุก 0.5 วิ {beam_mult}% POW + Burn · หลังใช้ท่า: ระเบิด Burn ฐานศัตรู",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงลำแสงตามเลนนาน {beam_t} วิ ทุก 0.5 วิ โดน {beam_mult}% POW + Burn · หลังท่า: ระเบิด Burn ที่ฐานศัตรู",
    "skill_lits": [
     {
      "n": "0.5 วิ",
      "file": "js/combat.js",
      "re": "u\\.beamTick = 0\\.5;"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire a lane beam for {beam_t}s, hitting every 0.5s for {beam_mult}% POW + Burn. Combo: detonate Burn on the enemy base.",
+   "skill_short_en": "Skill (CD 8.6s): Fire a lane beam for 3/3/4s, hitting every 0.5s for 150/180/220% POW + Burn. Combo: detonate Burn on the enemy base."
   },
   {
    "id": "DG-303",
@@ -1838,7 +1842,7 @@
    "pow": 55,
    "hp": 1315,
    "cost": 5,
-   "skill": "ครั้งที่ 1 และ 2: ลูกซอง 110/135/165% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก 185/225/270% POW ผลักถอย 1.5 ม. · หลังใช้ท่า: มาร์กเลนเป้า",
+   "skill": "ใช้ท่า (CD 4.4 วิ): ท่านับรอบ · ครั้งที่ 1 และ 2: ลูกซอง 110/135/165% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก 185/225/270% POW ผลักถอย 1.5 ม. · หลังท่า: มาร์กเลนของเป้า",
    "passive": "—",
    "upgrade": "LV2: ดาเมจลูกซอง 135, ดาเมจคลื่นกระแทก 225 · LV3: ดาเมจลูกซอง 165, ดาเมจคลื่นกระแทก 270",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -1850,7 +1854,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปูทาง",
-   "skill_short": "ครั้งที่ 1 และ 2: ลูกซอง 110/135/165% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก 185/225/270% POW ผลักถอย 1.5 ม. · หลังใช้ท่า: มาร์กเลนเป้า",
+   "skill_short": "ใช้ท่า (CD 4.4 วิ): ท่านับรอบ · ครั้งที่ 1 และ 2: ลูกซอง 110/135/165% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก 185/225/270% POW ผลักถอย 1.5 ม. · หลังท่า: มาร์กเลนของเป้า",
    "skill_old_cd": 7,
    "skill_mult": 0.35,
    "pow_v12": 79,
@@ -1883,7 +1887,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ครั้งที่ 1 และ 2: ลูกซอง {shot}% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก {shock}% POW ผลักถอย 1.5 ม. · หลังใช้ท่า: มาร์กเลนเป้า",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ท่านับรอบ · ครั้งที่ 1 และ 2: ลูกซอง {shot}% POW ระเบิดรัศมี 1.8 ม. · ครั้งที่ 3: คลื่นกระแทก {shock}% POW ผลักถอย 1.5 ม. · หลังท่า: มาร์กเลนของเป้า",
    "skill_lits": [
     {
      "n": "1 และ 2",
@@ -1904,13 +1908,10 @@
      "n": "1.5 ม.",
      "file": "js/combat.js",
      "re": "o\\.x = clamp\\(o\\.x \\+ \\(o\\.side === 0 \\? -1 : 1\\) \\* 1\\.5, lo, hi\\)"
-    },
-    {
-     "n": "1-2",
-     "file": "js/arch.js",
-     "re": "\\(byId\\[o\\.id\\] && byId\\[o\\.id\\]\\.tier <= 2\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Counts casts. Casts 1 and 2: shotgun for {shot}% POW, 1.8m blast. Cast 3: shockwave for {shock}% POW, Knockback 1.5m. Combo: Mark the target's lane.",
+   "skill_short_en": "Skill (CD 4.4s): Counts casts. Casts 1 and 2: shotgun for 110/135/165% POW, 1.8m blast. Cast 3: shockwave for 185/225/270% POW, Knockback 1.5m. Combo: Mark the target's lane."
   },
   {
    "id": "DG-304",
@@ -1929,7 +1930,7 @@
    "pow": 74,
    "hp": 753,
    "cost": 5,
-   "skill": "ใช้ท่า: สไนเปอร์ระเบิด 250/300/410% POW ใส่แนวหลัง HP ต่ำสุด กระจาย 50/50/65% · ไม่มีแนวหลังยิงแนวหน้าท้ายสุด · หลังใช้ท่า: มาร์กระเบิดต่อกัน",
+   "skill": "ใช้ท่า (CD 9.8 วิ): ยิงสไนเปอร์ระเบิด 250/300/410% POW ใส่ศัตรูแนวหลังที่ HP ต่ำสุด กระจายใส่ตัวข้าง ๆ 50/50/65% · ไม่มีแนวหลัง: ยิงแนวหน้าตัวท้ายสุด · หลังท่า: มาร์กระเบิดต่อกัน",
    "passive": "—",
    "upgrade": "LV2: ดาเมจสไนเปอร์ 300 · LV3: ดาเมจสไนเปอร์ 410, กระจายใส่ตัวข้างเคียง 65",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -1941,7 +1942,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: สไนเปอร์ระเบิด 250/300/410% POW ใส่แนวหลัง HP ต่ำสุด กระจาย 50/50/65% · ไม่มีแนวหลังยิงแนวหน้าท้ายสุด · หลังใช้ท่า: มาร์กระเบิดต่อกัน",
+   "skill_short": "ใช้ท่า (CD 9.8 วิ): ยิงสไนเปอร์ระเบิด 250/300/410% POW ใส่ศัตรูแนวหลังที่ HP ต่ำสุด กระจายใส่ตัวข้าง ๆ 50/50/65% · ไม่มีแนวหลัง: ยิงแนวหน้าตัวท้ายสุด · หลังท่า: มาร์กระเบิดต่อกัน",
    "skill_old_cd": 10,
    "skill_mult": 1.615,
    "pow_v12": 52,
@@ -1974,8 +1975,10 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: สไนเปอร์ระเบิด {mult}% POW ใส่แนวหลัง HP ต่ำสุด กระจาย {splash}% · ไม่มีแนวหลังยิงแนวหน้าท้ายสุด · หลังใช้ท่า: มาร์กระเบิดต่อกัน",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงสไนเปอร์ระเบิด {mult}% POW ใส่ศัตรูแนวหลังที่ HP ต่ำสุด กระจายใส่ตัวข้าง ๆ {splash}% · ไม่มีแนวหลัง: ยิงแนวหน้าตัวท้ายสุด · หลังท่า: มาร์กระเบิดต่อกัน",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Explosive snipe for {mult}% POW at the lowest-HP backliner; neighbours take {splash}% of it. No backliner: hit the rearmost front enemy. Combo: chain-blast Marked enemies.",
+   "skill_short_en": "Skill (CD 9.8s): Explosive snipe for 250/300/410% POW at the lowest-HP backliner; neighbours take 50/50/65% of it. No backliner: hit the rearmost front enemy. Combo: chain-blast Marked enemies."
   },
   {
    "id": "DG-305",
@@ -1994,7 +1997,7 @@
    "pow": 67,
    "hp": 785,
    "cost": 5,
-   "skill": "ถ้าแนวหน้ายังไม่ติดพิษ ปล่อยพิษ 4/4/5 ใส่ตัว HP สูงสุด ไม่งั้นตัวติดพิษ +4/5/6 · ลูกดอก 120/150/180% POW + พิษ 4/5/6 ใส่แนวหลัง · หลังใช้ท่า: พิษ +1",
+   "skill": "ใช้ท่า (CD 5.5 วิ): ถ้าแนวหน้ายังไม่มีตัวติดพิษ ใส่พิษ 4/4/5 ชั้นให้ตัวที่ HP สูงสุด ไม่งั้นเพิ่มพิษ 4/5/6 ชั้นให้ตัวที่ติดพิษ · ยิงลูกดอกใส่แนวหลัง 120/150/180% POW + พิษ 4/5/6 ชั้น · หลังท่า: พิษ +1 ชั้น",
    "passive": "—",
    "upgrade": "LV2: พิษเพิ่มให้ตัวที่ติดพิษ 5, ดาเมจลูกดอก 150, พิษจากลูกดอก 5 · LV3: พิษเริ่มต้น (ยังไม่มีตัวติดพิษ) 5, พิษเพิ่มให้ตัวที่ติดพิษ 6, เป้าที่ติดพิษรับดาเมจเพิ่ม 10, ดาเมจลูกดอก 180, พิษจากลูกดอก 6",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -2006,7 +2009,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ถ้าแนวหน้ายังไม่ติดพิษ ปล่อยพิษ 4/4/5 ใส่ตัว HP สูงสุด ไม่งั้นตัวติดพิษ +4/5/6 · ลูกดอก 120/150/180% POW + พิษ 4/5/6 ใส่แนวหลัง · หลังใช้ท่า: พิษ +1",
+   "skill_short": "ใช้ท่า (CD 5.5 วิ): ถ้าแนวหน้ายังไม่มีตัวติดพิษ ใส่พิษ 4/4/5 ชั้นให้ตัวที่ HP สูงสุด ไม่งั้นเพิ่มพิษ 4/5/6 ชั้นให้ตัวที่ติดพิษ · ยิงลูกดอกใส่แนวหลัง 120/150/180% POW + พิษ 4/5/6 ชั้น · หลังท่า: พิษ +1 ชั้น",
    "skill_old_cd": 10,
    "skill_mult": 1.636,
    "pow_v12": 47,
@@ -2074,14 +2077,16 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ถ้าแนวหน้ายังไม่ติดพิษ ปล่อยพิษ {seed} ใส่ตัว HP สูงสุด ไม่งั้นตัวติดพิษ +{amp} · ลูกดอก {dart_dmg}% POW + พิษ {dart_poison} ใส่แนวหลัง · หลังใช้ท่า: พิษ +1",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ถ้าแนวหน้ายังไม่มีตัวติดพิษ ใส่พิษ {seed} ชั้นให้ตัวที่ HP สูงสุด ไม่งั้นเพิ่มพิษ {amp} ชั้นให้ตัวที่ติดพิษ · ยิงลูกดอกใส่แนวหลัง {dart_dmg}% POW + พิษ {dart_poison} ชั้น · หลังท่า: พิษ +1 ชั้น",
    "skill_lits": [
     {
      "n": "+1",
      "file": "js/combat.js",
      "re": "case \"DG-305\": poisonedFoes\\(battle, u\\)\\.forEach\\(\\(o\\) => \\{ applyPoison\\(o, 1, u\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): If no front enemy is Poisoned, give the highest-HP one {seed} Poison; otherwise add {amp} Poison to a Poisoned one. Dart a backliner for {dart_dmg}% POW + {dart_poison} Poison. Combo: +1 Poison.",
+   "skill_short_en": "Skill (CD 5.5s): If no front enemy is Poisoned, give the highest-HP one 4/4/5 Poison; otherwise add 4/5/6 Poison to a Poisoned one. Dart a backliner for 120/150/180% POW + 4/5/6 Poison. Combo: +1 Poison."
   },
   {
    "id": "DG-306",
@@ -2092,7 +2097,7 @@
    "row_key": "front",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "สาวสไนเปอร์เจาะทะลุ ดาเมจส่วนเกินทะลุไปตัวถัดไป",
+   "role": "ยิงสไนเปอร์ต่อเนื่องเมื่อฆ่าได้ ดาเมจส่วนเกินทะลุถึงฐาน",
    "range": 5.5,
    "spd": 4.2,
    "fr": 1,
@@ -2100,9 +2105,9 @@
    "pow": 59,
    "hp": 1146,
    "cost": 5,
-   "skill": "ใช้ท่า: สไนเปอร์ 150/180/215% POW ใส่แนวหน้า HP ต่ำสุด · ฆ่าได้ ดาเมจส่วนเกินทะลุตัวถัดไปหรือฐาน · หลังใช้ท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ายิ่งแรง",
+   "skill": "ใช้ท่า (CD 11 วิ): ยิงสไนเปอร์ 150/180/215% POW ใส่แนวหน้าที่ HP ต่ำสุด · ฆ่าได้: ยิงต่อทันทีตัวที่ HP ต่ำสุดถัดไป รวมสูงสุด 2/3/4 นัด (ดาเมจส่วนเกินนัดสุดท้ายทะลุถึงฐาน) · หลังท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ามากยิ่งแรง",
    "passive": "—",
-   "upgrade": "LV2: ดาเมจสไนเปอร์ 180 · LV3: ดาเมจสไนเปอร์ 215",
+   "upgrade": "LV2: ดาเมจสไนเปอร์ 180, ยิงต่อเมื่อฆ่าได้ (รวม) 3 · LV3: ดาเมจสไนเปอร์ 215, ยิงต่อเมื่อฆ่าได้ (รวม) 4",
    "tierLabel": "ระดับ 3 · เอพิก",
    "special_th": "สไนเปอร์ทะลุต่อ",
    "normal": "ยิงสไนเปอร์ระยะ 5.5 ม. ใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจธรรมดา = POW · FR 1.0",
@@ -2112,7 +2117,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: สไนเปอร์ 150/180/215% POW ใส่แนวหน้า HP ต่ำสุด · ฆ่าได้ ดาเมจส่วนเกินทะลุตัวถัดไปหรือฐาน · หลังใช้ท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ายิ่งแรง",
+   "skill_short": "ใช้ท่า (CD 11 วิ): ยิงสไนเปอร์ 150/180/215% POW ใส่แนวหน้าที่ HP ต่ำสุด · ฆ่าได้: ยิงต่อทันทีตัวที่ HP ต่ำสุดถัดไป รวมสูงสุด 2/3/4 นัด (ดาเมจส่วนเกินนัดสุดท้ายทะลุถึงฐาน) · หลังท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ามากยิ่งแรง",
    "skill_old_cd": 10,
    "skill_mult": 0.814,
    "pow_v12": 69,
@@ -2131,16 +2136,23 @@
      "u": "% POW",
      "cls": "A",
      "pct": true
+    },
+    {
+     "k": "shots",
+     "th": "ยิงต่อเมื่อฆ่าได้ (รวม)",
+     "v": [
+      2,
+      3,
+      4
+     ],
+     "u": " นัด",
+     "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: สไนเปอร์ {mult}% POW ใส่แนวหน้า HP ต่ำสุด · ฆ่าได้ ดาเมจส่วนเกินทะลุตัวถัดไปหรือฐาน · หลังใช้ท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ายิ่งแรง",
-   "skill_lits": [
-    {
-     "n": "10%",
-     "file": "js/arch.js",
-     "re": "case \"haste10\": return Math\\.max\\(0, team\\(battle, u\\.side\\)\\.reduce\\(\\(a, o\\) => a \\+ \\(o\\.permHaste \\|\\| 0\\), 0\\) \\/ 0\\.1\\)"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงสไนเปอร์ {mult}% POW ใส่แนวหน้าที่ HP ต่ำสุด · ฆ่าได้: ยิงต่อทันทีตัวที่ HP ต่ำสุดถัดไป รวมสูงสุด {shots} นัด (ดาเมจส่วนเกินนัดสุดท้ายทะลุถึงฐาน) · หลังท่า: ยิงซ้ำ ยิ่งทีมใช้ท่ามากยิ่งแรง",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Snipe the lowest-HP front enemy for {mult}% POW. On kill, instantly fire at the next lowest-HP enemy, up to {shots} shots (last shot's overkill hits the base). Combo: extra shot, stronger the more the team casts.",
+   "skill_short_en": "Skill (CD 11s): Snipe the lowest-HP front enemy for 150/180/215% POW. On kill, instantly fire at the next lowest-HP enemy, up to 2/3/4 shots (last shot's overkill hits the base). Combo: extra shot, stronger the more the team casts."
   },
   {
    "id": "DG-307",
@@ -2159,7 +2171,7 @@
    "pow": 34,
    "hp": 785,
    "cost": 5,
-   "skill": "ใช้ท่า: ล็อกแนวหน้า HP สูงสุด ยิงรัว 8/8/10 นัด นัดละ 60/70/70% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น 15/30/60% · หลังใช้ท่า: โล่เพื่อนแนวหลัง",
+   "skill": "ใช้ท่า (CD 4.2 วิ): ล็อกแนวหน้าที่ HP สูงสุด ยิงรัว 8/8/10 นัด นัดละ 60/70/70% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น 15/30/60% · หลังท่า: ให้โล่เพื่อนแนวหลัง",
    "passive": "—",
    "upgrade": "LV2: ดาเมจต่อนัด 70, เพื่อนตีเป้าที่ถูกมาร์กแรงขึ้น 30 · LV3: ยิงรัว 10, เพื่อนตีเป้าที่ถูกมาร์กแรงขึ้น 60",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -2171,7 +2183,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: ล็อกแนวหน้า HP สูงสุด ยิงรัว 8/8/10 นัด นัดละ 60/70/70% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น 15/30/60% · หลังใช้ท่า: โล่เพื่อนแนวหลัง",
+   "skill_short": "ใช้ท่า (CD 4.2 วิ): ล็อกแนวหน้าที่ HP สูงสุด ยิงรัว 8/8/10 นัด นัดละ 60/70/70% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น 15/30/60% · หลังท่า: ให้โล่เพื่อนแนวหลัง",
    "skill_old_cd": 12,
    "skill_mult": 0.9,
    "pow_v12": 26,
@@ -2216,8 +2228,10 @@
      "why": "mark bonus on the target was a constant 15%; now x2 per level (per-target markV)"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ล็อกแนวหน้า HP สูงสุด ยิงรัว {shots} นัด นัดละ {shot_mult}% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น {mark_v}% · หลังใช้ท่า: โล่เพื่อนแนวหลัง",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ล็อกแนวหน้าที่ HP สูงสุด ยิงรัว {shots} นัด นัดละ {shot_mult}% POW · เป้าถูกมาร์ก เพื่อนตีแรงขึ้น {mark_v}% · หลังท่า: ให้โล่เพื่อนแนวหลัง",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Lock the highest-HP front enemy and fire {shots} shots for {shot_mult}% POW each. Target is Marked: allies deal +{mark_v}% to it. Combo: Shield a backline ally.",
+   "skill_short_en": "Skill (CD 4.2s): Lock the highest-HP front enemy and fire 8/8/10 shots for 60/70/70% POW each. Target is Marked: allies deal +15/30/60% to it. Combo: Shield a backline ally."
   },
   {
    "id": "DG-308",
@@ -2228,7 +2242,7 @@
    "row_key": "back",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "ป้อมปืนหลังฐาน คุ้มกันฐานและเพื่อนหลังฐาน",
+   "role": "แปลง HP เพื่อนข้างเคียงเป็นโล่",
    "range": 10,
    "spd": 2,
    "fr": 1,
@@ -2236,9 +2250,9 @@
    "pow": 58,
    "hp": 700,
    "cost": 5,
-   "skill": "ใช้ท่า: น็อกเพื่อนข้างเคียงทุกตัว ได้โล่ 4/8/16% HP ต่อตัว (ไฟต์นี้ ซ้อนได้) · หลังใช้ท่า: เพื่อนมีโล่ POW/FR เพิ่ม",
+   "skill": "ใช้ท่า (CD 8.5 วิ): เปลี่ยน HP 10/15/20% ของเพื่อนช่องติดกันเป็นโล่ให้ตัวนั้น 2 เท่า (ไม่น็อกเพื่อน) และตัวเองได้โล่ 4/8/16% HP ต่อเพื่อน 1 ตัว · หลังท่า: เพื่อนที่มีโล่ได้ POW/FR เพิ่ม",
    "passive": "—",
-   "upgrade": "LV2: โล่ต่อเพื่อนที่ถูกสังเวย (ไฟต์นี้) 8 · LV3: โล่ต่อเพื่อนที่ถูกสังเวย (ไฟต์นี้) 16",
+   "upgrade": "LV2: HP เพื่อนที่แปลงเป็นโล่ (โล่ ×2) 15, โล่ตัวเองต่อเพื่อน 1 ตัว 8 · LV3: HP เพื่อนที่แปลงเป็นโล่ (โล่ ×2) 20, โล่ตัวเองต่อเพื่อน 1 ตัว 16",
    "tierLabel": "ระดับ 3 · เอพิก",
    "special_th": "เสียสละเสริมโล่",
    "normal": "ยิงป้อมไกลใส่ศัตรูแนวหน้าที่ใกล้สุดในระยะ ดาเมจธรรมดา = POW · FR 1.0",
@@ -2248,7 +2262,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: น็อกเพื่อนข้างเคียงทุกตัว ได้โล่ 4/8/16% HP ต่อตัว (ไฟต์นี้ ซ้อนได้) · หลังใช้ท่า: เพื่อนมีโล่ POW/FR เพิ่ม",
+   "skill_short": "ใช้ท่า (CD 8.5 วิ): เปลี่ยน HP 10/15/20% ของเพื่อนช่องติดกันเป็นโล่ให้ตัวนั้น 2 เท่า (ไม่น็อกเพื่อน) และตัวเองได้โล่ 4/8/16% HP ต่อเพื่อน 1 ตัว · หลังท่า: เพื่อนที่มีโล่ได้ POW/FR เพิ่ม",
    "skill_old_cd": 11,
    "skill_mult": 0.439,
    "pow_v12": 49,
@@ -2257,22 +2271,47 @@
    "arch_role": "F",
    "skill_lv": [
     {
+     "k": "conv",
+     "th": "HP เพื่อนที่แปลงเป็นโล่ (โล่ ×2)",
+     "v": [
+      0.1,
+      0.15,
+      0.2
+     ],
+     "u": "%",
+     "cls": "A",
+     "pct": true
+    },
+    {
      "k": "shield_pct",
-     "th": "โล่ต่อเพื่อนที่ถูกสังเวย (ไฟต์นี้)",
+     "th": "โล่ตัวเองต่อเพื่อน 1 ตัว",
      "v": [
       0.04,
       0.08,
       0.16,
       0.32
      ],
-     "u": "% HP",
+     "u": "%",
      "cls": "V",
      "pct": true,
-     "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
+     "why": "v18 Sheet: self Shield 4/8/16% max HP per converted ally (value kept from v17)"
     }
    ],
-   "skill_tpl": "ใช้ท่า: น็อกเพื่อนข้างเคียงทุกตัว ได้โล่ {shield_pct}% HP ต่อตัว (ไฟต์นี้ ซ้อนได้) · หลังใช้ท่า: เพื่อนมีโล่ POW/FR เพิ่ม",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เปลี่ยน HP {conv}% ของเพื่อนช่องติดกันเป็นโล่ให้ตัวนั้น 2 เท่า (ไม่น็อกเพื่อน) และตัวเองได้โล่ {shield_pct}% HP ต่อเพื่อน 1 ตัว · หลังท่า: เพื่อนที่มีโล่ได้ POW/FR เพิ่ม",
+   "skill_lits": [
+    {
+     "n": "2 เท่า",
+     "file": "js/combat.js",
+     "re": "addShield\\(o, conv \\* 2, 0, true\\)"
+    },
+    {
+     "n": "1 ตัว",
+     "file": "js/combat.js",
+     "re": "SKV\\(u, \"shield_pct\"\\) \\* real"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Convert {conv}% of each adjacent ally's HP into a Shield worth 2× that (no Knock Out); gain a Shield of {shield_pct}% HP per ally. Combo: Shielded allies gain POW/FR.",
+   "skill_short_en": "Skill (CD 8.5s): Convert 10/15/20% of each adjacent ally's HP into a Shield worth 2× that (no Knock Out); gain a Shield of 4/8/16% HP per ally. Combo: Shielded allies gain POW/FR."
   },
   {
    "id": "DG-309",
@@ -2291,7 +2330,7 @@
    "pow": 49,
    "hp": 1277,
    "cost": 5,
-   "skill": "ใช้ท่า: พ่นกรดกรวยยาว 4 ม. กว้าง 3 ม. 130/150/180% POW + พิษ 3/3/4 ลดฟื้น HP 40/80/90% นาน 4/4/7.2 วิ · พิษกัดโล่ศัตรู · หลังใช้ท่า: พิษเพิ่ม",
+   "skill": "ใช้ท่า (CD 3.9 วิ): พ่นกรดเป็นกรวยยาว 4 ม. กว้าง 3 ม. 130/150/180% POW + พิษ 3/3/4 ชั้น ฟื้น HP ลด 40/80/90% นาน 4/4/7.2 วิ · พิษของเธอกัดโล่ศัตรูได้ · หลังท่า: พิษเพิ่ม",
    "passive": "—",
    "upgrade": "LV2: ดาเมจกรด 150, ลดการฟื้น HP ของศัตรู 80 · LV3: ดาเมจกรด 180, พิษ 4, ลดการฟื้น HP ของศัตรู 90, ลดการฟื้น HP นาน 7.2",
    "tierLabel": "ระดับ 3 · เอพิก",
@@ -2303,7 +2342,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: พ่นกรดกรวยยาว 4 ม. กว้าง 3 ม. 130/150/180% POW + พิษ 3/3/4 ลดฟื้น HP 40/80/90% นาน 4/4/7.2 วิ · พิษกัดโล่ศัตรู · หลังใช้ท่า: พิษเพิ่ม",
+   "skill_short": "ใช้ท่า (CD 3.9 วิ): พ่นกรดเป็นกรวยยาว 4 ม. กว้าง 3 ม. 130/150/180% POW + พิษ 3/3/4 ชั้น ฟื้น HP ลด 40/80/90% นาน 4/4/7.2 วิ · พิษของเธอกัดโล่ศัตรูได้ · หลังท่า: พิษเพิ่ม",
    "skill_old_cd": 10,
    "skill_mult": 0.478,
    "pow_v12": 59,
@@ -2360,7 +2399,7 @@
      "why": "duration x1.8 at LV3 (1.78 rounded up): 0.9 x 7.2 = 6.5 = 4.05 x LV1 heal-cut"
     }
    ],
-   "skill_tpl": "ใช้ท่า: พ่นกรดกรวยยาว 4 ม. กว้าง 3 ม. {dmg}% POW + พิษ {poison} ลดฟื้น HP {hc}% นาน {cut_t} วิ · พิษกัดโล่ศัตรู · หลังใช้ท่า: พิษเพิ่ม",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พ่นกรดเป็นกรวยยาว 4 ม. กว้าง 3 ม. {dmg}% POW + พิษ {poison} ชั้น ฟื้น HP ลด {hc}% นาน {cut_t} วิ · พิษของเธอกัดโล่ศัตรูได้ · หลังท่า: พิษเพิ่ม",
    "skill_lits": [
     {
      "n": "4 ม.",
@@ -2372,7 +2411,9 @@
      "file": "js/combat.js",
      "re": "Math\\.abs\\(o\\.x - u\\.x\\) <= 4 && Math\\.abs\\(o\\.z - u\\.z\\) <= 1\\.5"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Spray acid in a 4m×3m cone for {dmg}% POW + {poison} Poison; healing reduced {hc}% for {cut_t}s. Her Poison damages Shields. Combo: add Poison.",
+   "skill_short_en": "Skill (CD 3.9s): Spray acid in a 4m×3m cone for 130/150/180% POW + 3/3/4 Poison; healing reduced 40/80/90% for 4/4/7.2s. Her Poison damages Shields. Combo: add Poison."
   },
   {
    "id": "DG-310",
@@ -2383,7 +2424,7 @@
    "row_key": "back",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "ยิงซ้ำหลายนัดใส่ตัวที่แรงสุด + เร่งเพื่อนในเลน",
+   "role": "ยิงซ้ำหลายนัดใส่ตัวที่แรงสุด ทำลายโล่เป้า",
    "range": 12,
    "spd": 2,
    "fr": 0.7,
@@ -2391,11 +2432,11 @@
    "pow": 49,
    "hp": 524,
    "cost": 5,
-   "skill": "ใช้ท่า: ยิงซ้ำ 3/3/4 นัด นัดละ 65/75/85% POW ใส่แนวหน้า POW สูงสุด · เพื่อนในเลนชาร์จท่า 25/50/100% ของ CD เต็ม (ตัวให้ชาร์จไม่รับ) · หลังใช้ท่า: ยิงเสริมตามเพื่อน",
+   "skill": "ใช้ท่า (CD 7 วิ): ยิงซ้ำ 3/3/4 นัด นัดละ 65/75/85% POW ใส่แนวหน้าที่ POW สูงสุด · แต่ละนัดทำลายโล่เป้า 25/35/50% ก่อนโดนดาเมจ · หลังท่า: ยิงเสริมตามเพื่อน",
    "passive": "—",
-   "upgrade": "LV2: ดาเมจต่อนัด 75, ชาร์จท่าเพื่อนในเลน (% ของ CD เต็ม) 50 · LV3: ยิงซ้ำ 4, ดาเมจต่อนัด 85, ชาร์จท่าเพื่อนในเลน (% ของ CD เต็ม) 100",
+   "upgrade": "LV2: ดาเมจต่อนัด 75, ทำลายโล่ต่อนัด 35 · LV3: ยิงซ้ำ 4, ดาเมจต่อนัด 85, ทำลายโล่ต่อนัด 50",
    "tierLabel": "ระดับ 3 · เอพิก",
-   "special_th": "ยิงซ้ำและชาร์จเลน",
+   "special_th": "ยิงซ้ำทำลายโล่",
    "normal": "ยิงกระสุนพลังงานไกลใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจธรรมดา = POW · FR 0.7",
    "positioning": "",
    "note": "v8: เปลี่ยนจากระเบิดเป็นธรรมดา · ความสามารถใหม่แบบ Batomon (Multicast)",
@@ -2404,7 +2445,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: ยิงซ้ำ 3/3/4 นัด นัดละ 65/75/85% POW ใส่แนวหน้า POW สูงสุด · เพื่อนในเลนชาร์จท่า 25/50/100% ของ CD เต็ม (ตัวให้ชาร์จไม่รับ) · หลังใช้ท่า: ยิงเสริมตามเพื่อน",
+   "skill_short": "ใช้ท่า (CD 7 วิ): ยิงซ้ำ 3/3/4 นัด นัดละ 65/75/85% POW ใส่แนวหน้าที่ POW สูงสุด · แต่ละนัดทำลายโล่เป้า 25/35/50% ก่อนโดนดาเมจ · หลังท่า: ยิงเสริมตามเพื่อน",
    "skill_old_cd": 11,
    "skill_mult": 0.606,
    "pow_v12": 57,
@@ -2431,28 +2472,28 @@
       0.75,
       0.85
      ],
-     "u": "% POW",
+     "u": "%",
      "cls": "A",
      "pct": true
     },
     {
-     "k": "lane_cut",
-     "th": "ชาร์จท่าเพื่อนในเลน (% ของ CD เต็ม)",
+     "k": "strip",
+     "th": "ทำลายโล่ต่อนัด",
      "v": [
       0.25,
-      0.5,
-      1,
-      2
+      0.35,
+      0.5
      ],
-     "u": "",
-     "cls": "N",
-     "why": "v17 charge rule: % of the TARGET's full CD (was 1.5/3/6 s); x2 per level, LV4 200%",
+     "u": "%",
+     "cls": "A",
      "pct": true
     }
    ],
-   "gives_charge": true,
-   "skill_tpl": "ใช้ท่า: ยิงซ้ำ {shots} นัด นัดละ {dmg}% POW ใส่แนวหน้า POW สูงสุด · เพื่อนในเลนชาร์จท่า {lane_cut}% ของ CD เต็ม (ตัวให้ชาร์จไม่รับ) · หลังใช้ท่า: ยิงเสริมตามเพื่อน",
-   "skill_lits": []
+   "gives_charge": false,
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงซ้ำ {shots} นัด นัดละ {dmg}% POW ใส่แนวหน้าที่ POW สูงสุด · แต่ละนัดทำลายโล่เป้า {strip}% ก่อนโดนดาเมจ · หลังท่า: ยิงเสริมตามเพื่อน",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire {shots} shots for {dmg}% POW at the highest-POW front enemy. Each shot strips {strip}% of its Shield before damage. Combo: follow-up shots with allies.",
+   "skill_short_en": "Skill (CD 7s): Fire 3/3/4 shots for 65/75/85% POW at the highest-POW front enemy. Each shot strips 25/35/50% of its Shield before damage. Combo: follow-up shots with allies."
   },
   {
    "id": "DG-401",
@@ -2471,7 +2512,7 @@
    "pow": 66,
    "hp": 2139,
    "cost": 6,
-   "skill": "แนวหน้า: ปืนคู่ 160/195/235% POW ตีฐานแรงขึ้น 30/40/50% · หลังฐาน: ซ่อมฐาน 220/440/880 เพื่อนหน้า FR +20/40/80% · หลังใช้ท่า: ปืนคู่ตามโล่ทีม",
+   "skill": "ใช้ท่า (CD 9.3 วิ): ทำงานตามตำแหน่ง · แนวหน้า: ปืนคู่ 160/195/235% POW ตีฐานแรงขึ้น 30/40/50% · หลังฐาน: ซ่อมฐาน 220/440/880 และเพื่อนแนวหน้า FR +20/40/80% · หลังท่า: ปืนคู่ตามโล่ทีม",
    "passive": "—",
    "upgrade": "LV2: ดาเมจโหมดลุย 195, ตีฐานแรงขึ้น 40, ซ่อมฐาน (โหมดซัพ) 440, FR เพื่อนแนวหน้าเพิ่ม 40 · LV3: ดาเมจโหมดลุย 235, ตีฐานแรงขึ้น 50, ซ่อมฐาน (โหมดซัพ) 880, FR เพื่อนแนวหน้าเพิ่ม 80",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2483,7 +2524,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปิดเกม",
-   "skill_short": "แนวหน้า: ปืนคู่ 160/195/235% POW ตีฐานแรงขึ้น 30/40/50% · หลังฐาน: ซ่อมฐาน 220/440/880 เพื่อนหน้า FR +20/40/80% · หลังใช้ท่า: ปืนคู่ตามโล่ทีม",
+   "skill_short": "ใช้ท่า (CD 9.3 วิ): ทำงานตามตำแหน่ง · แนวหน้า: ปืนคู่ 160/195/235% POW ตีฐานแรงขึ้น 30/40/50% · หลังฐาน: ซ่อมฐาน 220/440/880 และเพื่อนแนวหน้า FR +20/40/80% · หลังท่า: ปืนคู่ตามโล่ทีม",
    "skill_old_cd": 10,
    "skill_mult": 0.818,
    "pow_v12": 73,
@@ -2541,14 +2582,10 @@
      "pct": true
     }
    ],
-   "skill_tpl": "แนวหน้า: ปืนคู่ {dmg}% POW ตีฐานแรงขึ้น {assault}% · หลังฐาน: ซ่อมฐาน {heal} เพื่อนหน้า FR +{fr}% · หลังใช้ท่า: ปืนคู่ตามโล่ทีม",
-   "skill_lits": [
-    {
-     "n": "LV3",
-     "file": "js/arch.js",
-     "re": "const ts = team\\(battle, u\\.side\\)\\.filter\\(\\(o\\) => o\\.level >= 3\\)"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ทำงานตามตำแหน่ง · แนวหน้า: ปืนคู่ {dmg}% POW ตีฐานแรงขึ้น {assault}% · หลังฐาน: ซ่อมฐาน {heal} และเพื่อนแนวหน้า FR +{fr}% · หลังท่า: ปืนคู่ตามโล่ทีม",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Depends on position. Front: twin guns for {dmg}% POW, +{assault}% vs base. Behind base: repair base for {heal} and front allies gain +{fr}% FR. Combo: twin guns follow team Shields.",
+   "skill_short_en": "Skill (CD 9.3s): Depends on position. Front: twin guns for 160/195/235% POW, +30/40/50% vs base. Behind base: repair base for 220/440/880 and front allies gain +20/40/80% FR. Combo: twin guns follow team Shields."
   },
   {
    "id": "DG-402",
@@ -2567,7 +2604,7 @@
    "pow": 140,
    "hp": 765,
    "cost": 6,
-   "skill": "ใช้ท่า: ยิงทะลุแนวหน้าในเลน 400/450/560% POW แล้วโดนแนวหลัง POW สูงสุด 50/50/100% · ตีปกติโดนแนวหลังได้ · หลังใช้ท่า: ยิงทะลุตามท่าทีม",
+   "skill": "ใช้ท่า (CD 11 วิ): ยิงเรลกันทะลุแนวหน้าทั้งเลน 400/450/560% POW แล้วโดนแนวหลังที่ POW สูงสุด 50/50/100% ของดาเมจ · ตีปกติโดนแนวหลังได้ · หลังท่า: ยิงทะลุตามท่าทีม",
    "passive": "—",
    "upgrade": "LV2: ดาเมจทะลุเลน 450 · LV3: ดาเมจทะลุเลน 560, ดาเมจที่ทะลุไปแนวหลัง 100",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2579,7 +2616,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: ยิงทะลุแนวหน้าในเลน 400/450/560% POW แล้วโดนแนวหลัง POW สูงสุด 50/50/100% · ตีปกติโดนแนวหลังได้ · หลังใช้ท่า: ยิงทะลุตามท่าทีม",
+   "skill_short": "ใช้ท่า (CD 11 วิ): ยิงเรลกันทะลุแนวหน้าทั้งเลน 400/450/560% POW แล้วโดนแนวหลังที่ POW สูงสุด 50/50/100% ของดาเมจ · ตีปกติโดนแนวหลังได้ · หลังท่า: ยิงทะลุตามท่าทีม",
    "skill_old_cd": 12,
    "skill_mult": 1.462,
    "pow_v12": 142,
@@ -2612,8 +2649,10 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ยิงทะลุแนวหน้าในเลน {mult}% POW แล้วโดนแนวหลัง POW สูงสุด {back}% · ตีปกติโดนแนวหลังได้ · หลังใช้ท่า: ยิงทะลุตามท่าทีม",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงเรลกันทะลุแนวหน้าทั้งเลน {mult}% POW แล้วโดนแนวหลังที่ POW สูงสุด {back}% ของดาเมจ · ตีปกติโดนแนวหลังได้ · หลังท่า: ยิงทะลุตามท่าทีม",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Railgun through all front enemies in lane for {mult}% POW, then the highest-POW backliner takes {back}% of it. Attacks can hit backliners. Combo: pierce-shot with team skills.",
+   "skill_short_en": "Skill (CD 11s): Railgun through all front enemies in lane for 400/450/560% POW, then the highest-POW backliner takes 50/50/100% of it. Attacks can hit backliners. Combo: pierce-shot with team skills."
   },
   {
    "id": "DG-403",
@@ -2632,7 +2671,7 @@
    "pow": 56,
    "hp": 1475,
    "cost": 6,
-   "skill": "ใช้ท่า: สร้างโคลน 2 ตัว POW 40% HP 25/50/100% อยู่ 6 วิ ตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็ว +6/12/24% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: พิษตามโคลน",
+   "skill": "ใช้ท่า (CD 3.8 วิ): สร้างโคลน 2 ตัว POW 40% HP 25/50/100% ของเธอ อยู่ 6 วิ โคลนตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็วขึ้น 6/12/24% ต่อครั้ง ไฟต์นี้ · หลังท่า: พิษตามโคลน",
    "passive": "—",
    "upgrade": "LV2: HP โคลน (% ของเธอ) 50 · LV3: HP โคลน (% ของเธอ) 100",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2644,7 +2683,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: สร้างโคลน 2 ตัว POW 40% HP 25/50/100% อยู่ 6 วิ ตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็ว +6/12/24% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: พิษตามโคลน",
+   "skill_short": "ใช้ท่า (CD 3.8 วิ): สร้างโคลน 2 ตัว POW 40% HP 25/50/100% ของเธอ อยู่ 6 วิ โคลนตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็วขึ้น 6/12/24% ต่อครั้ง ไฟต์นี้ · หลังท่า: พิษตามโคลน",
    "skill_old_cd": 14,
    "skill_mult": 0.356,
    "pow_v12": 79,
@@ -2690,7 +2729,7 @@
      "why": "v17: level bonus paid in clone HP, x2 per level (was 0.25/0.25/0.35)"
     }
    ],
-   "skill_tpl": "ใช้ท่า: สร้างโคลน {clone_n} ตัว POW 40% HP {clone_hp}% อยู่ {clone_life} วิ ตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็ว +6/12/24% ต่อครั้ง (ไฟต์นี้) · หลังใช้ท่า: พิษตามโคลน",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): สร้างโคลน {clone_n} ตัว POW 40% HP {clone_hp}% ของเธอ อยู่ {clone_life} วิ โคลนตีแล้วใส่พิษ · เกิดใหม่: CD ท่าเร็วขึ้น {resp_haste}% ต่อครั้ง ไฟต์นี้ · หลังท่า: พิษตามโคลน",
    "skill_lits": [
     {
      "n": "40%",
@@ -2701,6 +2740,22 @@
      "n": "6/12/24%",
      "file": "js/combat.js",
      "re": "\"DG-403\": \\{ haste: \\[0\\.06, 0\\.12, 0\\.24, 0\\.48\\] \\}"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Summon {clone_n} clones with 40% POW and {clone_hp}% of her HP for {clone_life}s; clone hits Poison. On respawn: {resp_haste}% faster skill CD per respawn this fight. Combo: Poison follows clones.",
+   "skill_short_en": "Skill (CD 3.8s): Summon 2 clones with 40% POW and 25/50/100% of her HP for 6s; clone hits Poison. On respawn: 6/12/24% faster skill CD per respawn this fight. Combo: Poison follows clones.",
+   "text_lv": [
+    {
+     "k": "resp_haste",
+     "th": "เกิดใหม่: CD ท่าเร็วขึ้นต่อครั้ง",
+     "v": [
+      0.06,
+      0.12,
+      0.24
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js RESPAWN_GROW DG-403.haste"
     }
    ]
   },
@@ -2721,7 +2776,7 @@
    "pow": 59,
    "hp": 698,
    "cost": 6,
-   "skill": "ใช้ท่า: ยิงไวรัสใส่แนวหลัง POW สูงสุด 1/2/4 ตัว ล็อกนาน 2.5/3/3.5 วิ (ทำอะไรไม่ได้) 250/270/330% POW + พิษ 6/6/8 · หลังใช้ท่า: ปลิดชีพตัวพิษเลือดต่ำ",
+   "skill": "ใช้ท่า (CD 8.8 วิ): ยิงไวรัสใส่แนวหลังที่ POW สูงสุด 1/2/4 ตัว ล็อก (ทำอะไรไม่ได้) 2.5/3/3.5 วิ โดน 250/270/330% POW + พิษ 6/6/8 ชั้น · หลังท่า: ปลิดตัวติดพิษที่ HP ต่ำ",
    "passive": "—",
    "upgrade": "LV2: ล็อกนาน 3, จำนวนเป้าที่ล็อก 2, ดาเมจ 270 · LV3: ล็อกนาน 3.5, จำนวนเป้าที่ล็อก 4, ดาเมจ 330, พิษ 8",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2733,7 +2788,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: ยิงไวรัสใส่แนวหลัง POW สูงสุด 1/2/4 ตัว ล็อกนาน 2.5/3/3.5 วิ (ทำอะไรไม่ได้) 250/270/330% POW + พิษ 6/6/8 · หลังใช้ท่า: ปลิดชีพตัวพิษเลือดต่ำ",
+   "skill_short": "ใช้ท่า (CD 8.8 วิ): ยิงไวรัสใส่แนวหลังที่ POW สูงสุด 1/2/4 ตัว ล็อก (ทำอะไรไม่ได้) 2.5/3/3.5 วิ โดน 250/270/330% POW + พิษ 6/6/8 ชั้น · หลังท่า: ปลิดตัวติดพิษที่ HP ต่ำ",
    "skill_old_cd": 9,
    "skill_mult": 1.079,
    "pow_v12": 73,
@@ -2789,8 +2844,10 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ยิงไวรัสใส่แนวหลัง POW สูงสุด {lock_n} ตัว ล็อกนาน {lock_t} วิ (ทำอะไรไม่ได้) {dmg}% POW + พิษ {poison} · หลังใช้ท่า: ปลิดชีพตัวพิษเลือดต่ำ",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงไวรัสใส่แนวหลังที่ POW สูงสุด {lock_n} ตัว ล็อก (ทำอะไรไม่ได้) {lock_t} วิ โดน {dmg}% POW + พิษ {poison} ชั้น · หลังท่า: ปลิดตัวติดพิษที่ HP ต่ำ",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Virus-shot {lock_n} highest-POW backliners: Lock them (can't act) for {lock_t}s, {dmg}% POW + {poison} Poison. Combo: execute low-HP Poisoned enemies.",
+   "skill_short_en": "Skill (CD 8.8s): Virus-shot 1/2/4 highest-POW backliners: Lock them (can't act) for 2.5/3/3.5s, 250/270/330% POW + 6/6/8 Poison. Combo: execute low-HP Poisoned enemies."
   },
   {
    "id": "DG-405",
@@ -2809,7 +2866,7 @@
    "pow": 65,
    "hp": 942,
    "cost": 6,
-   "skill": "ศัตรูแนวหน้าโดน 200/250/320% POW ติด Burn 2/2/3 ครั้ง ส่ง Burn 1 ใน 3 ไปฐานศัตรู · หลังใช้ท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัว: Burn ฝั่งเราแรงขึ้น 15%",
+   "skill": "ใช้ท่า (CD 6.5 วิ): ศัตรูแนวหน้าทุกตัวโดน 200/250/320% POW ติด Burn 2/2/3 ครั้ง ส่ง Burn 1 ใน 3 ไปที่ฐานศัตรู · หลังท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัวในท่า: Burn ฝั่งเราแรงขึ้น 15%",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ 250 · LV3: ดาเมจ 320, ติด Burn 3",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2821,7 +2878,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ศัตรูแนวหน้าโดน 200/250/320% POW ติด Burn 2/2/3 ครั้ง ส่ง Burn 1 ใน 3 ไปฐานศัตรู · หลังใช้ท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัว: Burn ฝั่งเราแรงขึ้น 15%",
+   "skill_short": "ใช้ท่า (CD 6.5 วิ): ศัตรูแนวหน้าทุกตัวโดน 200/250/320% POW ติด Burn 2/2/3 ครั้ง ส่ง Burn 1 ใน 3 ไปที่ฐานศัตรู · หลังท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัวในท่า: Burn ฝั่งเราแรงขึ้น 15%",
    "skill_old_cd": 16,
    "skill_mult": 1.135,
    "pow_v12": 54,
@@ -2853,7 +2910,7 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ศัตรูแนวหน้าโดน {dmg}% POW ติด Burn {burn_n} ครั้ง ส่ง Burn 1 ใน 3 ไปฐานศัตรู · หลังใช้ท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัว: Burn ฝั่งเราแรงขึ้น 15%",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูแนวหน้าทุกตัวโดน {dmg}% POW ติด Burn {burn_n} ครั้ง ส่ง Burn 1 ใน 3 ไปที่ฐานศัตรู · หลังท่า: Burn ลามตัวใกล้ 2.5 ม. · ติดตัวในท่า: Burn ฝั่งเราแรงขึ้น 15%",
    "skill_lits": [
     {
      "n": "1 ใน 3",
@@ -2870,7 +2927,9 @@
      "file": "js/combat.js",
      "re": "u\\.id === \"DG-405\"\\) \\? 1\\.15 : 1"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): All front enemies take {dmg}% POW and {burn_n} Burn; 1/3 of that Burn is sent to the enemy base. Combo: Burn spreads 2.5m. Also: team Burn is 15% stronger.",
+   "skill_short_en": "Skill (CD 6.5s): All front enemies take 200/250/320% POW and 2/2/3 Burn; 1/3 of that Burn is sent to the enemy base. Combo: Burn spreads 2.5m. Also: team Burn is 15% stronger."
   },
   {
    "id": "DG-406",
@@ -2889,7 +2948,7 @@
    "pow": 87,
    "hp": 1608,
    "cost": 6,
-   "skill": "ยิงจรวดสูงสุด 6/8/10 ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: เป็นนักบิน HP 450/720/1080 เกิดใหม่: POW/HP ลด 16/8/4% · หลังใช้ท่า: ระเบิดเป้ามาร์ก",
+   "skill": "ใช้ท่า (CD 7.2 วิ): ยิงจรวดสูงสุด 6/8/10 ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: ดีดตัวเป็นนักบิน HP 450/720/1080 · เกิดใหม่: POW/HP ลด 16/8/4% · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "passive": "—",
    "upgrade": "LV2: จำนวนจรวดสูงสุด 8, HP นักบิน 720 · LV3: จำนวนจรวดสูงสุด 10, HP นักบิน 1080, POW นักบิน (เทียบปกติ) 100",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -2901,7 +2960,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ยิงจรวดสูงสุด 6/8/10 ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: เป็นนักบิน HP 450/720/1080 เกิดใหม่: POW/HP ลด 16/8/4% · หลังใช้ท่า: ระเบิดเป้ามาร์ก",
+   "skill_short": "ใช้ท่า (CD 7.2 วิ): ยิงจรวดสูงสุด 6/8/10 ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: ดีดตัวเป็นนักบิน HP 450/720/1080 · เกิดใหม่: POW/HP ลด 16/8/4% · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_old_cd": 11,
    "skill_mult": 0.393,
    "pow_v12": 98,
@@ -2948,7 +3007,7 @@
      "why": "passive; unchanged"
     }
    ],
-   "skill_tpl": "ยิงจรวดสูงสุด {barrage} ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: เป็นนักบิน HP {pilot_hp} เกิดใหม่: POW/HP ลด 16/8/4% · หลังใช้ท่า: ระเบิดเป้ามาร์ก",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงจรวดสูงสุด {barrage} ลูกใน 2 วิ ลูกละ 70% POW กระจาย 2 ม. · ถูกน็อกครั้งแรก: ดีดตัวเป็นนักบิน HP {pilot_hp} · เกิดใหม่: POW/HP ลด {resp_dec}% · หลังท่า: ระเบิดเป้าที่ถูกมาร์ก",
    "skill_lits": [
     {
      "n": "2 วิ",
@@ -2969,11 +3028,22 @@
      "n": "16/8/4%",
      "file": "js/combat.js",
      "re": "\"DG-406\": \\{ pow: \\[0, 0, 0, 0\\], hp: \\[0, 0, 0, 0\\], dec: \\[0\\.16, 0\\.08, 0\\.04, 0\\.02\\] \\}"
-    },
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire up to {barrage} rockets over 2s, 70% POW each, 2m splash. First Knock Out: eject as a pilot with {pilot_hp} HP. Respawn: −{resp_dec}% POW/HP. Combo: blast Marked enemies.",
+   "skill_short_en": "Skill (CD 7.2s): Fire up to 6/8/10 rockets over 2s, 70% POW each, 2m splash. First Knock Out: eject as a pilot with 450/720/1080 HP. Respawn: −16/8/4% POW/HP. Combo: blast Marked enemies.",
+   "text_lv": [
     {
-     "n": "1 ตัว",
-     "file": "js/archdata.js",
-     "re": "\"DG-406\": \\{ a: \"boom\", r: \"P\", t: \\[\\{ g: \"live\", e: \"powPer\", per: \"foeMarked\""
+     "k": "resp_dec",
+     "th": "เกิดใหม่: POW/HP ลด",
+     "v": [
+      0.16,
+      0.08,
+      0.04
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js FIRST_LIFE DG-406.dec"
     }
    ]
   },
@@ -2986,7 +3056,7 @@
    "row_key": "back",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "แฮ็กเกอร์คุมเป้า บังคับศัตรูให้ตีกันเอง",
+   "role": "ยิงหนักใส่ศัตรูช่องตรงข้าม เพื่อนที่ใช้ท่าได้ POW",
    "range": 12,
    "spd": 2,
    "fr": 0.9,
@@ -2994,9 +3064,9 @@
    "pow": 86,
    "hp": 729,
    "cost": 6,
-   "skill": "ยิงหนัก 400/800/1600% POW ใส่ศัตรูช่องตรงข้าม (ไม่มีก็ตัวใกล้สุดในเลน) · หลังใช้ท่า 7 วิ: เพื่อนใช้ท่า POW +200/230/260%",
+   "skill": "ใช้ท่า (CD 7.5 วิ): ยิงหนัก 400/600/900% POW ใส่ศัตรูช่องตรงข้าม (ไม่มี: ตัวใกล้สุดในเลน) · 7 วิหลังใช้ท่า: เพื่อนที่ใช้ท่าได้ POW +30/45/60%",
    "passive": "—",
-   "upgrade": "LV2: ยิงหนักใส่ตัวตรงข้าม 800 · LV3: ยิงหนักใส่ตัวตรงข้าม 1600",
+   "upgrade": "LV2: ยิงหนักใส่ตัวตรงข้าม 600, เพื่อนใช้ท่าได้ POW (7 วิ) 45 · LV3: ยิงหนักใส่ตัวตรงข้าม 900, เพื่อนใช้ท่าได้ POW (7 วิ) 60",
    "tierLabel": "ระดับ 4 · ตำนาน",
    "special_th": "ยิงหนักใส่ศัตรูช่องตรงข้าม",
    "normal": "ยิงรหัสไกลใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจธรรมดา = POW · FR 0.9",
@@ -3006,7 +3076,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ยิงหนัก 400/800/1600% POW ใส่ศัตรูช่องตรงข้าม (ไม่มีก็ตัวใกล้สุดในเลน) · หลังใช้ท่า 7 วิ: เพื่อนใช้ท่า POW +200/230/260%",
+   "skill_short": "ใช้ท่า (CD 7.5 วิ): ยิงหนัก 400/600/900% POW ใส่ศัตรูช่องตรงข้าม (ไม่มี: ตัวใกล้สุดในเลน) · 7 วิหลังใช้ท่า: เพื่อนที่ใช้ท่าได้ POW +30/45/60%",
    "skill_old_cd": 12,
    "skill_mult": 0.622,
    "pow_v12": 92,
@@ -3019,39 +3089,36 @@
      "th": "ยิงหนักใส่ตัวตรงข้าม",
      "v": [
       4,
-      8,
-      16,
-      32
+      6,
+      9
      ],
-     "u": "% POW",
-     "cls": "V",
-     "pct": true,
-     "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
+     "u": "%",
+     "cls": "A",
+     "pct": true
+    },
+    {
+     "k": "amp_pow",
+     "th": "เพื่อนใช้ท่าได้ POW (7 วิ)",
+     "v": [
+      0.3,
+      0.45,
+      0.6
+     ],
+     "u": "%",
+     "cls": "A",
+     "pct": true
     }
    ],
-   "skill_tpl": "ยิงหนัก {shot}% POW ใส่ศัตรูช่องตรงข้าม (ไม่มีก็ตัวใกล้สุดในเลน) · หลังใช้ท่า 7 วิ: เพื่อนใช้ท่า POW +200/230/260%",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงหนัก {shot}% POW ใส่ศัตรูช่องตรงข้าม (ไม่มี: ตัวใกล้สุดในเลน) · 7 วิหลังใช้ท่า: เพื่อนที่ใช้ท่าได้ POW +{amp_pow}%",
    "skill_lits": [
     {
      "n": "7 วิ",
      "file": "js/combat.js",
-     "re": "u\\.castAmpT = 7"
-    },
-    {
-     "n": "200/230/260%",
-     "file": "js/combat.js",
-     "re": "caster\\.powBuff = Math\\.max\\(caster\\.powBuff, 0\\.25 \\* lm\\)"
-    },
-    {
-     "n": "LV3",
-     "file": "js/arch.js",
-     "re": "o\\.level >= 3\\)\\.length"
-    },
-    {
-     "n": "LV2",
-     "file": "js/arch.js",
-     "re": "o\\.level === 2\\)\\.length"
+     "re": "const OVERRIDE_WINDOW = 7,"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Heavy shot for {shot}% POW at the opposite enemy (none: nearest in lane). For 7s after: allies who cast gain +{amp_pow}% POW.",
+   "skill_short_en": "Skill (CD 7.5s): Heavy shot for 400/600/900% POW at the opposite enemy (none: nearest in lane). For 7s after: allies who cast gain +30/45/60% POW."
   },
   {
    "id": "DG-408",
@@ -3067,12 +3134,12 @@
    "spd": 2.6,
    "fr": 1.2,
    "cd": 3.5,
-   "pow": 40,
+   "pow": 52,
    "hp": 1643,
    "cost": 6,
-   "skill": "จุดไฟเลนตรงข้ามนาน 3/3/4 วิ ทุก 0.5 วิ ศัตรูในเลนโดน 80/90/100% POW + Burn 1 ชั้น · หลังใช้ท่า: เลนเธอติด Burn 4/4/5 ชั้น",
+   "skill": "ใช้ท่า (CD 3.5 วิ): ศัตรูในเลนตรงข้ามติด Burn 1/1/2 ชั้น และ 'ลุกไหม้' 4 วิ: Burn บนตัวลุกไหม้แรงขึ้น 30/50/80% และไม่ลดลง · หลังท่า: เลนเธอติด Burn 4/4/5 ชั้น",
    "passive": "—",
-   "upgrade": "LV2: ดาเมจต่อจังหวะไฟ 90 · LV3: ดาเมจต่อจังหวะไฟ 100, ไฟไหม้นาน 4",
+   "upgrade": "LV2: ลุกไหม้ (4 วิ) Burn แรงขึ้น 50 · LV3: Burn ตอนใช้ท่า 2, ลุกไหม้ (4 วิ) Burn แรงขึ้น 80",
    "tierLabel": "ระดับ 4 · ตำนาน",
    "special_th": "เผาเลนตรงข้ามเป็นแนวยาว",
    "normal": "ยิงลูกไฟระยะ 5 ม. ใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจไฟ = POW + ติด Burn · FR 1.2",
@@ -3082,7 +3149,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปูทาง",
-   "skill_short": "จุดไฟเลนตรงข้ามนาน 3/3/4 วิ ทุก 0.5 วิ ศัตรูในเลนโดน 80/90/100% POW + Burn 1 ชั้น · หลังใช้ท่า: เลนเธอติด Burn 4/4/5 ชั้น",
+   "skill_short": "ใช้ท่า (CD 3.5 วิ): ศัตรูในเลนตรงข้ามติด Burn 1/1/2 ชั้น และ 'ลุกไหม้' 4 วิ: Burn บนตัวลุกไหม้แรงขึ้น 30/50/80% และไม่ลดลง · หลังท่า: เลนเธอติด Burn 4/4/5 ชั้น",
    "skill_old_cd": 11,
    "skill_mult": 0.366,
    "pow_v12": 44,
@@ -3091,50 +3158,50 @@
    "arch_role": "F",
    "skill_lv": [
     {
-     "k": "pct",
-     "th": "ดาเมจต่อจังหวะไฟ",
+     "k": "burn_n",
+     "th": "Burn ตอนใช้ท่า",
      "v": [
-      0.8,
-      0.9,
-      1
+      1,
+      1,
+      2
      ],
-     "u": "% POW",
+     "u": " ชั้น",
+     "cls": "A"
+    },
+    {
+     "k": "scorch",
+     "th": "ลุกไหม้ (4 วิ) Burn แรงขึ้น",
+     "v": [
+      0.3,
+      0.5,
+      0.8
+     ],
+     "u": "%",
      "cls": "A",
      "pct": true
-    },
-    {
-     "k": "dur",
-     "th": "ไฟไหม้นาน",
-     "v": [
-      3,
-      3,
-      4
-     ],
-     "u": " วิ",
-     "cls": "A"
     }
    ],
-   "skill_tpl": "จุดไฟเลนตรงข้ามนาน {dur} วิ ทุก 0.5 วิ ศัตรูในเลนโดน {pct}% POW + Burn 1 ชั้น · หลังใช้ท่า: เลนเธอติด Burn 4/4/5 ชั้น",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูในเลนตรงข้ามติด Burn {burn_n} ชั้น และ 'ลุกไหม้' 4 วิ: Burn บนตัวลุกไหม้แรงขึ้น {scorch}% และไม่ลดลง · หลังท่า: เลนเธอติด Burn {combo_burn} ชั้น",
    "skill_lits": [
     {
-     "n": "0.5 วิ",
+     "n": "4 วิ",
      "file": "js/combat.js",
-     "re": "z\\.tick \\+= 0\\.5;\\s*foes\\.forEach"
-    },
+     "re": "const SCORCH_DUR = 4;"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Enemies in the opposite lane get {burn_n} Burn and Scorch for 4s: Burn on them is {scorch}% stronger and doesn't decay. Combo: her lane gets {combo_burn} Burn.",
+   "skill_short_en": "Skill (CD 3.5s): Enemies in the opposite lane get 1/1/2 Burn and Scorch for 4s: Burn on them is 30/50/80% stronger and doesn't decay. Combo: her lane gets 4/4/5 Burn.",
+   "text_lv": [
     {
-     "n": "1 ชั้น",
-     "file": "js/combat.js",
-     "re": "applyBurnUnit\\(battle, o, z\\.owner\\)"
-    },
-    {
-     "n": "4/4/5 ชั้น",
-     "file": "js/combat.js",
-     "re": "case \"DG-408\": foes\\.filter\\(\\(o\\) => o\\.slot === u\\.slot \\|\\| Math\\.abs\\(o\\.z - u\\.z\\) <= 1\\.3\\)\\.forEach\\(\\(o\\) => ignite\\(battle, u, o, 3 \\+ plus\\)\\)"
-    },
-    {
-     "n": "1",
-     "file": "js/arch.js",
-     "re": "st\\.streak = \\(st\\.streak \\|\\| 0\\) \\+ 1"
+     "k": "combo_burn",
+     "th": "Burn เลนเธอหลังท่า",
+     "v": [
+      4,
+      4,
+      5
+     ],
+     "u": " ชั้น",
+     "src": "js/combat.js comboCast DG-408: ignite(3 + plus), plus = (LV3 ? 1 : 0) + floor((CMB_K[ไฟ] - 1) / 2.5)"
     }
    ]
   },
@@ -3152,10 +3219,10 @@
    "spd": 2,
    "fr": 1,
    "cd": 7.5,
-   "pow": 99,
+   "pow": 84,
    "hp": 1154,
    "cost": 6,
-   "skill": "ขโมย 8/16/32% ของ POW และ HP ศัตรูช่องตรงข้ามมาเป็นของเธอ (ไฟต์นี้ ซ้อน) · ไม่มีศัตรูในเลน ท่ารอ · หลังใช้ท่า: ก๊อป POW เพื่อนมีโล่",
+   "skill": "ใช้ท่า (CD 7.5 วิ): ขโมย POW และ HP 8/16/32% ของศัตรูช่องตรงข้ามมาเป็นของเธอ ไฟต์นี้ (ซ้อนได้) · ไม่มีศัตรูในเลน: ท่ารอ · หลังท่า: ก๊อป POW เพื่อนที่มีโล่",
    "passive": "—",
    "upgrade": "LV2: ขโมย POW และ HP ตัวตรงข้าม 16 · LV3: ขโมย POW และ HP ตัวตรงข้าม 32",
    "tierLabel": "ระดับ 4 · ตำนาน",
@@ -3168,7 +3235,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ขโมย 8/16/32% ของ POW และ HP ศัตรูช่องตรงข้ามมาเป็นของเธอ (ไฟต์นี้ ซ้อน) · ไม่มีศัตรูในเลน ท่ารอ · หลังใช้ท่า: ก๊อป POW เพื่อนมีโล่",
+   "skill_short": "ใช้ท่า (CD 7.5 วิ): ขโมย POW และ HP 8/16/32% ของศัตรูช่องตรงข้ามมาเป็นของเธอ ไฟต์นี้ (ซ้อนได้) · ไม่มีศัตรูในเลน: ท่ารอ · หลังท่า: ก๊อป POW เพื่อนที่มีโล่",
    "skill_old_cd": 12,
    "skill_mult": 1.7,
    "pow_v12": 76,
@@ -3191,14 +3258,10 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ขโมย {steal}% ของ POW และ HP ศัตรูช่องตรงข้ามมาเป็นของเธอ (ไฟต์นี้ ซ้อน) · ไม่มีศัตรูในเลน ท่ารอ · หลังใช้ท่า: ก๊อป POW เพื่อนมีโล่",
-   "skill_lits": [
-    {
-     "n": "ระดับ 4",
-     "file": "js/arch.js",
-     "re": "o\\.def\\.tier >= 4\\)\\.length \\+ S\\.res\\.lux"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ขโมย POW และ HP {steal}% ของศัตรูช่องตรงข้ามมาเป็นของเธอ ไฟต์นี้ (ซ้อนได้) · ไม่มีศัตรูในเลน: ท่ารอ · หลังท่า: ก๊อป POW เพื่อนที่มีโล่",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Steal {steal}% of the opposite enemy's POW and HP this fight (stacks). No enemy in lane: skill waits. Combo: copy POW of a Shielded ally.",
+   "skill_short_en": "Skill (CD 7.5s): Steal 8/16/32% of the opposite enemy's POW and HP this fight (stacks). No enemy in lane: skill waits. Combo: copy POW of a Shielded ally."
   },
   {
    "id": "DG-410",
@@ -3209,7 +3272,7 @@
    "row_key": "back",
    "type": "ระเบิด",
    "type_key": "explosion",
-   "role": "ดูดศัตรูมารวมกันแล้วระเบิด",
+   "role": "ดึงศัตรูมารวมกันแล้วตรึงให้เดินไม่ได้",
    "range": 11,
    "spd": 2,
    "fr": 0.6,
@@ -3217,11 +3280,11 @@
    "pow": 123,
    "hp": 938,
    "cost": 6,
-   "skill": "ดึงศัตรูแนวหน้ารัศมี 3.5/4.9/6.9 ม. เข้าหากลุ่ม ไม่มีดาเมจ · เพื่อนหน้าสุดในเลนได้ซ้ำท่าฟรี +3/6/12% ถาวร (ครบ 100% ซ้ำ 1 ครั้ง) · หลังใช้ท่า: มาร์กและดึงกลุ่ม",
+   "skill": "ใช้ท่า (CD 10 วิ): ดึงศัตรูแนวหน้าในรัศมี 3.5/4.9/6.9 ม. เข้ามารวมกัน (ไม่มีดาเมจ) · ศัตรูที่ถูกดึงเดินไม่ได้ 1.5/2/3 วิ · หลังท่า: มาร์กและดึงกลุ่ม",
    "passive": "—",
-   "upgrade": "LV2: รัศมีดึงศัตรู 4.9, ให้เพื่อนหน้า: โอกาสซ้ำฟรีถาวร 6 · LV3: รัศมีดึงศัตรู 6.9, ให้เพื่อนหน้า: โอกาสซ้ำฟรีถาวร 12",
+   "upgrade": "LV2: รัศมีดึงศัตรู 4.9, ตรึงไม่ให้เดิน 2 · LV3: รัศมีดึงศัตรู 6.9, ตรึงไม่ให้เดิน 3",
    "tierLabel": "ระดับ 4 · ตำนาน",
-   "special_th": "ดึงศัตรูมารวมกัน + ให้เพื่อนหน้าซ้ำท่าฟรี",
+   "special_th": "ดึงศัตรูมารวมกันแล้วตรึง",
    "normal": "ยิงลูกระเบิดแม่เหล็กไกล ดาเมจระเบิด = POW กระจาย 50% รัศมี 2 ม. · FR 0.6",
    "positioning": "",
    "skill_cd": 10,
@@ -3229,7 +3292,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปูทาง",
-   "skill_short": "ดึงศัตรูแนวหน้ารัศมี 3.5/4.9/6.9 ม. เข้าหากลุ่ม ไม่มีดาเมจ · เพื่อนหน้าสุดในเลนได้ซ้ำท่าฟรี +3/6/12% ถาวร (ครบ 100% ซ้ำ 1 ครั้ง) · หลังใช้ท่า: มาร์กและดึงกลุ่ม",
+   "skill_short": "ใช้ท่า (CD 10 วิ): ดึงศัตรูแนวหน้าในรัศมี 3.5/4.9/6.9 ม. เข้ามารวมกัน (ไม่มีดาเมจ) · ศัตรูที่ถูกดึงเดินไม่ได้ 1.5/2/3 วิ · หลังท่า: มาร์กและดึงกลุ่ม",
    "skill_old_cd": 13,
    "skill_mult": 0.546,
    "pow_v12": 98,
@@ -3250,32 +3313,22 @@
      "why": "area CC without target count: radius x1.41 per level (3.5 -> 4.9 -> 6.9, area x2); pull duration 1 s kept"
     },
     {
-     "k": "repeat_pct",
-     "th": "ให้เพื่อนหน้า: โอกาสซ้ำฟรีถาวร",
+     "k": "root_t",
+     "th": "ตรึงไม่ให้เดิน",
      "v": [
-      3,
-      6,
-      12,
-      24
+      1.5,
+      2,
+      3
      ],
-     "u": "%",
-     "cls": "V",
-     "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
+     "u": " วิ",
+     "cls": "C",
+     "why": "v18 Sheet: Root 1.5/2/3 s after the pull (duration, not stacked: re-armed every pull tick)"
     }
    ],
-   "skill_tpl": "ดึงศัตรูแนวหน้ารัศมี {pull_r} ม. เข้าหากลุ่ม ไม่มีดาเมจ · เพื่อนหน้าสุดในเลนได้ซ้ำท่าฟรี +{repeat_pct}% ถาวร (ครบ 100% ซ้ำ 1 ครั้ง) · หลังใช้ท่า: มาร์กและดึงกลุ่ม",
-   "skill_lits": [
-    {
-     "n": "100%",
-     "file": "js/combat.js",
-     "re": "n = Math\\.floor\\(u\\.repCarry \\+ 1e-9\\)"
-    },
-    {
-     "n": "1 ครั้ง",
-     "file": "js/combat.js",
-     "re": "for \\(let i = 0; i < n; i\\+\\+\\) \\{\\s*if \\(!u\\.alive \\|\\| u\\.channel > 0\\) break;"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ดึงศัตรูแนวหน้าในรัศมี {pull_r} ม. เข้ามารวมกัน (ไม่มีดาเมจ) · ศัตรูที่ถูกดึงเดินไม่ได้ {root_t} วิ · หลังท่า: มาร์กและดึงกลุ่ม",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Pull front enemies within {pull_r}m together (no damage). Pulled enemies are Rooted for {root_t}s. Combo: Mark and pull a group.",
+   "skill_short_en": "Skill (CD 10s): Pull front enemies within 3.5/4.9/6.9m together (no damage). Pulled enemies are Rooted for 1.5/2/3s. Combo: Mark and pull a group."
   },
   {
    "id": "DG-501",
@@ -3294,7 +3347,7 @@
    "pow": 100,
    "hp": 1600,
    "cost": 7,
-   "skill": "รับดาเมจแทนเพื่อนหลัง 35/70/75% นาน 5/5/9.4 วิ + โล่เพื่อน 366/732/1464 (ไม่มี: โล่ตัวเอง 439/1100/2200) · เกิดใหม่: ดาเมจที่รับลด 6/12/24% · หลังใช้ท่า: โล่ทีม ซ่อมฐาน",
+   "skill": "ใช้ท่า (CD 4.3 วิ): รับดาเมจแทนเพื่อนช่องหลัง 35/70/75% นาน 5/5/9.4 วิ และให้โล่เพื่อนตัวนั้น 366/732/1464 (ไม่มีเพื่อนหลัง: ตัวเองได้โล่ 439/1100/2200) · เกิดใหม่: ดาเมจที่รับลด 6/12/24% · หลังท่า: โล่ทีม ซ่อมฐาน",
    "passive": "—",
    "upgrade": "LV2: รับดาเมจแทน 70, โล่เพื่อนที่คุ้มกัน 732, โล่ (ไม่มีเพื่อนหลัง) 1100 · LV3: รับดาเมจแทน 75, คุ้มกันนาน 9.4, โล่เพื่อนที่คุ้มกัน 1464, โล่ (ไม่มีเพื่อนหลัง) 2200",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3306,7 +3359,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปูทาง",
-   "skill_short": "รับดาเมจแทนเพื่อนหลัง 35/70/75% นาน 5/5/9.4 วิ + โล่เพื่อน 366/732/1464 (ไม่มี: โล่ตัวเอง 439/1100/2200) · เกิดใหม่: ดาเมจที่รับลด 6/12/24% · หลังใช้ท่า: โล่ทีม ซ่อมฐาน",
+   "skill_short": "ใช้ท่า (CD 4.3 วิ): รับดาเมจแทนเพื่อนช่องหลัง 35/70/75% นาน 5/5/9.4 วิ และให้โล่เพื่อนตัวนั้น 366/732/1464 (ไม่มีเพื่อนหลัง: ตัวเองได้โล่ 439/1100/2200) · เกิดใหม่: ดาเมจที่รับลด 6/12/24% · หลังท่า: โล่ทีม ซ่อมฐาน",
    "skill_old_cd": 10,
    "skill_mult": 0.35,
    "pow_v12": 129,
@@ -3363,17 +3416,28 @@
      "why": "v16 fair duel: 2 x LV1 guard each other (pair synergy), LV2 alone won 6/10; solo shield LV2/LV3 878/1756 -> 1100/2200"
     }
    ],
-   "skill_tpl": "รับดาเมจแทนเพื่อนหลัง {guard}% นาน {guard_t} วิ + โล่เพื่อน {shield} (ไม่มี: โล่ตัวเอง {solo_shield}) · เกิดใหม่: ดาเมจที่รับลด 6/12/24% · หลังใช้ท่า: โล่ทีม ซ่อมฐาน",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): รับดาเมจแทนเพื่อนช่องหลัง {guard}% นาน {guard_t} วิ และให้โล่เพื่อนตัวนั้น {shield} (ไม่มีเพื่อนหลัง: ตัวเองได้โล่ {solo_shield}) · เกิดใหม่: ดาเมจที่รับลด {resp_dr}% · หลังท่า: โล่ทีม ซ่อมฐาน",
    "skill_lits": [
     {
      "n": "6/12/24%",
      "file": "js/combat.js",
      "re": "\"DG-501\": \\{ dr: \\[0\\.06, 0\\.12, 0\\.24, 0\\.48\\] \\}"
-    },
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Take {guard}% of the damage aimed at the ally behind for {guard_t}s and Shield it for {shield} (no ally behind: Shield self for {solo_shield}). Respawn: take {resp_dr}% less damage. Combo: team Shield, repair base.",
+   "skill_short_en": "Skill (CD 4.3s): Take 35/70/75% of the damage aimed at the ally behind for 5/5/9.4s and Shield it for 366/732/1464 (no ally behind: Shield self for 439/1100/2200). Respawn: take 6/12/24% less damage. Combo: team Shield, repair base.",
+   "text_lv": [
     {
-     "n": "1 ตัว",
-     "file": "js/archdata.js",
-     "re": "\"DG-501\": \\{ a: \"shield\", r: \"P\", t: \\[\\{ g: \"live\", e: \"powPer\", per: \"allyShielded\""
+     "k": "resp_dr",
+     "th": "เกิดใหม่: ดาเมจที่รับลดต่อครั้ง",
+     "v": [
+      0.06,
+      0.12,
+      0.24
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js RESPAWN_GROW DG-501.dr"
     }
    ]
   },
@@ -3394,7 +3458,7 @@
    "pow": 110,
    "hp": 2400,
    "cost": 7,
-   "skill": "เดินช้า 0.6 ม./วิ ข้ามทุกยูนิต ไปทุบฐานอย่างเดียว (โดนยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน 150/300/600% POW ทุก 1/FR วิ",
+   "skill": "เคลื่อนไหวพิเศษ (ไม่มี CD): เดินช้า 0.6 ม./วิ ข้ามทุกยูนิตไปทุบฐานอย่างเดียว (ถูกยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน 150/300/600% POW ทุก 1/FR วิ",
    "passive": "—",
    "upgrade": "LV2: ค้อนทุบฐาน 300 · LV3: ค้อนทุบฐาน 600",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3406,7 +3470,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "เดินช้า 0.6 ม./วิ ข้ามทุกยูนิต ไปทุบฐานอย่างเดียว (โดนยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน 150/300/600% POW ทุก 1/FR วิ",
+   "skill_short": "เคลื่อนไหวพิเศษ (ไม่มี CD): เดินช้า 0.6 ม./วิ ข้ามทุกยูนิตไปทุบฐานอย่างเดียว (ถูกยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน 150/300/600% POW ทุก 1/FR วิ",
    "skill_old_cd": 11,
    "skill_mult": 0.572,
    "pow_v12": 62,
@@ -3430,7 +3494,7 @@
     }
    ],
    "siege": true,
-   "skill_tpl": "เดินช้า 0.6 ม./วิ ข้ามทุกยูนิต ไปทุบฐานอย่างเดียว (โดนยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน {hammer}% POW ทุก 1/FR วิ",
+   "skill_tpl": "เคลื่อนไหวพิเศษ (ไม่มี CD): เดินช้า 0.6 ม./วิ ข้ามทุกยูนิตไปทุบฐานอย่างเดียว (ถูกยิงได้) · ง้าง 0.4 วิ แล้วทุบฐาน {hammer}% POW ทุก 1/FR วิ",
    "skill_lits": [
     {
      "n": "0.6 ม./วิ",
@@ -3447,7 +3511,11 @@
      "file": "js/combat.js",
      "re": "u\\.swingHit = false; u\\.atkCd = 1 \\/ Math\\.max\\(0\\.2, fireRate\\(u\\)\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Special (no CD): Walks slowly (0.6m/s) past all units to hit only the base (can be shot). Winds up 0.4s, then smashes the base for {hammer}% POW every 1/FR s.",
+   "skill_short_en": "Special (no CD): Walks slowly (0.6m/s) past all units to hit only the base (can be shot). Winds up 0.4s, then smashes the base for 150/300/600% POW every 1/FR s.",
+   "no_passive_th": "ไม่มีความสามารถติดตัว",
+   "no_passive_en": "No passive."
   },
   {
    "id": "DG-503",
@@ -3463,10 +3531,10 @@
    "spd": 2.5,
    "fr": 1,
    "cd": 10.5,
-   "pow": 132,
+   "pow": 110,
    "hp": 2290,
    "cost": 7,
-   "skill": "ยิงศัตรู HP สูงสุด 60% POW + พิษ 4/4/5 ชั้น + กับดัก · กับดักระเบิดเมื่อพิษถูกล้าง/เป้าตาย/หมดเวลา: พิษ 3/4/4 ชั้น รัศมี 2.5/2.5/3 ม. · หลังใช้ท่า: ระเบิดพิษสะสม",
+   "skill": "ใช้ท่า (CD 10.5 วิ): ยิงศัตรู HP สูงสุด 60% POW + พิษ 4/4/5 ชั้น + วางกับดัก · กับดักระเบิดเมื่อพิษถูกล้าง เป้าตาย หรือหมดเวลา: พิษ 3/4/4 ชั้น รัศมี 2.5/2.5/3 ม. ฟื้น HP ลด 50/90/90% นาน 3/3.4/6.9 วิ · หลังท่า: ระเบิดพิษสะสม",
    "passive": "—",
    "upgrade": "LV2: พิษกับดักระเบิด 4, กับดัก: ฟื้น HP เป้าลด 90, กับดัก: ฟื้น HP ลดนาน 3.4 · LV3: พิษ 5, รัศมีกับดัก 3, กับดัก: ฟื้น HP ลดนาน 6.9",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3478,7 +3546,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ยิงศัตรู HP สูงสุด 60% POW + พิษ 4/4/5 ชั้น + กับดัก · กับดักระเบิดเมื่อพิษถูกล้าง/เป้าตาย/หมดเวลา: พิษ 3/4/4 ชั้น รัศมี 2.5/2.5/3 ม. · หลังใช้ท่า: ระเบิดพิษสะสม",
+   "skill_short": "ใช้ท่า (CD 10.5 วิ): ยิงศัตรู HP สูงสุด 60% POW + พิษ 4/4/5 ชั้น + วางกับดัก · กับดักระเบิดเมื่อพิษถูกล้าง เป้าตาย หรือหมดเวลา: พิษ 3/4/4 ชั้น รัศมี 2.5/2.5/3 ม. ฟื้น HP ลด 50/90/90% นาน 3/3.4/6.9 วิ · หลังท่า: ระเบิดพิษสะสม",
    "skill_old_cd": 11,
    "skill_mult": 0.828,
    "pow_v12": 132,
@@ -3545,14 +3613,16 @@
      "why": "duration x1.11 at LV2 (1.0 / 0.9) and x2.3 at LV3 (4 x 0.5 / 0.9): 0.9 x 3.4 = 3.06 = 2.04 x LV1; 0.9 x 6.9 = 6.2 = 2.03 x LV2"
     }
    ],
-   "skill_tpl": "ยิงศัตรู HP สูงสุด 60% POW + พิษ {poison} ชั้น + กับดัก · กับดักระเบิดเมื่อพิษถูกล้าง/เป้าตาย/หมดเวลา: พิษ {trap_stacks} ชั้น รัศมี {trap_r} ม. · หลังใช้ท่า: ระเบิดพิษสะสม",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงศัตรู HP สูงสุด 60% POW + พิษ {poison} ชั้น + วางกับดัก · กับดักระเบิดเมื่อพิษถูกล้าง เป้าตาย หรือหมดเวลา: พิษ {trap_stacks} ชั้น รัศมี {trap_r} ม. ฟื้น HP ลด {hc}% นาน {hc_t} วิ · หลังท่า: ระเบิดพิษสะสม",
    "skill_lits": [
     {
      "n": "60%",
      "file": "js/combat.js",
      "re": "hurtUnit\\(battle, t, p \\* 0\\.6, \"poison\", u, true\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Shoot the highest-HP enemy for 60% POW + {poison} Poison + a Trap. The Trap bursts when the Poison is cleansed, the target dies, or time runs out: {trap_stacks} Poison in {trap_r}m, healing −{hc}% for {hc_t}s. Combo: detonate stacked Poison.",
+   "skill_short_en": "Skill (CD 10.5s): Shoot the highest-HP enemy for 60% POW + 4/4/5 Poison + a Trap. The Trap bursts when the Poison is cleansed, the target dies, or time runs out: 3/4/4 Poison in 2.5/2.5/3m, healing −50/90/90% for 3/3.4/6.9s. Combo: detonate stacked Poison."
   },
   {
    "id": "DG-504",
@@ -3571,7 +3641,7 @@
    "pow": 97,
    "hp": 2308,
    "cost": 7,
-   "skill": "ยิงกระสุน 200/400/800% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: 3 ท่าแรกซ้ำฟรี ถูกน็อกครั้งแรกระเบิด 300/600/1200% POW · เกิดใหม่: POW/HP ลด 16/8/4%",
+   "skill": "ใช้ท่า (CD 6 วิ): ยิงกระสุน 200/400/800% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: ฆ่าศัตรูได้ ท่าชาร์จเต็มทันที และถูกน็อกครั้งแรกระเบิด 300/600/1200% POW · เกิดใหม่: POW/HP ลด 16/8/4%",
    "passive": "—",
    "upgrade": "LV2: กระสุนหนัก 400 · LV3: กระสุนหนัก 800",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3583,7 +3653,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ยิงกระสุน 200/400/800% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: 3 ท่าแรกซ้ำฟรี ถูกน็อกครั้งแรกระเบิด 300/600/1200% POW · เกิดใหม่: POW/HP ลด 16/8/4%",
+   "skill_short": "ใช้ท่า (CD 6 วิ): ยิงกระสุน 200/400/800% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: ฆ่าศัตรูได้ ท่าชาร์จเต็มทันที และถูกน็อกครั้งแรกระเบิด 300/600/1200% POW · เกิดใหม่: POW/HP ลด 16/8/4%",
    "skill_old_cd": 10,
    "skill_mult": 0.35,
    "pow_v12": 111,
@@ -3606,27 +3676,42 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ยิงกระสุน {shell}% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: 3 ท่าแรกซ้ำฟรี ถูกน็อกครั้งแรกระเบิด 300/600/1200% POW · เกิดใหม่: POW/HP ลด 16/8/4%",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงกระสุน {shell}% POW ใส่ศัตรูใกล้สุด ระเบิด 2 ม. · ชีวิตแรก: ฆ่าศัตรูได้ ท่าชาร์จเต็มทันที และถูกน็อกครั้งแรกระเบิด {ko_blast}% POW · เกิดใหม่: POW/HP ลด {resp_dec}%",
    "skill_lits": [
     {
      "n": "2 ม.",
      "file": "js/combat.js",
      "re": "areaDmg\\(battle, u, t\\.x, t\\.z, rad\\(u, 2\\), p \\* SKV\\(u, \"shell\"\\), \"explosion\", false\\)"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Fire a shell at the nearest enemy for {shell}% POW, 2m blast. First life: kills fully recharge the skill, and the first Knock Out explodes for {ko_blast}% POW. Respawn: −{resp_dec}% POW/HP.",
+   "skill_short_en": "Skill (CD 6s): Fire a shell at the nearest enemy for 200/400/800% POW, 2m blast. First life: kills fully recharge the skill, and the first Knock Out explodes for 300/600/1200% POW. Respawn: −16/8/4% POW/HP.",
+   "no_passive_th": "ไม่มีความสามารถติดตัว",
+   "no_passive_en": "No passive.",
+   "text_lv": [
+    {
+     "k": "ko_blast",
+     "th": "ระเบิดตอนถูกน็อกครั้งแรก",
+     "v": [
+      3,
+      6,
+      12
+     ],
+     "u": "% POW",
+     "pct": true,
+     "src": "js/combat.js FIRST_LIFE DG-504.last"
     },
     {
-     "n": "3 ท่าแรก",
-     "file": "js/combat.js",
-     "re": "u\\.casts <= 3\\) n \\+= 1"
-    },
-    {
-     "n": "16/8/4%",
-     "file": "js/combat.js",
-     "re": "\"DG-504\": \\{ pow: \\[0, 0, 0, 0\\], hp: \\[0, 0, 0, 0\\], dec: \\[0\\.16, 0\\.08, 0\\.04, 0\\.02\\], last"
-    },
-    {
-     "n": "300/600/1200% POW",
-     "file": "js/combat.js",
-     "re": "\"DG-504\": \\{ pow: \\[0, 0, 0, 0\\], hp: \\[0, 0, 0, 0\\], dec: \\[0\\.16, 0\\.08, 0\\.04, 0\\.02\\], last: \\[3, 6, 12, 24\\] \\}"
+     "k": "resp_dec",
+     "th": "เกิดใหม่: POW/HP ลด",
+     "v": [
+      0.16,
+      0.08,
+      0.04
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js FIRST_LIFE DG-504.dec"
     }
    ]
   },
@@ -3647,7 +3732,7 @@
    "pow": 112,
    "hp": 2150,
    "cost": 7,
-   "skill": "เพื่อนเลนข้างทั้งสองฝั่ง: ตีถัดไปสาด 60/60/80% POW / ข้างเดียว: โล่ 409/818/1636 / ไม่มี: ตีแรง 180/210/250% POW ผลักถอย · หลังใช้ท่า: ยิงทะลุเลน",
+   "skill": "ใช้ท่า (CD 8.5 วิ): ขึ้นกับเพื่อนเลนข้าง · มีทั้งสองฝั่ง: ตีถัดไปสาดข้าง 60/60/80% POW · มีฝั่งเดียว: โล่ 409/818/1636 · ไม่มีเลย: ตีแรง 180/210/250% POW ผลักถอย · หลังท่า: ยิงทะลุเลน",
    "passive": "—",
    "upgrade": "LV2: โล่ (เพื่อนข้างเดียว) 818, กระสุนกระแทก 210 · LV3: สาดข้าง 80, โล่ (เพื่อนข้างเดียว) 1636, กระสุนกระแทก 250",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3659,7 +3744,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปิดเกม",
-   "skill_short": "เพื่อนเลนข้างทั้งสองฝั่ง: ตีถัดไปสาด 60/60/80% POW / ข้างเดียว: โล่ 409/818/1636 / ไม่มี: ตีแรง 180/210/250% POW ผลักถอย · หลังใช้ท่า: ยิงทะลุเลน",
+   "skill_short": "ใช้ท่า (CD 8.5 วิ): ขึ้นกับเพื่อนเลนข้าง · มีทั้งสองฝั่ง: ตีถัดไปสาดข้าง 60/60/80% POW · มีฝั่งเดียว: โล่ 409/818/1636 · ไม่มีเลย: ตีแรง 180/210/250% POW ผลักถอย · หลังท่า: ยิงทะลุเลน",
    "skill_old_cd": 11,
    "skill_mult": 0.445,
    "pow_v12": 123,
@@ -3703,14 +3788,10 @@
      "pct": true
     }
    ],
-   "skill_tpl": "เพื่อนเลนข้างทั้งสองฝั่ง: ตีถัดไปสาด {wedge}% POW / ข้างเดียว: โล่ {shield} / ไม่มี: ตีแรง {hit}% POW ผลักถอย · หลังใช้ท่า: ยิงทะลุเลน",
-   "skill_lits": [
-    {
-     "n": "ระดับ 4",
-     "file": "js/arch.js",
-     "re": "o\\.def\\.tier >= 4\\)\\.length \\+ S\\.res\\.lux"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ขึ้นกับเพื่อนเลนข้าง · มีทั้งสองฝั่ง: ตีถัดไปสาดข้าง {wedge}% POW · มีฝั่งเดียว: โล่ {shield} · ไม่มีเลย: ตีแรง {hit}% POW ผลักถอย · หลังท่า: ยิงทะลุเลน",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Depends on side-lane allies. Both sides: next hit cleaves for {wedge}% POW. One side: {shield} Shield. None: heavy hit for {hit}% POW with Knockback. Combo: lane-piercing shot.",
+   "skill_short_en": "Skill (CD 8.5s): Depends on side-lane allies. Both sides: next hit cleaves for 60/60/80% POW. One side: 409/818/1636 Shield. None: heavy hit for 180/210/250% POW with Knockback. Combo: lane-piercing shot."
   },
   {
    "id": "DG-506",
@@ -3729,7 +3810,7 @@
    "pow": 95,
    "hp": 1042,
    "cost": 7,
-   "skill": "เพื่อนแนวหน้าเลนเดียวกัน ตีนัดถัดไปแรงขึ้น 60/120/240% ไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังใช้ท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
+   "skill": "ใช้ท่า (CD 3.7 วิ): เพื่อนแนวหน้าในเลนเดียวกัน ตีนัดถัดไปแรงขึ้น 60/120/240% และไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
    "passive": "—",
    "upgrade": "LV2: นัดถัดไปแรงขึ้น 120 · LV3: นัดถัดไปแรงขึ้น 240",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3741,7 +3822,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปูทาง",
-   "skill_short": "เพื่อนแนวหน้าเลนเดียวกัน ตีนัดถัดไปแรงขึ้น 60/120/240% ไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังใช้ท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
+   "skill_short": "ใช้ท่า (CD 3.7 วิ): เพื่อนแนวหน้าในเลนเดียวกัน ตีนัดถัดไปแรงขึ้น 60/120/240% และไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
    "skill_old_cd": 11,
    "skill_mult": 0.407,
    "pow_v12": 93,
@@ -3763,7 +3844,7 @@
     }
    ],
    "gives_charge": true,
-   "skill_tpl": "เพื่อนแนวหน้าเลนเดียวกัน ตีนัดถัดไปแรงขึ้น {relay}% ไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังใช้ท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนแนวหน้าในเลนเดียวกัน ตีนัดถัดไปแรงขึ้น {relay}% และไกลขึ้น 1 ม. · ไม่มีเพื่อน: ยิง 250% POW · หลังท่า: ชาร์จท่าเพื่อน 40% (เธอไม่รับชาร์จ)",
    "skill_lits": [
     {
      "n": "1 ม.",
@@ -3780,7 +3861,9 @@
      "file": "js/combat.js",
      "re": "haste\\(battle, u, s, 0\\.4\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): The front ally in her lane deals +{relay}% on its next hit with +1m range. No ally: shoot for 250% POW. Combo: charge an ally 40% (she can't be charged).",
+   "skill_short_en": "Skill (CD 3.7s): The front ally in her lane deals +60/120/240% on its next hit with +1m range. No ally: shoot for 250% POW. Combo: charge an ally 40% (she can't be charged)."
   },
   {
    "id": "DG-507",
@@ -3799,7 +3882,7 @@
    "pow": 84,
    "hp": 1349,
    "cost": 7,
-   "skill": "ดาวตกใส่เลนที่มีศัตรูมากสุด 200/240/280% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ 2/2/3 วิ ให้ตัวอื่นติด Burn · หลังใช้ท่า: Burn แรง 2 เท่า",
+   "skill": "ใช้ท่า (CD 6.9 วิ): ดาวตกใส่เลนที่มีศัตรูมากสุด 200/240/280% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ 2/2/3 วิ ให้ตัวอื่นติด Burn · หลังท่า: Burn แรง 2 เท่า",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ 240 · LV3: ดาเมจ 280, สะเก็ดไฟนาน 3",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3811,7 +3894,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ดาวตกใส่เลนที่มีศัตรูมากสุด 200/240/280% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ 2/2/3 วิ ให้ตัวอื่นติด Burn · หลังใช้ท่า: Burn แรง 2 เท่า",
+   "skill_short": "ใช้ท่า (CD 6.9 วิ): ดาวตกใส่เลนที่มีศัตรูมากสุด 200/240/280% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ 2/2/3 วิ ให้ตัวอื่นติด Burn · หลังท่า: Burn แรง 2 เท่า",
    "skill_old_cd": 13,
    "skill_mult": 0.959,
    "pow_v12": 62,
@@ -3843,7 +3926,7 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ดาวตกใส่เลนที่มีศัตรูมากสุด {dmg}% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ {ember_t} วิ ให้ตัวอื่นติด Burn · หลังใช้ท่า: Burn แรง 2 เท่า",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ดาวตกใส่เลนที่มีศัตรูมากสุด {dmg}% POW รัศมี 2.5 ม. + Burn · ศัตรูที่ไหม้ทิ้งสะเก็ดไฟ {ember_t} วิ ให้ตัวอื่นติด Burn · หลังท่า: Burn แรง 2 เท่า",
    "skill_lits": [
     {
      "n": "2.5 ม.",
@@ -3854,18 +3937,10 @@
      "n": "2 เท่า",
      "file": "js/combat.js",
      "re": "\\(u\\.burnAmpT > 0 \\? 2 : 1\\)"
-    },
-    {
-     "n": "100%",
-     "file": "js/combat.js",
-     "re": "n = Math\\.floor\\(u\\.repCarry \\+ 1e-9\\)"
-    },
-    {
-     "n": "1 ครั้ง",
-     "file": "js/combat.js",
-     "re": "for \\(let i = 0; i < n; i\\+\\+\\) \\{\\s*if \\(!u\\.alive \\|\\| u\\.channel > 0\\) break;"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Meteor on the most crowded lane for {dmg}% POW in 2.5m + Burn. Burning enemies leave embers for {ember_t}s that Burn others. Combo: Burn deals double.",
+   "skill_short_en": "Skill (CD 6.9s): Meteor on the most crowded lane for 200/240/280% POW in 2.5m + Burn. Burning enemies leave embers for 2/2/3s that Burn others. Combo: Burn deals double."
   },
   {
    "id": "DG-508",
@@ -3884,7 +3959,7 @@
    "pow": 70,
    "hp": 1072,
    "cost": 7,
-   "skill": "ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ 3/4/5 ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรน HP 35/45/55% POW 65/80/95% ของเธอ · หลังใช้ท่า: ลามพิษ",
+   "skill": "ใช้ท่า (CD 9 วิ): ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ 3/4/5 ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรนฝั่งเรา HP 35/45/55% POW 65/80/95% ของเธอ · หลังท่า: พิษลาม",
    "passive": "—",
    "upgrade": "LV2: พิษ 4, HP โดรน (เทียบเธอ) 45, POW โดรน (เทียบเธอ) 80 · LV3: พิษ 5, HP โดรน (เทียบเธอ) 55, POW โดรน (เทียบเธอ) 95",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3896,7 +3971,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ 3/4/5 ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรน HP 35/45/55% POW 65/80/95% ของเธอ · หลังใช้ท่า: ลามพิษ",
+   "skill_short": "ใช้ท่า (CD 9 วิ): ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ 3/4/5 ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรนฝั่งเรา HP 35/45/55% POW 65/80/95% ของเธอ · หลังท่า: พิษลาม",
    "skill_old_cd": 11,
    "skill_mult": 1.195,
    "pow_v12": 66,
@@ -3942,19 +4017,16 @@
      "why": "drone POW is a % of her POW: rule A"
     }
    ],
-   "skill_tpl": "ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ {poison} ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรน HP {drone_hp}% POW {drone_pow}% ของเธอ · หลังใช้ท่า: ลามพิษ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงไวรัสใส่ศัตรูที่พิษหนาสุด พิษ {poison} ชั้น + เครื่องหมาย 6 วิ · เป้าที่มีเครื่องหมายตาย: เกิดโดรนฝั่งเรา HP {drone_hp}% POW {drone_pow}% ของเธอ · หลังท่า: พิษลาม",
    "skill_lits": [
     {
      "n": "6 วิ",
      "file": "js/combat.js",
      "re": "t\\.viralT = 6"
-    },
-    {
-     "n": "10",
-     "file": "js/arch.js",
-     "re": "Math\\.floor\\(\\(ctx\\.gold \\|\\| 0\\) \\/ 10\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Virus-shot the most-Poisoned enemy: {poison} Poison + a Mark for 6s. If it dies Marked, spawn an allied drone with {drone_hp}% of her HP and {drone_pow}% of her POW. Combo: Poison spreads.",
+   "skill_short_en": "Skill (CD 9s): Virus-shot the most-Poisoned enemy: 3/4/5 Poison + a Mark for 6s. If it dies Marked, spawn an allied drone with 35/45/55% of her HP and 65/80/95% of her POW. Combo: Poison spreads."
   },
   {
    "id": "DG-509",
@@ -3973,7 +4045,7 @@
    "pow": 130,
    "hp": 1529,
    "cost": 7,
-   "skill": "น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน 100/200/400% POW · CD 12 วิ ลดครึ่งทุกเลเวล · หลังใช้ท่า: ตีเป้ามาร์กซ้ำ",
+   "skill": "ใช้ท่า (CD 12 วิ ลดครึ่งทุกเลเวล): น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน 100/200/400% POW · หลังท่า: ตีเป้าที่ถูกมาร์กซ้ำ",
    "passive": "—",
    "upgrade": "LV2: จานยิงศัตรู 200 · LV3: จานยิงศัตรู 400",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -3985,7 +4057,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน 100/200/400% POW · CD 12 วิ ลดครึ่งทุกเลเวล · หลังใช้ท่า: ตีเป้ามาร์กซ้ำ",
+   "skill_short": "ใช้ท่า (CD 12 วิ ลดครึ่งทุกเลเวล): น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน 100/200/400% POW · หลังท่า: ตีเป้าที่ถูกมาร์กซ้ำ",
    "skill_old_cd": 12,
    "skill_mult": 1.7,
    "pow_v12": 83,
@@ -4008,14 +4080,18 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน {disc}% POW · CD {cd} วิ ลดครึ่งทุกเลเวล · หลังใช้ท่า: ตีเป้ามาร์กซ้ำ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ ลดครึ่งทุกเลเวล): น็อกยูนิตระดับ 1 ทุกตัวทั้งสองฝั่ง แล้วยิงจาน {disc}% POW · หลังท่า: ตีเป้าที่ถูกมาร์กซ้ำ",
    "skill_lits": [
     {
      "n": "ระดับ 1",
      "file": "js/combat.js",
      "re": "o\\.def\\.tier === 1\\) \\{ o\\.selfKoT = battle\\.time; kill\\(battle, o, null\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s, halved each level): Knock Out every Tier 1 unit on both sides, then throw a disc for {disc}% POW. Combo: re-hit Marked enemies.",
+   "skill_short_en": "Skill (CD 12s, halved each level): Knock Out every Tier 1 unit on both sides, then throw a disc for 100/200/400% POW. Combo: re-hit Marked enemies.",
+   "no_passive_th": "ไม่มีความสามารถติดตัว",
+   "no_passive_en": "No passive."
   },
   {
    "id": "DG-510",
@@ -4034,7 +4110,7 @@
    "pow": 118,
    "hp": 1574,
    "cost": 7,
-   "skill": "เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ชั้น) ไม่มีเพื่อน: ยิงศัตรูในเลน 160/190/220% POW · หลังใช้ท่า: 7 วิ เพื่อนใช้ท่า = ชาร์จอีกคน 16% · ไม่รับชาร์จ",
+   "skill": "ใช้ท่า (CD 5.5 วิ): เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ทอด) · ไม่มีเพื่อน: ยิงศัตรูในเลน 160/190/220% POW · หลังท่า: 7 วิ เพื่อนใช้ท่าแล้วชาร์จอีกตัว 16% · เธอไม่รับชาร์จ",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ (ไม่มีเพื่อน) 190 · LV3: ดาเมจ (ไม่มีเพื่อน) 220",
    "tierLabel": "ระดับ 5 · มหัศจรรย์",
@@ -4047,7 +4123,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ชั้น) ไม่มีเพื่อน: ยิงศัตรูในเลน 160/190/220% POW · หลังใช้ท่า: 7 วิ เพื่อนใช้ท่า = ชาร์จอีกคน 16% · ไม่รับชาร์จ",
+   "skill_short": "ใช้ท่า (CD 5.5 วิ): เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ทอด) · ไม่มีเพื่อน: ยิงศัตรูในเลน 160/190/220% POW · หลังท่า: 7 วิ เพื่อนใช้ท่าแล้วชาร์จอีกตัว 16% · เธอไม่รับชาร์จ",
    "skill_old_cd": 12,
    "skill_mult": 1.58,
    "pow_v12": 75,
@@ -4069,13 +4145,8 @@
     }
    ],
    "gives_charge": true,
-   "skill_tpl": "เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ชั้น) ไม่มีเพื่อน: ยิงศัตรูในเลน {dmg}% POW · หลังใช้ท่า: 7 วิ เพื่อนใช้ท่า = ชาร์จอีกคน 16% · ไม่รับชาร์จ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนในเลนเดียวกันใช้ท่าทันที (ต่อกันไม่เกิน 2 ทอด) · ไม่มีเพื่อน: ยิงศัตรูในเลน {dmg}% POW · หลังท่า: 7 วิ เพื่อนใช้ท่าแล้วชาร์จอีกตัว 16% · เธอไม่รับชาร์จ",
    "skill_lits": [
-    {
-     "n": "2 ชั้น",
-     "file": "js/combat.js",
-     "re": "\\(battle\\.triggerDepth \\|\\| 0\\) < 2"
-    },
     {
      "n": "7 วิ",
      "file": "js/combat.js",
@@ -4085,8 +4156,15 @@
      "n": "16%",
      "file": "js/combat.js",
      "re": "haste\\(battle, a, o, 0\\.16\\)"
+    },
+    {
+     "n": "2 ทอด",
+     "file": "js/combat.js",
+     "re": "\\(battle\\.triggerDepth \\|\\| 0\\) < 2"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Lane allies cast their skill instantly (chains up to 2). No ally: shoot a lane enemy for {dmg}% POW. Combo: for 7s, each ally cast charges another 16%. She can't be charged.",
+   "skill_short_en": "Skill (CD 5.5s): Lane allies cast their skill instantly (chains up to 2). No ally: shoot a lane enemy for 160/190/220% POW. Combo: for 7s, each ally cast charges another 16%. She can't be charged."
   },
   {
    "id": "DG-601",
@@ -4105,7 +4183,7 @@
    "pow": 112,
    "hp": 3000,
    "cost": 8,
-   "skill": "ยิงนัดหนัก 140/170/180% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน โล่ 30/38/48% ใช้ท่าเป็นลำแสงทะลุเลนและฐาน 150/180/155% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด 16/8/4%",
+   "skill": "ใช้ท่า (CD 9 วิ): ยิงนัดหนัก 140/170/180% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน ได้โล่ 30/38/48% HP และท่าเปลี่ยนเป็นลำแสงทะลุเลนถึงฐาน 150/180/155% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด 16/8/4%",
    "passive": "—",
    "upgrade": "LV2: นัดหนัก 170, ลำแสงเรลกัน 180, โล่เรลกัน (ติดตัว) 38 · LV3: นัดหนัก 180, ลำแสงเรลกัน 155, โล่เรลกัน (ติดตัว) 48",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4117,7 +4195,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ปิดเกม",
-   "skill_short": "ยิงนัดหนัก 140/170/180% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน โล่ 30/38/48% ใช้ท่าเป็นลำแสงทะลุเลนและฐาน 150/180/155% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด 16/8/4%",
+   "skill_short": "ใช้ท่า (CD 9 วิ): ยิงนัดหนัก 140/170/180% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน ได้โล่ 30/38/48% HP และท่าเปลี่ยนเป็นลำแสงทะลุเลนถึงฐาน 150/180/155% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด 16/8/4%",
    "skill_old_cd": 11,
    "skill_mult": 0.363,
    "pow_v12": 112,
@@ -4166,7 +4244,7 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ยิงนัดหนัก {heavy}% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน โล่ {rail_shield}% ใช้ท่าเป็นลำแสงทะลุเลนและฐาน {beam}% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด 16/8/4%",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงนัดหนัก {heavy}% POW · ชีวิตแรก: HP ถึง 50% เข้าโหมดเรลกัน ได้โล่ {rail_shield}% HP และท่าเปลี่ยนเป็นลำแสงทะลุเลนถึงฐาน {beam}% POW · เกิดใหม่: ไม่มีเรลกัน POW/HP ลด {resp_dec}%",
    "skill_lits": [
     {
      "n": "50%",
@@ -4177,6 +4255,22 @@
      "n": "16/8/4%",
      "file": "js/combat.js",
      "re": "\"DG-601\": \\{ pow: \\[0, 0, 0, 0\\], hp: \\[0, 0, 0, 0\\], dec: \\[0\\.16, 0\\.08, 0\\.04, 0\\.02\\] \\}"
+    }
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Heavy shot for {heavy}% POW. First life: at 50% HP, enter Railgun mode: Shield of {rail_shield}% HP and the skill becomes a lane beam through to the base for {beam}% POW. Respawn: no Railgun, −{resp_dec}% POW/HP.",
+   "skill_short_en": "Skill (CD 9s): Heavy shot for 140/170/180% POW. First life: at 50% HP, enter Railgun mode: Shield of 30/38/48% HP and the skill becomes a lane beam through to the base for 150/180/155% POW. Respawn: no Railgun, −16/8/4% POW/HP.",
+   "text_lv": [
+    {
+     "k": "resp_dec",
+     "th": "เกิดใหม่: POW/HP ลด",
+     "v": [
+      0.16,
+      0.08,
+      0.04
+     ],
+     "u": "%",
+     "pct": true,
+     "src": "js/combat.js FIRST_LIFE DG-601.dec"
     }
    ]
   },
@@ -4197,7 +4291,7 @@
    "pow": 90,
    "hp": 1830,
    "cost": 8,
-   "skill": "ใช้ท่า: ใกล้ที่กำบัง 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผู้ผ่านติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ 160/190/200% POW · หลังใช้ท่า: ศัตรูติด Burn 1 ชั้น · CD 3.7 วิ",
+   "skill": "ใช้ท่า (CD 3.7 วิ): ถ้ามีที่กำบังในระยะ 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผ่านแล้วติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ 160/190/200% POW · หลังท่า: ศัตรูติด Burn 1 ชั้น",
    "passive": "—",
    "upgrade": "LV2: ลำแสงไฟ 190 · LV3: ลำแสงไฟ 200",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4209,7 +4303,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: ใกล้ที่กำบัง 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผู้ผ่านติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ 160/190/200% POW · หลังใช้ท่า: ศัตรูติด Burn 1 ชั้น · CD 3.7 วิ",
+   "skill_short": "ใช้ท่า (CD 3.7 วิ): ถ้ามีที่กำบังในระยะ 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผ่านแล้วติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ 160/190/200% POW · หลังท่า: ศัตรูติด Burn 1 ชั้น",
    "skill_old_cd": 12,
    "skill_mult": 0.643,
    "pow_v12": 87,
@@ -4230,7 +4324,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ใกล้ที่กำบัง 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผู้ผ่านติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ {fire}% POW · หลังใช้ท่า: ศัตรูติด Burn 1 ชั้น · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ถ้ามีที่กำบังในระยะ 1.5 ม. หลอมเป็นกำแพงไฟ 4 วิ (ผ่านแล้วติด Burn 2 ชั้น) ไม่งั้นยิงลำแสงไฟ {fire}% POW · หลังท่า: ศัตรูติด Burn 1 ชั้น",
    "skill_lits": [
     {
      "n": "1.5 ม.",
@@ -4252,7 +4346,9 @@
      "file": "js/combat.js",
      "re": "case .DG-602.: foes\\.forEach\\(\\(o\\) => \\{ ignite\\(battle, u, o, 1\\); o\\.burnHold"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): If cover is within 1.5m, melt it into a fire wall for 4s (crossing gives 2 Burn); otherwise fire a flame beam for {fire}% POW. Combo: enemies get 1 Burn.",
+   "skill_short_en": "Skill (CD 3.7s): If cover is within 1.5m, melt it into a fire wall for 4s (crossing gives 2 Burn); otherwise fire a flame beam for 160/190/200% POW. Combo: enemies get 1 Burn."
   },
   {
    "id": "DG-603",
@@ -4271,7 +4367,7 @@
    "pow": 82,
    "hp": 2250,
    "cost": 8,
-   "skill": "ใช้ท่า: ปิดความสามารถติดตัวของศัตรูตรงข้าม 3/6/12 วิ (โจมตีและท่ายังใช้ได้) แล้วยิง 100% POW · หลังใช้ท่า: ทีมได้โล่และสะท้อนดาเมจ · CD 5.8 วิ",
+   "skill": "ใช้ท่า (CD 5.8 วิ): ปิดความสามารถติดตัวของศัตรูช่องตรงข้าม 3/6/12 วิ (ยังตีและใช้ท่าได้) แล้วยิง 100% POW · หลังท่า: ทีมได้โล่และสะท้อนดาเมจ",
    "passive": "—",
    "upgrade": "LV2: ตัวตรงข้ามถูกปิดความสามารถติดตัวนาน 6 · LV3: ตัวตรงข้ามถูกปิดความสามารถติดตัวนาน 12",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4284,7 +4380,7 @@
    "respawn_step": 4.5,
    "combo_tag": "โล่",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: ปิดความสามารถติดตัวของศัตรูตรงข้าม 3/6/12 วิ (โจมตีและท่ายังใช้ได้) แล้วยิง 100% POW · หลังใช้ท่า: ทีมได้โล่และสะท้อนดาเมจ · CD 5.8 วิ",
+   "skill_short": "ใช้ท่า (CD 5.8 วิ): ปิดความสามารถติดตัวของศัตรูช่องตรงข้าม 3/6/12 วิ (ยังตีและใช้ท่าได้) แล้วยิง 100% POW · หลังท่า: ทีมได้โล่และสะท้อนดาเมจ",
    "skill_old_cd": 11,
    "skill_mult": 0.355,
    "pow_v12": 102,
@@ -4306,19 +4402,16 @@
      "why": "v17 B2 design value (notes/audit_v17/ability_old_vs_new.md)"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ปิดความสามารถติดตัวของศัตรูตรงข้าม {jam_t} วิ (โจมตีและท่ายังใช้ได้) แล้วยิง 100% POW · หลังใช้ท่า: ทีมได้โล่และสะท้อนดาเมจ · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ปิดความสามารถติดตัวของศัตรูช่องตรงข้าม {jam_t} วิ (ยังตีและใช้ท่าได้) แล้วยิง 100% POW · หลังท่า: ทีมได้โล่และสะท้อนดาเมจ",
    "skill_lits": [
     {
      "n": "100% POW",
      "file": "js/combat.js",
      "re": "hurtUnit\\(battle, o, p \\* 1\\.0, .normal., u, true\\);\\s*floatText"
-    },
-    {
-     "n": "5 ขึ้นไป",
-     "file": "js/arch.js",
-     "re": "mates\\.filter\\(\\(o\\) => o\\.def\\.tier >= 5\\)\\.length \\+ Math\\.floor"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Disable the opposite enemy's passive for {jam_t}s (it can still attack and cast), then shoot for 100% POW. Combo: team gains Shields and reflects damage.",
+   "skill_short_en": "Skill (CD 5.8s): Disable the opposite enemy's passive for 3/6/12s (it can still attack and cast), then shoot for 100% POW. Combo: team gains Shields and reflects damage."
   },
   {
    "id": "DG-604",
@@ -4334,10 +4427,10 @@
    "spd": 2.8,
    "fr": 1,
    "cd": 6.3,
-   "pow": 150,
+   "pow": 120,
    "hp": 2965,
    "cost": 8,
-   "skill": "ใช้ท่า: ใส่พิษ 3/3/4 ชั้นให้ศัตรูแนวหน้าในรัศมี 3.5/4/4 ม. รอบเป้าที่ใกล้สุด · หลังใช้ท่า: ศัตรูติดพิษชาร์จท่าช้าลง · CD 6.3 วิ",
+   "skill": "ใช้ท่า (CD 6.3 วิ): ศัตรูแนวหน้ารอบเป้าที่ใกล้สุด รัศมี 3.5/4/4 ม. ติดพิษ 3/3/4 ชั้น · หลังท่า: ศัตรูที่ติดพิษชาร์จท่าช้าลง",
    "passive": "—",
    "upgrade": "LV2: รัศมีคลื่น 4 · LV3: พิษ 4",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4349,7 +4442,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: ใส่พิษ 3/3/4 ชั้นให้ศัตรูแนวหน้าในรัศมี 3.5/4/4 ม. รอบเป้าที่ใกล้สุด · หลังใช้ท่า: ศัตรูติดพิษชาร์จท่าช้าลง · CD 6.3 วิ",
+   "skill_short": "ใช้ท่า (CD 6.3 วิ): ศัตรูแนวหน้ารอบเป้าที่ใกล้สุด รัศมี 3.5/4/4 ม. ติดพิษ 3/3/4 ชั้น · หลังท่า: ศัตรูที่ติดพิษชาร์จท่าช้าลง",
    "skill_old_cd": 11,
    "skill_mult": 0.593,
    "pow_v12": 165,
@@ -4380,14 +4473,10 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ใส่พิษ {poison} ชั้นให้ศัตรูแนวหน้าในรัศมี {r} ม. รอบเป้าที่ใกล้สุด · หลังใช้ท่า: ศัตรูติดพิษชาร์จท่าช้าลง · CD {cd} วิ",
-   "skill_lits": [
-    {
-     "n": "1 ตัว",
-     "file": "js/arch.js",
-     "re": "o\\.alive && o\\.side !== u\\.side && !o\\.clone && o\\.poison > 0\\)\\.length"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูแนวหน้ารอบเป้าที่ใกล้สุด รัศมี {r} ม. ติดพิษ {poison} ชั้น · หลังท่า: ศัตรูที่ติดพิษชาร์จท่าช้าลง",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Front enemies within {r}m of the nearest target get {poison} Poison. Combo: Poisoned enemies charge skills slower.",
+   "skill_short_en": "Skill (CD 6.3s): Front enemies within 3.5/4/4m of the nearest target get 3/3/4 Poison. Combo: Poisoned enemies charge skills slower."
   },
   {
    "id": "DG-605",
@@ -4403,10 +4492,10 @@
    "spd": 2.8,
    "fr": 1,
    "cd": 6.7,
-   "pow": 139,
+   "pow": 115,
    "hp": 3106,
    "cost": 8,
-   "skill": "ใช้ท่า: วางชนวน 4/4/5 จุดเรียงในเลน ห่าง 1.5 ม. ระเบิดทีละจุด จุดละ 130/150/180% POW รัศมี 2 ม. · หลังใช้ท่า: ชนวนใต้เป้ามาร์ก · CD 6.7 วิ",
+   "skill": "ใช้ท่า (CD 6.7 วิ): วางชนวน 4/4/5 จุดเรียงในเลน ห่างกัน 1.5 ม. ระเบิดทีละจุด จุดละ 130/150/180% POW รัศมี 2 ม. · หลังท่า: วางชนวนใต้เป้าที่ถูกมาร์ก",
    "passive": "—",
    "upgrade": "LV2: ดาเมจต่อจุด 150 · LV3: จำนวนจุดชนวน 5, ดาเมจต่อจุด 180",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4418,7 +4507,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: วางชนวน 4/4/5 จุดเรียงในเลน ห่าง 1.5 ม. ระเบิดทีละจุด จุดละ 130/150/180% POW รัศมี 2 ม. · หลังใช้ท่า: ชนวนใต้เป้ามาร์ก · CD 6.7 วิ",
+   "skill_short": "ใช้ท่า (CD 6.7 วิ): วางชนวน 4/4/5 จุดเรียงในเลน ห่างกัน 1.5 ม. ระเบิดทีละจุด จุดละ 130/150/180% POW รัศมี 2 ม. · หลังท่า: วางชนวนใต้เป้าที่ถูกมาร์ก",
    "skill_old_cd": 12,
    "skill_mult": 0.605,
    "pow_v12": 149,
@@ -4450,7 +4539,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: วางชนวน {n} จุดเรียงในเลน ห่าง 1.5 ม. ระเบิดทีละจุด จุดละ {dmg}% POW รัศมี 2 ม. · หลังใช้ท่า: ชนวนใต้เป้ามาร์ก · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): วางชนวน {n} จุดเรียงในเลน ห่างกัน 1.5 ม. ระเบิดทีละจุด จุดละ {dmg}% POW รัศมี 2 ม. · หลังท่า: วางชนวนใต้เป้าที่ถูกมาร์ก",
    "skill_lits": [
     {
      "n": "1.5 ม.",
@@ -4462,7 +4551,9 @@
      "file": "js/combat.js",
      "re": "dmg: p \\* SKV\\(u, .dmg.\\), r: rad\\(u, 2\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Lay {n} charges down the lane 1.5m apart; each detonates in turn for {dmg}% POW in 2m. Combo: plant a charge under Marked enemies.",
+   "skill_short_en": "Skill (CD 6.7s): Lay 4/4/5 charges down the lane 1.5m apart; each detonates in turn for 130/150/180% POW in 2m. Combo: plant a charge under Marked enemies."
   },
   {
    "id": "DG-606",
@@ -4481,7 +4572,7 @@
    "pow": 104,
    "hp": 1051,
    "cost": 8,
-   "skill": "ใช้ท่า: หลังฐาน เปิดโหมดป้อม 5/5/6 วิ ฐานโดนตีแล้วยิงสวน 80/100/120% POW (แนวหน้า: โล่ 619/1238/2476) · หลังใช้ท่า: เพื่อนใช้ท่า ยิงเสริม · CD 7 วิ",
+   "skill": "ใช้ท่า (CD 7 วิ): ขึ้นกับตำแหน่ง · หลังฐาน: เปิดโหมดป้อม 5/5/6 วิ ฐานโดนตีแล้วยิงสวน 80/100/120% POW · แนวหน้า: ได้โล่ 619/1238/2476 · หลังท่า: เพื่อนใช้ท่าแล้วยิงเสริม",
    "passive": "—",
    "upgrade": "LV2: ยิงสวน 100, โล่เมื่อยืนแนวหน้า 1238 · LV3: โหมดป้อมนาน 6, ยิงสวน 120, โล่เมื่อยืนแนวหน้า 2476",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4493,7 +4584,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ต่อจังหวะ",
-   "skill_short": "ใช้ท่า: หลังฐาน เปิดโหมดป้อม 5/5/6 วิ ฐานโดนตีแล้วยิงสวน 80/100/120% POW (แนวหน้า: โล่ 619/1238/2476) · หลังใช้ท่า: เพื่อนใช้ท่า ยิงเสริม · CD 7 วิ",
+   "skill_short": "ใช้ท่า (CD 7 วิ): ขึ้นกับตำแหน่ง · หลังฐาน: เปิดโหมดป้อม 5/5/6 วิ ฐานโดนตีแล้วยิงสวน 80/100/120% POW · แนวหน้า: ได้โล่ 619/1238/2476 · หลังท่า: เพื่อนใช้ท่าแล้วยิงเสริม",
    "skill_old_cd": 12,
    "skill_mult": 0.585,
    "pow_v12": 129,
@@ -4537,14 +4628,10 @@
      "why": "alternative branch (front row) is the whole skill; doubles per level"
     }
    ],
-   "skill_tpl": "ใช้ท่า: หลังฐาน เปิดโหมดป้อม {fort_t} วิ ฐานโดนตีแล้วยิงสวน {volley}% POW (แนวหน้า: โล่ {shield}) · หลังใช้ท่า: เพื่อนใช้ท่า ยิงเสริม · CD {cd} วิ",
-   "skill_lits": [
-    {
-     "n": "LV3",
-     "file": "js/arch.js",
-     "re": "c\\.uid !== u\\.uid && c\\.level >= 3"
-    }
-   ]
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ขึ้นกับตำแหน่ง · หลังฐาน: เปิดโหมดป้อม {fort_t} วิ ฐานโดนตีแล้วยิงสวน {volley}% POW · แนวหน้า: ได้โล่ {shield} · หลังท่า: เพื่อนใช้ท่าแล้วยิงเสริม",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): Depends on position. Behind base: Fort mode for {fort_t}s, returning fire for {volley}% POW whenever the base is hit. Front: gain a {shield} Shield. Combo: follow-up shots when allies cast.",
+   "skill_short_en": "Skill (CD 7s): Depends on position. Behind base: Fort mode for 5/5/6s, returning fire for 80/100/120% POW whenever the base is hit. Front: gain a 619/1238/2476 Shield. Combo: follow-up shots when allies cast."
   },
   {
    "id": "DG-607",
@@ -4563,7 +4650,7 @@
    "pow": 89,
    "hp": 1318,
    "cost": 8,
-   "skill": "ใช้ท่า: ศัตรูที่ติด Burn ระเบิด ดาเมจ = Burn × 12/15/18 รัศมี 2 ม. แล้ว Burn ลดครึ่ง (ไม่มี: ใส่ Burn 2 ชั้น) · หลังใช้ท่า: Burn ระเบิดซ้ำ · CD 10 วิ",
+   "skill": "ใช้ท่า (CD 10 วิ): ศัตรูที่ติด Burn ระเบิด ดาเมจ = ชั้น Burn × 12/15/18 รัศมี 2 ม. แล้ว Burn ลดลงครึ่ง (ไม่มีใครติด: ใส่ Burn 2 ชั้น) · หลังท่า: Burn ระเบิดซ้ำ",
    "passive": "—",
    "upgrade": "LV2: ดาเมจ = Burn × 15 · LV3: ดาเมจ = Burn × 18",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4575,7 +4662,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ไฟ",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: ศัตรูที่ติด Burn ระเบิด ดาเมจ = Burn × 12/15/18 รัศมี 2 ม. แล้ว Burn ลดครึ่ง (ไม่มี: ใส่ Burn 2 ชั้น) · หลังใช้ท่า: Burn ระเบิดซ้ำ · CD 10 วิ",
+   "skill_short": "ใช้ท่า (CD 10 วิ): ศัตรูที่ติด Burn ระเบิด ดาเมจ = ชั้น Burn × 12/15/18 รัศมี 2 ม. แล้ว Burn ลดลงครึ่ง (ไม่มีใครติด: ใส่ Burn 2 ชั้น) · หลังท่า: Burn ระเบิดซ้ำ",
    "skill_old_cd": 14,
    "skill_mult": 1.272,
    "pow_v12": 85,
@@ -4595,7 +4682,7 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ศัตรูที่ติด Burn ระเบิด ดาเมจ = Burn × {k} รัศมี 2 ม. แล้ว Burn ลดครึ่ง (ไม่มี: ใส่ Burn 2 ชั้น) · หลังใช้ท่า: Burn ระเบิดซ้ำ · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูที่ติด Burn ระเบิด ดาเมจ = ชั้น Burn × {k} รัศมี 2 ม. แล้ว Burn ลดลงครึ่ง (ไม่มีใครติด: ใส่ Burn 2 ชั้น) · หลังท่า: Burn ระเบิดซ้ำ",
    "skill_lits": [
     {
      "n": "2 ม.",
@@ -4607,7 +4694,9 @@
      "file": "js/combat.js",
      "re": "foes\\.forEach\\(\\(o\\) => \\{ applyBurnUnit\\(battle, o, u\\); applyBurnUnit\\(battle, o, u\\); \\}\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Burning enemies explode for Burn stacks × {k} damage in 2m, then their Burn halves (none Burning: apply 2 Burn). Combo: Burn explodes again.",
+   "skill_short_en": "Skill (CD 10s): Burning enemies explode for Burn stacks × 12/15/18 damage in 2m, then their Burn halves (none Burning: apply 2 Burn). Combo: Burn explodes again."
   },
   {
    "id": "DG-608",
@@ -4626,7 +4715,7 @@
    "pow": 149,
    "hp": 1607,
    "cost": 8,
-   "skill": "ใช้ท่า: ศัตรูแนวหน้าหลังสุดของแต่ละเลนติดพิษ 4/4/5 ชั้น POW ลด 20/40/60% ฟื้น HP ลด 30/60/90% นาน 4/4/5.4 วิ · หลังใช้ท่า: พิษเพิ่มทุกตัว · CD 3.9 วิ",
+   "skill": "ใช้ท่า (CD 3.9 วิ): ศัตรูแนวหน้าตัวท้ายสุดของทุกเลน ติดพิษ 4/4/5 ชั้น POW ลด 20/40/60% ฟื้น HP ลด 30/60/90% นาน 4/4/5.4 วิ · หลังท่า: พิษเพิ่มทุกตัว",
    "passive": "—",
    "upgrade": "LV2: POW ศัตรูลด 40, ฟื้น HP ศัตรูลด 60 · LV3: พิษ 5, POW ศัตรูลด 60, ลดนาน 5.4, ฟื้น HP ศัตรูลด 90",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4638,7 +4727,7 @@
    "respawn_step": 4.5,
    "combo_tag": "พิษ",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: ศัตรูแนวหน้าหลังสุดของแต่ละเลนติดพิษ 4/4/5 ชั้น POW ลด 20/40/60% ฟื้น HP ลด 30/60/90% นาน 4/4/5.4 วิ · หลังใช้ท่า: พิษเพิ่มทุกตัว · CD 3.9 วิ",
+   "skill_short": "ใช้ท่า (CD 3.9 วิ): ศัตรูแนวหน้าตัวท้ายสุดของทุกเลน ติดพิษ 4/4/5 ชั้น POW ลด 20/40/60% ฟื้น HP ลด 30/60/90% นาน 4/4/5.4 วิ · หลังท่า: พิษเพิ่มทุกตัว",
    "skill_old_cd": 13,
    "skill_mult": 1.658,
    "pow_v12": 118,
@@ -4696,8 +4785,10 @@
      "why": "heal-cut rider x2 per level, capped 90% (never a full block): LV3 literal 120% -> 90%; the 1.33 left is paid by cut_t"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ศัตรูแนวหน้าหลังสุดของแต่ละเลนติดพิษ {poison} ชั้น POW ลด {cut}% ฟื้น HP ลด {hc}% นาน {cut_t} วิ · หลังใช้ท่า: พิษเพิ่มทุกตัว · CD {cd} วิ",
-   "skill_lits": []
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูแนวหน้าตัวท้ายสุดของทุกเลน ติดพิษ {poison} ชั้น POW ลด {cut}% ฟื้น HP ลด {hc}% นาน {cut_t} วิ · หลังท่า: พิษเพิ่มทุกตัว",
+   "skill_lits": [],
+   "skill_tpl_en": "Skill (CD {cd}s): The rearmost front enemy of every lane gets {poison} Poison, −{cut}% POW and −{hc}% healing for {cut_t}s. Combo: add Poison to all.",
+   "skill_short_en": "Skill (CD 3.9s): The rearmost front enemy of every lane gets 4/4/5 Poison, −20/40/60% POW and −30/60/90% healing for 4/4/5.4s. Combo: add Poison to all."
   },
   {
    "id": "DG-609",
@@ -4708,17 +4799,17 @@
    "row_key": "back",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "ซัพพอร์ตแนวหลัง เร่งความเร็วโจมตีและสกิลของแนวหลัง",
+   "role": "เร่ง FR เพื่อนในเลน แลกกับ HP ตัวเอง",
    "range": 11,
    "spd": 2,
    "fr": 1,
    "cd": 4.5,
-   "pow": 83,
-   "hp": 867,
+   "pow": 100,
+   "hp": 1250,
    "cost": 8,
-   "skill": "ใช้ท่า: เพื่อนหลังฐาน FR +20/40/80% นาน 5 วิ และตัวอื่นชาร์จท่า 20/40/80% ของ CD เต็ม · หลังใช้ท่า: เพื่อนชาร์จท่า 16% · CD 4.5 วิ",
+   "skill": "ใช้ท่า (CD 4.5 วิ): โอเวอร์คล็อก · เพื่อนในเลนเดียวกัน FR +30/50/80% นาน 5 วิ แลกกับตัวเองเสีย HP 8% · หลังท่า: เพื่อนได้ FR +10% นาน 3 วิ",
    "passive": "—",
-   "upgrade": "LV2: FR เพื่อนหลังฐาน + 40, ชาร์จท่าเพื่อนหลังฐานตัวอื่น 40 · LV3: FR เพื่อนหลังฐาน + 80, ชาร์จท่าเพื่อนหลังฐานตัวอื่น 80",
+   "upgrade": "LV2: FR เพื่อนในเลน + 50 · LV3: FR เพื่อนในเลน + 80",
    "tierLabel": "ระดับ 6 · สูงสุด",
    "special_th": "สัญญาณโอเวอร์คล็อก",
    "normal": "ยิงกระสุนพลังงานไกลใส่ศัตรูแนวหน้าที่ใกล้สุด ดาเมจธรรมดา = POW · FR 1.0",
@@ -4729,7 +4820,7 @@
    "respawn_step": 4.5,
    "combo_tag": "เร่งท่า",
    "combo_role": "ปูทาง",
-   "skill_short": "ใช้ท่า: เพื่อนหลังฐาน FR +20/40/80% นาน 5 วิ และตัวอื่นชาร์จท่า 20/40/80% ของ CD เต็ม · หลังใช้ท่า: เพื่อนชาร์จท่า 16% · CD 4.5 วิ",
+   "skill_short": "ใช้ท่า (CD 4.5 วิ): โอเวอร์คล็อก · เพื่อนในเลนเดียวกัน FR +30/50/80% นาน 5 วิ แลกกับตัวเองเสีย HP 8% · หลังท่า: เพื่อนได้ FR +10% นาน 3 วิ",
    "skill_old_cd": 12,
    "skill_mult": 0.35,
    "pow_v12": 119,
@@ -4739,50 +4830,56 @@
    "skill_lv": [
     {
      "k": "fr",
-     "th": "FR เพื่อนหลังฐาน +",
+     "th": "FR เพื่อนในเลน +",
      "v": [
-      0.2,
-      0.4,
+      0.3,
+      0.5,
       0.8
      ],
      "u": "%",
-     "cls": "B",
+     "cls": "A",
      "pct": true
     },
     {
-     "k": "cd_cut",
-     "th": "ชาร์จท่าเพื่อนหลังฐานตัวอื่น",
+     "k": "dur",
+     "th": "นาน",
      "v": [
-      0.2,
-      0.4,
-      0.8,
-      1.6
+      5,
+      5,
+      5
      ],
-     "u": "",
-     "cls": "N",
-     "why": "v17 charge rule: % of the TARGET's full CD (was 2/4/8 s); x2 per level, LV4 160%",
+     "u": " วิ",
+     "cls": "A"
+    },
+    {
+     "k": "hp_cost",
+     "th": "เสีย HP ตัวเอง",
+     "v": [
+      0.08,
+      0.08,
+      0.08
+     ],
+     "u": "%",
+     "cls": "A",
      "pct": true
     }
    ],
-   "gives_charge": true,
-   "skill_tpl": "ใช้ท่า: เพื่อนหลังฐาน FR +{fr}% นาน 5 วิ และตัวอื่นชาร์จท่า {cd_cut}% ของ CD เต็ม · หลังใช้ท่า: เพื่อนชาร์จท่า 16% · CD {cd} วิ",
+   "gives_charge": false,
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): โอเวอร์คล็อก · เพื่อนในเลนเดียวกัน FR +{fr}% นาน {dur} วิ แลกกับตัวเองเสีย HP {hp_cost}% · หลังท่า: เพื่อนได้ FR +10% นาน 3 วิ",
    "skill_lits": [
     {
-     "n": "5 วิ",
+     "n": "3 วิ",
      "file": "js/combat.js",
-     "re": "const dur = 5;\\s*backs\\.forEach"
-    },
-    {
-     "n": "16%",
-     "file": "js/combat.js",
-     "re": "case .DG-609.: allies\\.forEach\\(\\(o\\) => \\{ haste\\(battle, u, o, 0\\.16\\)"
+     "re": "COMBO_609_FR = 0\\.1, COMBO_609_T = 3;"
     },
     {
      "n": "10%",
-     "file": "js/arch.js",
-     "re": "case .haste10.: return Math\\.max\\(0, team\\(battle, u\\.side\\)\\.reduce\\(\\(a, o\\) => a \\+ \\(o\\.permHaste \\|\\| 0\\), 0\\) / 0\\.1\\)"
+     "file": "js/combat.js",
+     "re": "COMBO_609_FR = 0\\.1,"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Overclock: lane allies gain +{fr}% FR for {dur}s; she pays {hp_cost}% of her HP. Combo: allies gain +10% FR for 3s.",
+   "skill_short_en": "Skill (CD 4.5s): Overclock: lane allies gain +30/50/80% FR for 5s; she pays 8% of her HP. Combo: allies gain +10% FR for 3s."
   },
   {
    "id": "DG-610",
@@ -4801,7 +4898,7 @@
    "pow": 194,
    "hp": 1611,
    "cost": 8,
-   "skill": "ใช้ท่า: ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไประเบิดต่อจุดถัดไป แรงขึ้น 25/30/30% ต่อลูก · หลังใช้ท่า: เป้ามาร์กระเบิดไล่ · CD 11 วิ",
+   "skill": "ใช้ท่า (CD 11 วิ): ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไป ระเบิดต่อไปจุดถัดไป แรงขึ้นลูกละ 25/30/30% · หลังท่า: เป้าที่ถูกมาร์กระเบิดไล่",
    "passive": "—",
    "upgrade": "LV2: แรงขึ้นต่อลูก 30 · LV3: ",
    "tierLabel": "ระดับ 6 · สูงสุด",
@@ -4813,7 +4910,7 @@
    "respawn_step": 4.5,
    "combo_tag": "ระเบิด",
    "combo_role": "ปิดเกม",
-   "skill_short": "ใช้ท่า: ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไประเบิดต่อจุดถัดไป แรงขึ้น 25/30/30% ต่อลูก · หลังใช้ท่า: เป้ามาร์กระเบิดไล่ · CD 11 วิ",
+   "skill_short": "ใช้ท่า (CD 11 วิ): ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไป ระเบิดต่อไปจุดถัดไป แรงขึ้นลูกละ 25/30/30% · หลังท่า: เป้าที่ถูกมาร์กระเบิดไล่",
    "skill_old_cd": 14,
    "skill_mult": 1.7,
    "pow_v12": 149,
@@ -4834,7 +4931,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไประเบิดต่อจุดถัดไป แรงขึ้น {step}% ต่อลูก · หลังใช้ท่า: เป้ามาร์กระเบิดไล่ · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ระเบิด 160% POW รัศมี 2 ม. ถ้าโดน 2 ตัวขึ้นไป ระเบิดต่อไปจุดถัดไป แรงขึ้นลูกละ {step}% · หลังท่า: เป้าที่ถูกมาร์กระเบิดไล่",
    "skill_lits": [
     {
      "n": "160%",
@@ -4850,13 +4947,10 @@
      "n": "2 ตัว",
      "file": "js/combat.js",
      "re": "if \\(n < 2\\) break;"
-    },
-    {
-     "n": "20%",
-     "file": "js/arch.js",
-     "re": "t\\.e === .permPow.\\) \\{ applyPerm\\(o, .pow., v / 100, k\\); I\\(\\)\\.addShield\\(o, o\\.maxHp \\* 0\\.2, 0, true\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Blast for 160% POW in 2m; if it hits 2+ enemies, it chains to the next spot, +{step}% stronger each time. Combo: chain blasts on Marked enemies.",
+   "skill_short_en": "Skill (CD 11s): Blast for 160% POW in 2m; if it hits 2+ enemies, it chains to the next spot, +25/30/30% stronger each time. Combo: chain blasts on Marked enemies."
   },
   {
    "id": "DG-701",
@@ -4867,7 +4961,7 @@
    "row_key": "front",
    "type": "ธรรมดา",
    "type_key": "normal",
-   "role": "ผู้เลียนแบบ สะท้อนสถานะของศัตรูที่แรงที่สุด",
+   "role": "ผู้เลียนแบบ ก๊อปความสามารถติดตัวของศัตรูแรงก์สูงสุด",
    "range": 4.5,
    "spd": 2.8,
    "fr": 1,
@@ -4875,7 +4969,7 @@
    "pow": 150,
    "hp": 4300,
    "cost": 12,
-   "skill": "ใช้ท่า: ยิงศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก 120/150/190% POW · CD 7 วิ",
+   "skill": "ใช้ท่า (CD 7 วิ): ยิงลำแสงใส่ศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก 120/150/190% POW",
    "passive": "—",
    "upgrade": "LV2: ตัวที่ POW สูงสุดโดนเพิ่ม 150 · LV3: ตัวที่ POW สูงสุดโดนเพิ่ม 190",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -4888,7 +4982,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: ยิงศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก 120/150/190% POW · CD 7 วิ",
+   "skill_short": "ใช้ท่า (CD 7 วิ): ยิงลำแสงใส่ศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก 120/150/190% POW",
    "skill_mult": 0.9,
    "arch": "myth",
    "arch_role": "P",
@@ -4906,14 +5000,16 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ยิงศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก {top}% POW · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงลำแสงใส่ศัตรูแนวหน้าทุกตัว 70% POW ตัวที่ POW สูงสุดโดนเพิ่มอีก {top}% POW",
    "skill_lits": [
     {
      "n": "70%",
      "file": "js/arch.js",
      "re": "pw \\* 0\\.7, .normal."
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Prism beam hits all front enemies for 70% POW; the highest-POW one takes an extra {top}% POW.",
+   "skill_short_en": "Skill (CD 7s): Prism beam hits all front enemies for 70% POW; the highest-POW one takes an extra 120/150/190% POW."
   },
   {
    "id": "DG-702",
@@ -4929,10 +5025,10 @@
    "spd": 2,
    "fr": 0.9,
    "cd": 6,
-   "pow": 170,
+   "pow": 195,
    "hp": 2000,
    "cost": 12,
-   "skill": "ใช้ท่า: ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ 110/140/180% POW · ฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด · CD 6 วิ",
+   "skill": "ใช้ท่า (CD 6 วิ): ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ 110/140/180% POW และฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด",
    "passive": "—",
    "upgrade": "LV2: ดาเมจต่อตัว 140 · LV3: ดาเมจต่อตัว 180",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -4945,7 +5041,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ 110/140/180% POW · ฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด · CD 6 วิ",
+   "skill_short": "ใช้ท่า (CD 6 วิ): ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ 110/140/180% POW และฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด",
    "skill_mult": 0.85,
    "arch": "myth",
    "arch_role": "E",
@@ -4963,7 +5059,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ {dmg}% POW · ฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ยิงศัตรูแนวหน้า 3 ตัวที่ HP สูงสุด ตัวละ {dmg}% POW และฮีลเพื่อนที่ HP ต่ำสุด 12% ของ HP สูงสุด",
    "skill_lits": [
     {
      "n": "3 ตัว",
@@ -4974,28 +5070,10 @@
      "n": "12%",
      "file": "js/arch.js",
      "re": "low\\.maxHp \\* 0\\.12"
-    },
-    {
-     "n": "5 ขึ้นไป",
-     "file": "js/arch.js",
-     "re": "def\\.tier >= 5 && o\\.uid !== u\\.uid"
-    },
-    {
-     "n": "1 ตัว",
-     "file": "js/arch.js",
-     "re": "for \\(let c = 0; c < n; c\\+\\+\\) S\\.gains\\.relics\\.push"
-    },
-    {
-     "n": "ระดับ 4",
-     "file": "js/arch.js",
-     "re": "S\\.gains\\.relics\\.push\\(4\\)"
-    },
-    {
-     "n": "1 ชิ้น",
-     "file": "js/arch.js",
-     "re": "for \\(let c = 0; c < n; c\\+\\+\\) S\\.gains\\.relics\\.push"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Hit the 3 highest-HP front enemies for {dmg}% POW each and heal the lowest-HP ally for 12% max HP.",
+   "skill_short_en": "Skill (CD 6s): Hit the 3 highest-HP front enemies for 110/140/180% POW each and heal the lowest-HP ally for 12% max HP."
   },
   {
    "id": "DG-703",
@@ -5014,7 +5092,7 @@
    "pow": 135,
    "hp": 2100,
    "cost": 12,
-   "skill": "ใช้ท่า: เพื่อนทุกตัวชาร์จท่า +0.75/1.5/3 วิ · ยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW · CD 3.5 วิ",
+   "skill": "ใช้ท่า (CD 3.5 วิ): เพื่อนทุกตัวชาร์จท่า +0.75/1.5/3 วิ และยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW",
    "passive": "—",
    "upgrade": "LV2: เพื่อนชาร์จท่า + 1.5 · LV3: เพื่อนชาร์จท่า + 3",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -5027,7 +5105,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: เพื่อนทุกตัวชาร์จท่า +0.75/1.5/3 วิ · ยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW · CD 3.5 วิ",
+   "skill_short": "ใช้ท่า (CD 3.5 วิ): เพื่อนทุกตัวชาร์จท่า +0.75/1.5/3 วิ และยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW",
    "skill_mult": 0.8,
    "arch": "myth",
    "arch_role": "F",
@@ -5047,7 +5125,7 @@
     }
    ],
    "gives_charge": true,
-   "skill_tpl": "ใช้ท่า: เพื่อนทุกตัวชาร์จท่า +{cd_cut} วิ · ยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): เพื่อนทุกตัวชาร์จท่า +{cd_cut} วิ และยิงรัว 4 นัดใส่แนวหน้า นัดละ 55% POW",
    "skill_lits": [
     {
      "n": "4 นัด",
@@ -5058,23 +5136,10 @@
      "n": "55%",
      "file": "js/arch.js",
      "re": "pw \\* 0\\.55"
-    },
-    {
-     "n": "1 ครั้ง",
-     "file": "js/arch.js",
-     "re": "u\\.mcT = 4; battle\\.archDepth = 2;[\\s\\S]{0,200}I\\(\\)\\.cast\\(battle, c\\)"
-    },
-    {
-     "n": "4 วิ",
-     "file": "js/arch.js",
-     "re": "u\\.mcT = 4"
-    },
-    {
-     "n": "20%",
-     "file": "js/arch.js",
-     "re": "applyPerm\\(o, .haste., 0\\.2, k\\)"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): All allies charge +{cd_cut}s, then fire 4 shots at the front for 55% POW each.",
+   "skill_short_en": "Skill (CD 3.5s): All allies charge +0.75/1.5/3s, then fire 4 shots at the front for 55% POW each."
   },
   {
    "id": "DG-704",
@@ -5093,7 +5158,7 @@
    "pow": 125,
    "hp": 4400,
    "cost": 12,
-   "skill": "ใช้ท่า: ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม 10/14/20% HP และให้โล่ 8% HP นาน 4 วิ · CD 5.5 วิ",
+   "skill": "ใช้ท่า (CD 5.5 วิ): ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม 10/14/20% HP และให้โล่ 8% HP นาน 4 วิ",
    "passive": "—",
    "upgrade": "LV2: ฮีลทีม (ของ HP สูงสุด) 14 · LV3: ฮีลทีม (ของ HP สูงสุด) 20",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -5106,7 +5171,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม 10/14/20% HP และให้โล่ 8% HP นาน 4 วิ · CD 5.5 วิ",
+   "skill_short": "ใช้ท่า (CD 5.5 วิ): ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม 10/14/20% HP และให้โล่ 8% HP นาน 4 วิ",
    "skill_mult": 0.8,
    "arch": "myth",
    "arch_role": "E",
@@ -5125,7 +5190,7 @@
      "why": "scaled by each ally's max HP: rule A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม {heal}% HP และให้โล่ 8% HP นาน 4 วิ · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ศัตรูแนวหน้าติด Burn 2 ชั้นและโดน 50% POW · ฮีลทีม {heal}% HP และให้โล่ 8% HP นาน 4 วิ",
    "skill_lits": [
     {
      "n": "2 ชั้น",
@@ -5148,16 +5213,13 @@
      "re": "o\\.maxHp \\* 0\\.08, 4"
     },
     {
-     "n": "1 ครั้ง",
-     "file": "js/arch.js",
-     "re": "u\\.mythSaved = true"
-    },
-    {
      "n": "50%",
      "file": "js/arch.js",
      "re": "u\\.archPow \\+= 0\\.5"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Front enemies get 2 Burn and take 50% POW. Heal the team for {heal}% HP and Shield 8% HP for 4s.",
+   "skill_short_en": "Skill (CD 5.5s): Front enemies get 2 Burn and take 50% POW. Heal the team for 10/14/20% HP and Shield 8% HP for 4s."
   },
   {
    "id": "DG-705",
@@ -5176,7 +5238,7 @@
    "pow": 210,
    "hp": 2200,
    "cost": 12,
-   "skill": "ใช้ท่า: พิษ 3/4/5 ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด · พิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด · CD 6 วิ",
+   "skill": "ใช้ท่า (CD 6 วิ): พิษ 3/4/5 ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด และพิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด",
    "passive": "—",
    "upgrade": "LV2: พิษ 4 · LV3: พิษ 5",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -5189,7 +5251,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: พิษ 3/4/5 ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด · พิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด · CD 6 วิ",
+   "skill_short": "ใช้ท่า (CD 6 วิ): พิษ 3/4/5 ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด และพิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด",
    "skill_mult": 0.9,
    "arch": "myth",
    "arch_role": "P",
@@ -5206,7 +5268,7 @@
      "cls": "A"
     }
    ],
-   "skill_tpl": "ใช้ท่า: พิษ {poison} ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด · พิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): พิษ {poison} ชั้น + 60% POW ใส่แนวหน้า 3 ตัวที่ HP สูงสุด และพิษ 2 ชั้นใส่แนวหลังที่ HP ต่ำสุด",
    "skill_lits": [
     {
      "n": "60%",
@@ -5222,13 +5284,10 @@
      "n": "2 ชั้น",
      "file": "js/arch.js",
      "re": "applyPoison\\(b0, 2, u\\)"
-    },
-    {
-     "n": "50%",
-     "file": "js/combat.js",
-     "re": "id === .DG-705.\\) \\? 1\\.5 : 1"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): {poison} Poison + 60% POW to the 3 highest-HP front enemies, and 2 Poison to the lowest-HP backliner.",
+   "skill_short_en": "Skill (CD 6s): 3/4/5 Poison + 60% POW to the 3 highest-HP front enemies, and 2 Poison to the lowest-HP backliner."
   },
   {
    "id": "DG-706",
@@ -5247,7 +5306,7 @@
    "pow": 270,
    "hp": 2400,
    "cost": 12,
-   "skill": "ใช้ท่า: ระเบิด 160/210/280% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด · CD 8 วิ",
+   "skill": "ใช้ท่า (CD 8 วิ): ระเบิด 160/210/280% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด",
    "passive": "—",
    "upgrade": "LV2: ดาเมจระเบิด 210 · LV3: ดาเมจระเบิด 280",
    "tierLabel": "ระดับ 7 · มิธิก",
@@ -5260,7 +5319,7 @@
    "respawn_step": 4.5,
    "combo_tag": "",
    "combo_role": "",
-   "skill_short": "ใช้ท่า: ระเบิด 160/210/280% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด · CD 8 วิ",
+   "skill_short": "ใช้ท่า (CD 8 วิ): ระเบิด 160/210/280% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด",
    "skill_mult": 0.95,
    "arch": "myth",
    "arch_role": "P",
@@ -5278,7 +5337,7 @@
      "pct": true
     }
    ],
-   "skill_tpl": "ใช้ท่า: ระเบิด {dmg}% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด · CD {cd} วิ",
+   "skill_tpl": "ใช้ท่า (CD {cd} วิ): ระเบิด {dmg}% POW รัศมี 3 ม. ใส่จุดที่ศัตรูแนวหน้ารวมกันมากสุด",
    "skill_lits": [
     {
      "n": "3 ม.",
@@ -5289,13 +5348,10 @@
      "n": "1",
      "file": "js/arch.js",
      "re": "Math\\.max\\(1, fs\\.length \\* 0\\.5\\)"
-    },
-    {
-     "n": "40%",
-     "file": "js/arch.js",
-     "re": "res\\.boomR \\+= 40"
     }
-   ]
+   ],
+   "skill_tpl_en": "Skill (CD {cd}s): Orbital blast for {dmg}% POW in 3m on the densest cluster of front enemies.",
+   "skill_short_en": "Skill (CD 8s): Orbital blast for 160/210/280% POW in 3m on the densest cluster of front enemies."
   }
  ],
  "relics": [
@@ -5500,10 +5556,10 @@
    "name": "กระดิ่งสะท้อน",
    "cat": "ร่ายซ้ำ",
    "applies": "กระเป๋า Relic ของผู้เล่น (ทั้งทีม)",
-   "effect": "ท่าแรกของยูนิตแต่ละตัวในไฟต์ ทำงานซ้ำอีก 1 ครั้ง (ท่าร่ายต่อเนื่องซ้ำหลังร่ายจบ)",
-   "trigger": "การร่ายสกิลครั้งแรกของแต่ละตัว",
+   "effect": "ท่าแรกของแต่ละชีวิต (เริ่มไฟต์และหลังเกิดใหม่) ทำงานซ้ำอีก 1 ครั้ง (ท่าร่ายต่อเนื่องซ้ำหลังร่ายจบ)",
+   "trigger": "ท่าแรกของแต่ละชีวิต",
    "role": "เปิดไฟต์แรงขึ้น",
-   "anti": "ซ้ำแค่ครั้งแรกของแต่ละตัวต่อไฟต์ · หลังเกิดใหม่ไม่ซ้ำอีก",
+   "anti": "ซ้ำเฉพาะท่าแรกของแต่ละชีวิต · เกิดใหม่แล้วซ้ำได้อีก",
    "unique": true,
    "stack": "Unique · ไม่ซ้อน (มีแล้วจะไม่ถูกเสนออีก)",
    "batomon": "Echo Bell / Multicast",
@@ -5785,7 +5841,7 @@
    "name": "กระสุนเจาะฐาน",
    "cat": "ฐาน",
    "applies": "กระเป๋า Relic ของผู้เล่น (ทั้งทีม)",
-   "effect": "ดาเมจใส่ฐานศัตรู +22% (พิษไม่ทำดาเมจฐาน)",
+   "effect": "ดาเมจใส่ฐานศัตรู +22%",
    "trigger": "ทุกครั้งที่ตีฐาน",
    "role": "ปิดเกมเร็วเมื่อแนวหน้าศัตรูแตก",
    "anti": "ไม่มีผลกับดาเมจใส่ยูนิต",
@@ -5818,7 +5874,7 @@
    "effect": "ใช้ท่าทุกครั้ง: ลำแสงปริซึม 70% POW ใส่ศัตรูแนวหลังที่ HP ต่ำสุด (ไม่มีแนวหลังใช้แนวหน้า)",
    "trigger": "ทุกครั้งที่ใช้ท่า",
    "role": "เข้าถึงแนวหลังศัตรูที่ปกติยิงไม่ถึง",
-   "anti": "ลำแสงพิษยังไม่โดนฐาน",
+   "anti": "ลำแสงยิงเฉพาะยูนิต ไม่โดนฐาน",
    "unique": true,
    "stack": "Unique · ไม่ซ้อน (มีแล้วจะไม่ถูกเสนออีก)",
    "batomon": "v12 original relic",
@@ -6043,7 +6099,7 @@
    "effect": "ใช้ทันที: ยูนิต LV3 ระดับสูงสุดในทีมขึ้นเป็น LV4 แล้วผลึกหมด",
    "trigger": "เมื่อได้รับ",
    "role": "เส้นทางสู่ LV4",
-   "anti": "ใช้ครั้งเดียว ต้องมียูนิต LV3",
+   "anti": "ใช้ครั้งเดียว · ไม่มียูนิต LV3: ยูนิตเลเวลสูงสุดที่ยังต่ำกว่า LV3 +1 เลเวลแทน",
    "unique": true,
    "stack": "Unique · ไม่ซ้อน (มีแล้วจะไม่ถูกเสนออีก)",
    "batomon": "Mega Upgrade Disc: level 3 unit levels again",
@@ -6226,6 +6282,6 @@
     12
    ]
   ],
-  "note": "v14: แรงก์ร้าน = รอบ + โบนัส (ผู้บัญชาการ/Relic/เหตุการณ์/ยูนิต) · มิธิกไม่อยู่ในตารางนี้"
+  "note": "v14: แรงก์ร้าน = รอบ + โบนัส (ผู้บัญชาการ/Relic/เหตุการณ์) · มิธิกไม่อยู่ในตารางนี้"
  }
 }

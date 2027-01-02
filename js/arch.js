@@ -12,6 +12,7 @@
   A.roleOf = (id) => (TR[id] ? TR[id].r : null);
   A.traits = (id) => (TR[id] ? TR[id].t : []);
   A.abilityText = (id, level) => A.traits(id).map((t) => D.text(t, level)).join(" · ");
+  A.abilityTextEn = (id, level) => A.traits(id).map((t) => D.textEn(t, level)).filter(Boolean).join(" "); // v18: English trait text (archdata `en` / `en4` templates); empty for units without a passive (units.json no_passive_en)
   A.archInfo = (aid) => D.ARCHS.find((a) => a.id === aid) || null;
   A.tagsOf = (u) => { const t = TR[u.id]; const out = t ? [t.a] : []; (u.tags || []).forEach((x) => { if (out.indexOf(x) < 0) out.push(x); }); return out; };
 
@@ -42,11 +43,8 @@
 
   // ------------------------------------------------------------------ run-level (prep) queries
   function boardUnits(st) { return (st.board || []).filter(Boolean); }
-  A.rankBonus = function (st) {
-    let n = 0;
-    boardUnits(st).forEach((u) => A.traits(u.id).forEach((t) => { if (t.e === "rank") n += val(t, u.level); }));
-    return n;
-  };
+  // v18: the old shop-rank trait (DG-107) is gone; rank comes from the round, events, relic RL-2-13 and commander C12 only (run.js).
+  A.traitVal = (id, e, level) => { const t = A.traits(id).find((x) => x.e === e); return t ? val(t, level) : 0; }; // value of the first trait with effect e at a level (combat hooks)
   A.noTierMax = function (st) {
     let m = 0;
     boardUnits(st).forEach((u) => A.traits(u.id).forEach((t) => { if (t.e === "noTier") m = Math.max(m, val(t, u.level)); }));
@@ -98,6 +96,11 @@
           const targets = [];
           boardCells().forEach((o, c2) => { if (o && (c2 === cell || (trig === "W" && laneOf(c2) === laneOf(cell)))) targets.push(o); });
           targets.forEach((o) => { permAdd(o, "haste", v / 100, k); });
+          fired(st, k);
+          break;
+        }
+        case "permPowLane": { // v18 DG-107 Linkxia: win a round -> every OTHER unit in her lane (same column index of the board grid) gets POW +v% permanently
+          boardCells().forEach((o, c2) => { if (o && o !== u && laneOf(c2) === laneOf(cell)) permAdd(o, "pow", v / 100, k); });
           fired(st, k);
           break;
         }
@@ -206,7 +209,7 @@
   function addPct(u, f, x) { u[f] = (u[f] || 0) + x; }
   function permFor(u) { if (!u.ref) u.ref = { id: u.id, level: u.level, perm: { pow: 0, hp: 0, haste: 0, fr: 0, sell: 0, k: {} } }; return u.ref; }
   function applyPerm(u, field, amount, k) {
-    const got = permAdd(permFor(u), field, amount, k);
+    const got = isTempKey(k) ? (amount > 0 ? amount : 0) : permAdd(permFor(u), field, amount, k); // v18: a trait copied by DG-701 never writes the run-persistent store
     if (got <= 0) return 0;
     if (field === "pow") u.relicPow += got;
     else if (field === "hp") { u.hpBonus += got; I().applyMaxHp(u, false); }
@@ -239,6 +242,29 @@
   function adjOf(battle, u) { return I().adjacentAllies(battle, u); }
   A.gainPerm = applyPerm;
   const off = (battle, u) => I().isOff(battle, u);
+  // v18 DG-701 Omnichroma: traits copied from the highest-rank enemy live in u.gained (a sparse array indexed 100+j, so their keys "id#100+" never collide with the unit's own).
+  // Every numeric per-level array of a copy is frozen to the value of the ENEMY's level (4 equal entries -> the same at every Omnichroma level, LV4 included).
+  // Copies are per-fight only: applyPerm / lvBonusKO skip the run-persistent store for keys #100+.
+  const trs = (u) => (u.gained ? u.gainedAll : A.traits(u.id));
+  const isTempKey = (k) => typeof k === "string" && /#1\d\d$/.test(k);
+  function freezeTrait(t, level) {
+    const c = Object.assign({}, t);
+    Object.keys(c).forEach((f) => { const x = c[f]; if (Array.isArray(x) && x.length && x.every((y) => typeof y === "number")) { const y = D.lv(x, level); c[f] = [y, y, y, y]; } });
+    c.copied = true;
+    return c;
+  }
+  function copyTraits(battle, u) { // highest rank (tier) first, tie: higher POW; units without a trait are skipped; none at all -> nothing
+    const foes = battle.units.filter((o) => o.side !== u.side && !o.clone && !o.drone && A.traits(o.id).length > 0)
+      .sort((a, b) => b.def.tier - a.def.tier || I().powOf(b) - I().powOf(a));
+    const top = foes[0];
+    if (!top) return null;
+    const all = A.traits(u.id).slice();
+    A.traits(top.id).forEach((t, j) => { all[100 + j] = freezeTrait(t, top.level || 1); });
+    u.gained = true; u.gainedAll = all; u.gainedFrom = top.id;
+    I().floatText(battle, u.x, u.z, "ก๊อปติดตัว " + top.def.th, "#ff5ad9");
+    fire(battle, u.side, key(u.id, 100));
+    return top;
+  }
   // DG-605 Echo Anchor: the ally directly behind her (same lane, next column) gets its battle-start / while-fighting trait numbers multiplied.
   function ampOf(battle, u) {
     let a = 1;
@@ -263,17 +289,19 @@
       u.archPow = u.archPow || 0; u.archFr = u.archFr || 0; u.archHaste = u.archHaste || 0; u.archPowAbs = 0; u.archPowLive = 0; u.archFrLive = 0;
       u.permHaste = u.permHaste || 0;
     });
+    // pass 0 (v18): DG-701 copies the passive trait of the highest-rank enemy (before any trait runs)
+    battle.units.forEach((u) => { if (u.id === "DG-701" && !u.clone && !u.drone && !off(battle, u)) A.traits(u.id).forEach((t) => { if (t.e === "copyTrait") copyTraits(battle, u); }); });
     // pass 1: resource feeders
     battle.units.forEach((u) => {
       if (u.clone || u.drone) return;
-      A.traits(u.id).forEach((t, i) => {
+      trs(u).forEach((t, i) => {
         if (t.g === "S" && t.e === "res") { battle.arch[u.side].res[t.key] += val(t, u.level) * ampOf(battle, u); fire(battle, u.side, key(u.id, i)); }
       });
     });
     // pass 2: everything else at battle start
     battle.units.slice().forEach((u) => {
       if (u.clone || u.drone) return;
-      A.traits(u.id).forEach((t, i) => {
+      trs(u).forEach((t, i) => {
         const k = key(u.id, i);
         if (t.g === "live") { u.live.push({ t, i }); return; }
         if (t.g === "T") { u.tT = 0; return; }
@@ -320,12 +348,7 @@
             if (o) { I().floatText(battle, o.x, o.z, "เสียสละ", "#c9a6ff"); I().kill(battle, o, null); u.archPow += v / 100; S.sacs = (S.sacs || 0) + 1; fire(battle, u.side, k); }
             break;
           }
-          case "copyFoe": {
-            const foes = battle.units.filter((o) => o.side !== u.side && !o.clone && !o.drone);
-            let top = null; foes.forEach((o) => { if (!top || I().powOf(o) > I().powOf(top)) top = o; });
-            if (top) { const lk = global.DigiCombat.levelMult(u.level || 1) / global.DigiCombat.levelMult(top.level || 1); /* v16 fair duel: copy at OWN level (2 x LV1 copied a LV2) */ const tp = I().powOf(top) - (top.copyPowAdd || 0), th0 = top.maxHp - (top.copyHpAdd || 0); /* v16 fairness: copy the foe's stats BEFORE its own copy (side 1 used to copy side 0's already-copied stats) */ u.copyPowAdd = tp * v / 100 * lk; u.copyHpAdd = th0 * v / 100 * lk; u.archPowAbs += u.copyPowAdd; u.hpBonus += u.copyHpAdd / Math.max(1, u.hpBase); I().applyMaxHp(u, true); fire(battle, u.side, k); I().floatText(battle, u.x, u.z, "ก๊อป " + top.def.th, "#ff5ad9"); }
-            break;
-          }
+          case "copyTrait": break; // handled in pass 0 (copyTraits)
           case "mythRelic": {
             const n = Math.min(v, team(battle, u.side).filter((o) => o.def.tier >= 5 && o.uid !== u.uid).length);
             for (let c = 0; c < n; c++) S.gains.relics.push(4); // v16: old stage 3 = new tier 4
@@ -344,7 +367,7 @@
   function eachTrait(battle, side, g, fn) {
     battle.units.forEach((u) => {
       if (u.side !== side || u.clone || u.drone || off(battle, u)) return;
-      A.traits(u.id).forEach((t, i) => { if (t.g === g) fn(u, t, i); });
+      trs(u).forEach((t, i) => { if (t.g === g) fn(u, t, i); });
     });
   }
   function livingFoes(battle, u) { return battle.units.filter((o) => o.alive && o.side !== u.side && !o.clone && !o.drone); }
@@ -419,15 +442,15 @@
     S.deaths += 1;
     if (src && src.side !== side) battle.arch[src.side].kills += 1;
     // v17 B2 KO payoffs: own KO (D), this-or-ally KO (DG-205), any KO on either side (AK)
-    A.traits(u.id).forEach((t, i) => {
+    trs(u).forEach((t, i) => {
       if (t.g !== "D" || off(battle, u)) return;
       const v = val(t, u.level), k = key(u.id, i);
       if (t.e === "permRepeat") { if (applyPerm(u, "repeat", v / 100, k) > 0) { fire(battle, side, k); I().floatText(battle, u.x, u.z, "ซ้ำฟรี +" + v + "%", "#ff5ad9"); } }
-      else if (t.e === "lvBonusKO") { const r = permFor(u); r.lvBonus = (r.lvBonus || 0) + v; fire(battle, side, k); I().floatText(battle, u.x, u.z, "เลเวล +" + v, "#ffd166"); }
+      else if (t.e === "lvBonusKO" && !isTempKey(k)) { const r = permFor(u); r.lvBonus = (r.lvBonus || 0) + v; fire(battle, side, k); I().floatText(battle, u.x, u.z, "เลเวล +" + v, "#ffd166"); }
     });
     battle.units.forEach((o) => {
       if (o.side !== side || o.clone || o.drone || !(o.alive || o.uid === u.uid) || off(battle, o)) return;
-      A.traits(o.id).forEach((t, i) => {
+      trs(o).forEach((t, i) => {
         if (t.e !== "permBurnKO") return;
         const v = val(t, o.level), k = key(o.id, i);
         if (applyPerm(o, "burn", v / 100, k) > 0) { fire(battle, side, k); if (o.alive) I().floatText(battle, o.x, o.z, "Burn +" + v + "%", "#ff8a3c"); }
@@ -435,7 +458,7 @@
     });
     battle.units.forEach((o) => {
       if (!o.alive || o.clone || o.drone || off(battle, o)) return;
-      A.traits(o.id).forEach((t, i) => {
+      trs(o).forEach((t, i) => {
         if (t.g !== "AK") return;
         const v = val(t, o.level), k = key(o.id, i);
         if (t.e === "permPowKO" && applyPerm(o, "pow", v / 100, k) > 0) { fire(battle, o.side, k); I().floatText(battle, o.x, o.z, "POW +" + v + "%", "#8dff62"); }
@@ -467,6 +490,12 @@
       const v = val(t, o.level), k = key(o.id, i);
       switch (t.e) {
         case "permPowIfPoison": if (flags && flags.poisoned) { if (applyPerm(o, "pow", v / 100, k) > 0) fire(battle, ks, k); } break;
+        case "burnDeathBoom": if (flags && flags.burning && battle.chainDepth < 16) { // v18 DG-507 Cinderia: a Burning enemy dies -> it explodes v% of her POW, radius t.r m, and every enemy it hits gets 1 Burn stack
+          battle.chainDepth += 1;
+          I().areaDmg(battle, o, u.x, u.z, I().rad(o, t.r), I().powOf(o) * v / 100, "fire", true);
+          I().burst(battle, u.x, u.z, "explosion"); fire(battle, ks, k);
+          battle.chainDepth -= 1;
+        } break;
         case "boomBurning": if (flags && flags.burning && battle.chainDepth < 3) {
           battle.chainDepth += 1;
           I().areaDmg(battle, o, u.x, u.z, I().rad(o, 2.2), I().powOf(o) * v / 100, "fire", true);
@@ -501,7 +530,7 @@
 
   A.afterBasic = function (battle, u, target) {
     if (u.clone || u.drone || !u.alive || off(battle, u)) return;
-    A.traits(u.id).forEach((t, i) => {
+    trs(u).forEach((t, i) => {
       if (t.g !== "H") return;
       u.hN = (u.hN || 0) + 1;
       if (u.hN % D.lv(t.every, u.level) !== 0 || !target || target.isBase || !target.alive) return;
@@ -533,7 +562,7 @@
     if (!src || src.clone || src.drone || src.side === target.side || battle.archDepth === 9) return;
     battle.units.forEach((o) => {
       if (!o.alive || o.clone || o.drone || o.side !== src.side || o.uid === src.uid || off(battle, o) || o.poGate > 0) return;
-      A.traits(o.id).forEach((t, i) => {
+      trs(o).forEach((t, i) => {
         if (t.e !== "chargeOnPoison") return;
         const v = val(t, o.level);
         o.poGate = 0.25; // one charge per 0.25 s (design worst case 4 applications per second)
@@ -545,7 +574,7 @@
 
   A.onShieldBreak = function (battle, u) {
     if (u.clone || u.drone || !u.alive) return;
-    A.traits(u.id).forEach((t, i) => {
+    trs(u).forEach((t, i) => {
       if (t.g !== "SB" || u.sbT > 0) return;
       u.sbT = 4;
       const v = val(t, u.level);
@@ -568,7 +597,7 @@
       if (u.poGate > 0) u.poGate -= dt;
       if (!u.alive) return;
       if (u.tT !== undefined && !off(battle, u)) { // v17 DG-507: every 5 s the repeat meter grows for this battle
-        A.traits(u.id).forEach((t, i) => {
+        trs(u).forEach((t, i) => {
           if (t.g !== "T") return;
           u.tT += dt;
           while (u.tT >= t.every) { u.tT -= t.every; const v = val(t, u.level); u.repBattle += v / 100; fire(battle, u.side, key(u.id, i)); I().floatText(battle, u.x, u.z, "ซ้ำฟรี +" + v + "%", "#ff5ad9"); }
@@ -578,7 +607,7 @@
         Object.keys(u.perT).forEach((i) => {
           u.perT[i] -= dt;
           if (u.perT[i] > 0) return;
-          const t = A.traits(u.id)[i];
+          const t = trs(u)[i];
           u.perT[i] += t.p ? D.lv(t.p, u.level) : 5;
           const v = t.v ? val(t, u.level) : 0, k = key(u.id, +i);
           if (t.e === "revive") {

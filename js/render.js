@@ -937,6 +937,7 @@
   }
   function drawSpots(ctx, spots) {
     if (!spots || !spots.length) return;
+    if (!(cam.ppm > 0)) return; // v17.2: camera not laid out yet (ppm <= 0 for a frame) -> skip spots; ctx.ellipse threw IndexSizeError (pre-existing in v17.1)
     const t = performance.now() / 1000;
     ctx.save();
     if (cam.mode === "shop") { ctx.beginPath(); ctx.rect(cam.L - 4, 0, cam.R - cam.L + 8, cam.h); ctx.clip(); }
@@ -1055,11 +1056,7 @@
   function drawGroundZones(ctx, battle) {
     const t = performance.now() / 1000;
     battle.zones.forEach((z) => {
-      if (z.kind === "lane") {
-        floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, z.z - 1.1, z.z + 1.1);
-        ctx.fillStyle = "rgba(255, 110, 40, " + (0.2 + 0.08 * Math.sin(t * 9)) + ")";
-        ctx.fill();
-      } else if (z.kind === "spray") {
+      if (z.kind === "spray") { // v18: the DG-408 lane-beam zone ("lane") no longer exists
         floorPoly(ctx, cam.x0 + 0.2, cam.x1 - 0.2, z.z - 1.1, z.z + 1.1);
         ctx.fillStyle = "rgba(120, 255, 90, 0.18)";
         ctx.fill();
@@ -1197,6 +1194,8 @@
     if (u.cdSlowT > 0) out.push({ t: "ท่าช้าลง", k: "debuff" });
     if (u.plagueT > 0) out.push({ t: "โรคระบาด", k: "poison" });
     if (u.burnAmpT > 0) out.push({ t: "ไฟ x2", k: "burn" });
+    if (u.scorchT > 0) out.push({ t: "ลุกไหม้ +" + pct(u.scorchV), k: "burn" }); // v18 DG-408 Scorch: Burn +x%, no decay
+    if (u.root > 0) out.push({ t: "ตรึง", k: "debuff" }); // v18 DG-410 Root: cannot move (can still attack)
     if (u.castAmpT > 0) out.push({ t: "ตามท่าเพื่อน", k: "mode" });
     if (u.inVent) out.push({ t: "ช่องลมไฟ", k: "burn" });
     return out;

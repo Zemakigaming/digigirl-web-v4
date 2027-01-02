@@ -210,9 +210,9 @@ button.on { background: linear-gradient(#E3F8FB, #BFEFF5); border-color: var(--t
 #bench h2 { margin: 0; writing-mode: horizontal-tb; font-size: var(--fs-small); line-height: 1.3; font-weight: 700; color: #fff; background: var(--teal); border-radius: 12px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 #bench h2 .benchN { font-weight: 600; }
 #benchCards { flex: 1 1 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-width: 0; }
-#relicBag { flex: 0 1 clamp(190px, 19vw, 400px); min-width: 150px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 2px 10px; background: var(--panel-2); border: 2px solid var(--edge); border-radius: 14px; overflow: visible; }
+#relicBag { flex: 0 1 clamp(170px, 17vw, 400px); /* v17.2: -2vw to pay for the wider gift box, bench keeps its width */ min-width: 150px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 2px 10px; background: var(--panel-2); border: 2px solid var(--edge); border-radius: 14px; overflow: visible; }
 #relicBagChips { max-height: 100%; overflow-y: auto; align-content: flex-start; }
-#giftShop { flex: 0 0 auto; width: clamp(170px, 13vw, 240px); display: flex; flex-direction: column; justify-content: center; background: var(--panel-2); border: 2px solid var(--edge); border-radius: 14px; padding: 2px 6px; }
+#giftShop { flex: 0 0 auto; width: clamp(206px, 16vw, 320px); /* v17.2: a bit wider + 3 no-wrap lines so the gift box fits the dock row (overflowed at 1280x800) */ display: flex; flex-direction: column; justify-content: center; background: var(--panel-2); border: 2px solid var(--edge); border-radius: 14px; padding: 2px 6px; }
 #giftShop.hidden { display: none; }
 .gbBtn { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 2px 8px; min-height: 0; border-radius: 12px; border: 2px solid var(--grape); background: linear-gradient(#F3ECFF, #E0D2FF); box-shadow: 0 3px 0 #6B3FD4; font-size: var(--fs-small); line-height: 1.3; white-space: normal; font-weight: 600; }
 .gbBtn:disabled { background: #E6DED3; border-color: #D3C8BA; box-shadow: none; }
@@ -591,3 +591,15 @@ button.primary:disabled, button.primary.locked { background: #E6DED3; color: #5E
   #relicBag { flex: 1 1 0; }
 }
 
+
+/* v17.2: relic tooltip moved to <body> and placed with position: fixed so #relicBagChips overflow no longer clips it */
+.rbTip.rbTipFixed { position: fixed; bottom: auto; right: auto; z-index: 45; }
+
+/* v17.2 gift box: 3 compact no-wrap lines inside the dock row height */
+#giftShop .gbBtn { line-height: 1.18; padding: 1px 8px; }
+#giftShop .gbBtn .gbLine { white-space: nowrap; }
+#giftShop .gbBtn .gbTxt { gap: 0; }
+#giftShop .gbBtn .rtier { font-size: 11px; padding: 0 6px; line-height: 1.35; }
+
+/* v17.2 bench tray (desktop 1280-1600): HP and POW may wrap to a second line instead of spilling past the card edge */
+#benchCards .card .cstats { flex-wrap: wrap; row-gap: 0; line-height: 1.2; }

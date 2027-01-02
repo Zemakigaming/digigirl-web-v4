@@ -167,11 +167,12 @@
     return false;
   }
   // v14: copies needed for LV1 -> LV2. 2 for species with the DG-101 trait and for tier 1-2 units while the Grow Lamp relic (RL-3-11) is owned.
+  const MERGE_LV1 = 3, MERGE_UP = 2; // v18 B: copies needed to merge LV1 -> LV2 (3) and LV2 -> LV3 (2); read by the unit appendix glossary
   function fastNeed(st, id) {
     const d = DATA.byId[id];
     if (global.DigiArch && global.DigiArch.fastMergeSpecies(id)) return 2;
     if (d && d.tier <= 2 && bagCount(st.relics, "RL-3-11") > 0) return 2;
-    return 3;
+    return MERGE_LV1;
   }
   function mergeLevel(st, level, need, onMerge) {
     const groups = {};
@@ -205,7 +206,7 @@
   function mergeAll(st, onMerge) {
     let changed = true;
     let n = 0;
-    while (changed && n < 40) { changed = false; for (let lv = 12; lv >= 2 && !changed; lv--) changed = mergeLevel(st, lv, 2, onMerge); if (!changed) changed = mergeLevel(st, 1, 3, onMerge); n += 1; }
+    while (changed && n < 40) { changed = false; for (let lv = 12; lv >= 2 && !changed; lv--) changed = mergeLevel(st, lv, MERGE_UP, onMerge); if (!changed) changed = mergeLevel(st, 1, 3, onMerge); n += 1; }
   }
   function wouldMerge(st, id) {
     return ownedList(st).filter((it) => it.u.id === id && it.u.level === 1).length >= fastNeed(st, id) - 1;
@@ -512,7 +513,7 @@
     });
   }
 
-  const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209"];
+  const LANE_SYNERGY = ["DG-107", "DG-506", "DG-603", "DG-505", "DG-110", "DG-501", "DG-209", "DG-609"]; // v18: + DG-609 (her skill now buffs her lane allies)
   const SOLO = ["DG-210", "DG-510"];
   // Picks the best 12 (MAX_ON_BOARD) of board + bench by combat value, keeps 3-4 front-role / 2-3 back-role when available, and places them:
   // front-preferring units in front, back units behind, positional units where their bonus works.
@@ -593,7 +594,7 @@
     ai.bench = all.filter((u) => !chosen.includes(u));
   }
 
-  global.DigiEco = { fastNeed, CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
+  global.DigiEco = { MERGE_LV1, MERGE_UP, fastNeed, CELLS, MAX_ON_BOARD, BENCH_MAX, INTEREST_STEP, ODDS, RELIC_UNIQUE, setData, interest, income, relicGold, roundGold, sellValue, odds, rollTier, rollId,
     ownedList, teamOwned, bagCount, addRelic, onLoss, onWin, buyCost, noteBuy, offerRelics, relicUsable, relicStageFor, RELIC_TIER_TH, place, mergeAll, wouldMerge, newAi, aiTurn, aiArrange, boardCount, shuffle, getData: () => DATA,
     aiPower, aiPickRelic, fxScore, aiTakeGifts, PLAY_ARCHS, ARCH_RELIC, aiArchFor };
 })(typeof window !== "undefined" ? window : globalThis);

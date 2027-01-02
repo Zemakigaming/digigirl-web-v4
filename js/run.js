@@ -35,7 +35,7 @@
 
   // ------------------------------------------------------------------ shop rank / odds
   Run.rank = function (st) {
-    let r = st.round + (A ? A.rankBonus(st) : 0) + (st.eventRank || 0) + bagN(st, "RL-2-13") + (st.commander === "C12" ? 2 : 0);
+    let r = st.round + (st.eventRank || 0) + bagN(st, "RL-2-13") + (st.commander === "C12" ? 2 : 0);
     return Math.max(1, Math.floor(r));
   };
   Run.noTierMax = function (st) {
